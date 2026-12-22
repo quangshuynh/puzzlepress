@@ -3562,6 +3562,15 @@ summary:hover {
   overflow-y: auto;
   padding-left: 20px;
 }
+/* Below the fields it is part of the page, not a box that scrolls inside it. */
+@media (max-width: 1200px) {
+  .draft-preview {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+    padding-left: 0;
+  }
+}
 .draft-preview .section-heading {
   margin-top: 0;
 }
