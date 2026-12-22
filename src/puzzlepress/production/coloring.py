@@ -604,7 +604,6 @@ def _listing(staging: Path) -> list[str]:
 def _manifest(
     project: Project, staging: Path, run: ColoringRun
 ) -> tuple[tuple[str, str, int], ...]:
-    from ..identity import build_identity
     from ..interior.build import toolchain
 
     files = tuple(
@@ -621,7 +620,7 @@ def _manifest(
         "engine": "coloring",
         "book_id": project.book.id,
         "engine_version": __version__,
-        "build_identity": build_identity(project),
+        **release.made_from(project),
         "seed": str(project.build.seed),
         "profile": profile.get("profile_id") if isinstance(profile, dict) else None,
         "toolchain": toolchain(),

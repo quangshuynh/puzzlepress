@@ -506,15 +506,15 @@ def produce(
             for name in names
             for data in ((directory / name).read_bytes(),)
         )
-        from ..identity import build_identity
         from ..interior.build import toolchain
+        from .release import made_from
 
         manifest_data = {
             "kind": KIND,
             "version": VERSION,
             "book_id": project.book.id,
             "engine_version": __version__,
-            "build_identity": build_identity(project),
+            **made_from(project),
             "seed": str(project.build.seed),
             "profile": spec.profile_id,
             "toolchain": toolchain(),

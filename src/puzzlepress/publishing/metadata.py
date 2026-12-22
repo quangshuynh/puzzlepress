@@ -332,7 +332,7 @@ def _book(c: Collector, project: Project) -> None:
             "author_present",
             "The book has no author. KDP needs the primary author name shown on the cover.",
             field="book.author",
-            action="Enter the author in Book (title page) or Edit.",
+            action="Enter the author in Settings.",
             area=Area.BOOK,
         )
     names: list[tuple[str, str | None, Area]] = [

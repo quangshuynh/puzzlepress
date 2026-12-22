@@ -70,6 +70,8 @@ export interface ProduceStatus {
     /** The print profile the release was built with (production.json). */
     profile?: string | null;
     stale?: boolean;
+    /** The parts of the saved book that changed since (Python compares them). */
+    changed?: ('book' | 'interior' | 'cover' | 'publishing')[];
     manifest_sha256?: string | null;
     result?: Record<string, unknown>;
     files: { name: string; bytes: number; sha256: string }[];
@@ -107,6 +109,20 @@ export interface ProduceJobPoll {
 
 function size(bytes: number) {
   return bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
+}
+
+const PARTS = {
+  book: 'the content or print settings',
+  interior: 'the interior design',
+  cover: 'the cover',
+  publishing: 'the publishing details',
+};
+
+function changedParts(changed: (keyof typeof PARTS)[] = []) {
+  const names = changed.map((part) => PARTS[part] ?? part);
+  if (!names.length) return 'the saved book changed';
+  const last = names.pop();
+  return `${names.length ? `${names.join(', ')} and ` : ''}${last} changed`;
 }
 
 function when(stamp: string | null | undefined) {
@@ -246,9 +262,12 @@ export function Produce({ project, dirty }: { project: Project; dirty: boolean }
           </h2>
           <p className="muted">
             One verified run of <code>book produce</code> for the saved source, in its own worker
-            process: the interior and its checks, the cover, readiness and the upload package when
-            nothing blocks. Files go to <code>{status.directory}</code> beside the build folder.
-            Nothing is sent to Amazon.
+            process: the interior and its checks,{' '}
+            {project.engine?.kind === 'coloring'
+              ? 'the cover, readiness and the upload package when nothing blocks.'
+              : 'an answer key check, a quality report, the cover if there is one, and a validation page that sums them up.'}{' '}
+            Files go to <code>{status.directory}</code> beside the build folder. Nothing is sent to
+            Amazon.
           </p>
         </div>
         <div className="editor-actions">
@@ -424,7 +443,9 @@ export function Produce({ project, dirty }: { project: Project; dirty: boolean }
             <p>
               <Status tone="pass">Every file verified</Status>{' '}
               {release.stale && (
-                <Status tone="review">Out of date: the saved book changed since this run</Status>
+                <Status tone="review">
+                  Out of date: {changedParts(release.changed)} since this run
+                </Status>
               )}{' '}
               {active && <Status tone="neutral">Kept until the new job verifies</Status>}
             </p>

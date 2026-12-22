@@ -71,8 +71,10 @@ puzzlepress book produce PROJECT --output DIR [--previous SOURCE ...]
 Writes to DIR: `interior.pdf` (puzzles and solutions), `interior.json`,
 `preflight.json`, `cover.pdf`/`cover.json`/`cover-preflight.json` (when a cover is
 configured), `duplicate-report.json`/`.md`, `photo-check.json` (with `--photos`),
-`publishing-validation.json`/`.md` and `production.json` (inputs, toolchain and
-every file's SHA-256). DIR must not overlap the project, any `--previous` source or
+`publishing-validation.json`/`.md` and `production.json` (inputs, toolchain, what the
+release was made from and every file's SHA-256). `source` holds a digest of the interior
+design, the cover and the publishing details, which the build identity leaves out, so a
+later edit to any of them can be named. DIR must not overlap the project, any `--previous` source or
 the photo archive (the manifest's `base_directory`, else the manifest's folder), and is reused only for the same book.
 
 `publishing-validation` separates blocking failures (failed or unevaluated error

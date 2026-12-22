@@ -82,7 +82,8 @@ read back against its SHA-256 and size; a damaged release is reported and its fi
 are not offered. Recovery notes (a reclaimed lock, a removed staging folder, a
 restored release), every file, `production.json` and the upload package ZIP are
 listed as before, plus recent jobs. A release is marked out of date when the saved
-book's build identity differs from the one it recorded. Job records outlive Studio:
+book changed since, and the page names what did: the content or print settings, the
+interior design, the cover or the publishing details. Job records outlive Studio:
 after a reload or restart the page shows the job as it is (still running, finished,
 or interrupted). One job per book at a time; the production lock refuses any other
 writer, the command line included.

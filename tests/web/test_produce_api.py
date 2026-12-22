@@ -24,7 +24,7 @@ from puzzlepress.production.lock import production_lock
 from puzzlepress.studio import producing
 from puzzlepress.studio.server import create_app
 from tests.coloring_helpers import composed_coloring_book
-from tests.helpers import DEMO
+from tests.helpers import DEMO, ROOT
 
 MEDIUM = (1088, 1463)
 HARNESS = Path(__file__).resolve().parents[1] / "worker_harness.py"
@@ -161,7 +161,31 @@ def test_the_release_goes_stale_when_the_source_changes(client: TestClient) -> N
         "/api/projects/colors/draft/save", json={"source": source, "revision": detail["revision"]}
     )
     assert saved.status_code == 200, saved.text
-    assert client.get("/api/projects/colors/produce").json()["release"]["stale"] is True
+    release = client.get("/api/projects/colors/produce").json()["release"]
+    assert release["stale"] is True and release["changed"] == ["book"]
+
+
+def test_the_release_names_changed_kdp_details_but_not_a_changed_catalog(
+    client: TestClient,
+) -> None:
+    from puzzlepress.project import load_project
+
+    details = load_project(ROOT / "books" / "publishing-demo").project.to_dict()["publishing"]
+    start(client, "colors")
+    assert finish(client, "colors")["release"]["changed"] == []
+
+    def save(edit) -> dict:
+        detail = client.get("/api/projects/colors").json()
+        edit(detail["source"])
+        body = {"source": detail["source"], "revision": detail["revision"]}
+        saved = client.post("/api/projects/colors/draft/save", json=body)
+        assert saved.status_code == 200, saved.text
+        return client.get("/api/projects/colors/produce").json()["release"]
+
+    release = save(lambda source: source.update(catalog={"subject": "Gardens"}))
+    assert release["stale"] is False and release["changed"] == []
+    release = save(lambda source: source.update(publishing=details))
+    assert release["stale"] is True and release["changed"] == ["publishing"]
 
 
 def test_word_search_jobs_produce_the_cli_files(client: TestClient) -> None:

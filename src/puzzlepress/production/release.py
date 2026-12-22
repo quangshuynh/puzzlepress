@@ -18,8 +18,37 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from ..identity import build_identity
+from ..models import Project
 from ..renaming import replace_when_free
 from .produce import KIND, MANIFEST_NAME, _fail
+
+# Parts of a saved book that a release is made from and its build identity leaves out.
+SOURCE_PARTS = ("interior", "cover", "publishing")
+
+
+def made_from(project: Project) -> dict[str, object]:
+    """What production.json records of the saved book: its build identity, and a digest of
+    each part that identity leaves out (None for a part the book does not have)."""
+    data = project.to_dict()
+    parts = {part: _part_digest(data[part]) if part in data else None for part in SOURCE_PARTS}
+    return {"build_identity": build_identity(project), "source": parts}
+
+
+def _part_digest(part: object) -> str:
+    text = json.dumps(part, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def changed_since(manifest: dict[str, object], now: dict[str, object]) -> tuple[str, ...]:
+    """The parts of the saved book (`now`, from `made_from`) that changed after the release
+    `manifest` describes: "book" for anything in its build identity, else a name from
+    SOURCE_PARTS. A release without the record is compared by build identity alone."""
+    changed = [] if manifest.get("build_identity") == now["build_identity"] else ["book"]
+    recorded, current = manifest.get("source"), now["source"]
+    if isinstance(recorded, dict) and isinstance(current, dict):
+        changed += [part for part in SOURCE_PARTS if recorded.get(part) != current[part]]
+    return tuple(changed)
 
 
 def listing(directory: Path) -> list[str]:
