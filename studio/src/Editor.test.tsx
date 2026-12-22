@@ -6,8 +6,8 @@ import projectData from './fixtures/project.json';
 import generated from './fixtures/generation.json';
 
 // Book details (title, language) are edited in Settings; the editor links there.
-function setup(fail?: string, page = 'edit') {
-  let saved = structuredClone(projectData);
+function setup(fail?: string, page = 'edit', project = projectData) {
+  let saved = structuredClone(project);
   const calls: { url: string; body: Record<string, unknown> }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
     const path = String(url);
@@ -120,6 +120,18 @@ test('loads, edits, validates, previews and saves authoritative returned state',
   expect(title).toHaveValue('Edited flowers');
   expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
   expect(calls.find((c) => c.url.endsWith('/save'))?.body.revision).toBe(projectData.revision);
+});
+
+test('word-search content added to an older project uses the current grid rules', async () => {
+  const empty = structuredClone(projectData);
+  delete (empty.source as { word_search?: unknown }).word_search;
+  const calls = setup(undefined, 'edit', empty);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Add word-search content' }));
+  await user.click(screen.getByRole('button', { name: 'Validate draft' }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith('/validate'))).toBe(true));
+  const sent = calls.find((c) => c.url.endsWith('/validate'))!.body.source;
+  expect(sent).toHaveProperty('word_search.generation_version', 2);
 });
 
 test('the book title is visible on opening, saves only the title and reloads', async () => {

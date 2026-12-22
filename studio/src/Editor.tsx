@@ -18,6 +18,7 @@ import {
 import type { ReviewState } from './types';
 
 const STARTER: Content = {
+  generation_version: 2,
   banks: [{ id: 'words', entries: [{ id: 'word-1', display: '' }] }],
   profiles: [
     {

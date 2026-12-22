@@ -48,6 +48,7 @@ def test_word_search_starter_is_valid_buildable_and_labelled(library: Path) -> N
     (puzzle,) = project.word_search.puzzles
     # A placeholder that announces itself on the printed page, never filler.
     assert puzzle.title == STARTER_TITLE and "replace" in puzzle.title.lower()
+    assert project.word_search.generation_version == 2  # Listed words in one place each.
     assert project.composition is not None and project.composition.front_matter
     assert all(item.kind.value != "copyright_page" for item in project.composition.front_matter)
     assert project.output.directory == "../../build/my-words"

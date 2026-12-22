@@ -57,7 +57,9 @@ filled in row order with equal chance among the letters that keep the promises. 
 word or cell without a choice restarts the pass. An attempt is one start tried or one
 cell checked for unwanted words, so the same limits bound the work.
 
-Version 1 stays the default and never changes. The two versions give different grids.
+Version 1 stays the default for a source that names none and never changes, so existing
+books keep their grids. Books made with `book new` or in Studio start on version 2. The
+two versions give different grids.
 
 ### Limits
 

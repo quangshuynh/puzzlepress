@@ -170,6 +170,7 @@ def starter_source(request: NewProject) -> dict[str, object]:
     if kind is EngineKind.WORD_SEARCH:
         words = ("SAMPLE", "STARTER", "REPLACE", "WORDS")
         source["word_search"] = {
+            "generation_version": 2,  # Each listed word in one place, screened words out.
             "banks": [
                 {
                     "id": "starter-words",
