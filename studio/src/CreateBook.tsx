@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ApiError, request } from './api';
 import { Field } from './editor-fields';
-import { offeredFor, profileLabel } from './print-profiles';
+import { PrintPicker, withoutBleed } from './print-picker';
+import { offeredFor } from './print-profiles';
 import type { Issue, Project, ProjectTypes } from './types';
 import { ErrorState, Issues, Loading } from './ui';
 
@@ -162,7 +163,12 @@ export function CreateBook() {
                 checked={kind === t.kind}
                 onChange={() => {
                   setKind(t.kind);
-                  setValues((v) => ({ ...v, template: t.default_template }));
+                  setValues((v) => ({
+                    ...v,
+                    template: t.default_template,
+                    profile:
+                      t.kind === 'coloring' ? v.profile : withoutBleed(types.profiles, v.profile),
+                  }));
                 }}
               />
               <Specimen kind={t.kind} />
@@ -244,37 +250,16 @@ export function CreateBook() {
                 onChange={set('collection')}
               />
             </div>
-            <fieldset className="choice-group">
-              <legend>Trim and paper</legend>
-              <p className="small muted">
-                KDP standard paperback sizes, black ink; no bleed unless it says full bleed
-                {type.kind === 'coloring' ? ' (coloring books only)' : ''}.
-              </p>
-              <label>
-                <input
-                  type="radio"
-                  name="profile"
-                  checked={values.profile === ''}
-                  onChange={() => set('profile')('')}
-                />
-                <span>
-                  Decide later (Print proof builds 8.5 × 11 in, white paper, unless you choose)
-                </span>
-              </label>
-              {types.profiles
-                .filter((p) => offeredFor(p, type.kind === 'coloring'))
-                .map((p) => (
-                  <label key={p.id}>
-                    <input
-                      type="radio"
-                      name="profile"
-                      checked={values.profile === p.id}
-                      onChange={() => set('profile')(p.id)}
-                    />
-                    <span>{profileLabel(p)}</span>
-                  </label>
-                ))}
-            </fieldset>
+            <PrintPicker
+              path="print.profile"
+              profiles={types.profiles.filter((p) => offeredFor(p, type.kind === 'coloring'))}
+              value={values.profile}
+              none="Decide later"
+              coloring={type.kind === 'coloring'}
+              notes={{ issues: fieldIssues, findings: [] }}
+              hint="KDP's standard paperback sizes, printed in black ink. Until you choose, Print proof builds 8.5 × 11 in on white paper. You can change it in Settings."
+              onChange={set('profile')}
+            />
             <fieldset className="choice-group">
               <legend>Start from</legend>
               {type.templates.map((t) => (

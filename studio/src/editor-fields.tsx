@@ -1,3 +1,4 @@
+import { round } from './cover-model';
 import type { Issue, Project } from './types';
 
 export type Source = NonNullable<Project['source']>;
@@ -99,6 +100,109 @@ export function SelectField({
           </option>
         ))}
       </select>
+      <FieldErrors id={path} issues={matching} />
+    </div>
+  );
+}
+
+/** A measure in its own unit; an emptied field is undefined, so the default applies. */
+export function NumberField({
+  id,
+  label,
+  value,
+  placeholder,
+  min,
+  max,
+  step,
+  unit,
+  onChange,
+  issues,
+  path,
+}: {
+  id: string;
+  label: string;
+  value: number | undefined;
+  placeholder?: string;
+  min: number;
+  max: number;
+  step: number;
+  unit?: string;
+  onChange: (value: number | undefined) => void;
+  issues: Issue[];
+  path: string;
+}) {
+  const matching = matchIssues(issues, path);
+  return (
+    <div className="editor-field number-field">
+      <label htmlFor={id}>{label}</label>
+      <div>
+        <input
+          id={id}
+          type="number"
+          inputMode="decimal"
+          min={min}
+          max={max}
+          step={step}
+          value={value ?? ''}
+          placeholder={placeholder}
+          aria-invalid={matching.length ? true : undefined}
+          aria-describedby={matching.length ? `${path}-issues` : undefined}
+          onChange={(event) => {
+            const text = event.target.value;
+            onChange(text === '' ? undefined : Number(text));
+          }}
+        />
+        {unit && <span className="unit">{unit}</span>}
+      </div>
+      <FieldErrors id={path} issues={matching} />
+    </div>
+  );
+}
+
+export function Slider({
+  id,
+  label,
+  value,
+  min,
+  max,
+  step,
+  display,
+  onChange,
+  issues,
+  path,
+}: {
+  id: string;
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  display: string;
+  onChange: (value: number) => void;
+  issues: Issue[];
+  path: string;
+}) {
+  const matching = matchIssues(issues, path);
+  return (
+    <div className="editor-field cover-slider">
+      <div className="cover-slider-label">
+        <label htmlFor={id}>{label}</label>
+        <output htmlFor={id} aria-hidden="true">
+          {display}
+        </output>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-valuetext={display}
+        aria-invalid={matching.length ? true : undefined}
+        aria-describedby={matching.length ? `${path}-issues` : undefined}
+        onChange={(e) => onChange(round(Number(e.target.value)))}
+      />
       <FieldErrors id={path} issues={matching} />
     </div>
   );

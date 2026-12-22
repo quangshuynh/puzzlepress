@@ -88,7 +88,7 @@ export interface Project {
     /** How the author files the book in the Library; read by nothing else. */
     catalog?: { subject?: string; collection?: string };
     /** The print profile (trim and paper) the author chose; builds use it. */
-    print?: { profile: string };
+    print?: { profile: string; margins?: Margins };
   };
 }
 /** Python's lossless placement of one drawing inside its art box. */
@@ -117,6 +117,13 @@ export interface ProjectTypes {
   }[];
   profiles: PrintChoice[];
 }
+/** Page margins in inches; inside is the binding edge. */
+export interface Margins {
+  inside?: number;
+  outside?: number;
+  top?: number;
+  bottom?: number;
+}
 /** A print profile an author can choose: trim (points) and paper together. */
 export interface PrintChoice {
   id: string;
@@ -125,6 +132,12 @@ export interface PrintChoice {
   trim: { width: number; height: number };
   /** Full bleed: coloring books only (Python refuses it for word search). */
   bleed?: boolean;
+  /** This size's own margins, in inches, unless the book sets others. */
+  margins: Required<Margins>;
+  /** KDP's smallest margins, in inches; inside grows with the page count. */
+  least_margins: Required<Margins>;
+  /** How many pages KDP prints at this size on this paper. */
+  pages: { min: number; max: number };
 }
 /** The authored coloring section, as Python normalized it. */
 export interface ColoringSource {
@@ -1151,7 +1164,7 @@ export interface PlanningStatus {
   options: PlanningOptions;
 }
 export interface PlanningOptions {
-  print_profiles: { id: string; description: string }[];
+  print_profiles: PrintChoice[];
   puzzle_types: string[];
   directions: string[];
 }

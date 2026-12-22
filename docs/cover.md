@@ -278,7 +278,7 @@ the PDF itself. Authors never type a page count or spine width.
 
 **Paper** is a property of the print profile, never inferred:
 `paperback-8.5x11` v2 states white paper and `paperback-8.5x11-cream` v1 cream
-(`book build --profile`, or the Paper choice in Studio's Print tab). The page
+(`print.profile`, `book build --profile`, or the paper choice in Studio). The page
 layout is identical; the interior identity differs. Groundwood is not offered
 because KDP publishes no spine multiplier for it; color interiors are not supported.
 

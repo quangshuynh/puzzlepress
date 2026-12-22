@@ -49,6 +49,10 @@ def test_status_of_the_demo_and_of_a_project_without_a_plan(
     assert [p["id"] for p in data["options"]["print_profiles"]] == sorted(
         f"paperback-{trim}{paper}" for trim in TRIM_NAMES for paper in ("", "-cream")
     )
+    # The same facts as everywhere else a size and paper are chosen.
+    (choice,) = [p for p in data["options"]["print_profiles"] if p["id"] == "paperback-5x8"]
+    assert choice["trim"] == {"width": 5 * 72, "height": 8 * 72} and choice["paper"] == "white"
+    assert choice["pages"] == {"min": 24, "max": 828}
     assert data["options"]["puzzle_types"] == ["word_search"]
     assert data["options"]["directions"][0] == "right" and len(data["options"]["directions"]) == 8
     assert client.get("/api/projects/missing/planning").status_code == 404

@@ -33,14 +33,32 @@ class StudioError(Exception):
 
 
 def print_choice(spec: "PrintSpecification") -> dict[str, object]:
-    """A print profile as Studio lists it wherever an author chooses trim and paper."""
+    """A print profile as Studio lists it wherever an author chooses size and paper.
+
+    `margins` are the profile's own and `least_margins` KDP's smallest, in inches. KDP's
+    inside margin grows with the page count; the smallest is for up to 150 pages.
+    """
+    from puzzlepress.interior.spec import KDP, to_inches
+
+    own = spec.margins
+    edge = KDP.min_outside_margin_with_bleed if spec.bleed else KDP.min_outside_margin
     return {
         "id": spec.profile_id,
         "description": spec.description,
         "paper": spec.paper.value,
         "trim": {"width": spec.trim.width, "height": spec.trim.height},
         "bleed": spec.bleed,
+        "margins": _sides(*map(to_inches, (own.inside, own.outside, own.top, own.bottom))),
+        "least_margins": _sides(to_inches(KDP.gutter_table[0][1]), *[to_inches(edge)] * 3),
+        "pages": {
+            "min": KDP.min_pages,
+            "max": KDP.max_pages_for(spec.trim.name, spec.paper),
+        },
     }
+
+
+def _sides(inside: float, outside: float, top: float, bottom: float) -> dict[str, float]:
+    return {"inside": inside, "outside": outside, "top": top, "bottom": bottom}
 
 
 def issue_dicts(error: ProjectError) -> list[dict[str, object]]:

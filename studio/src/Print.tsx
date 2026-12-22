@@ -13,6 +13,7 @@ import type {
   Project,
   PtBox,
 } from './types';
+import { PrintPicker } from './print-picker';
 import { profileLabel } from './print-profiles';
 import { ErrorState, Loading, Status } from './ui';
 
@@ -960,33 +961,24 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
         <div className="editor-actions">
           {status.authored_profile ? (
             <p className="small print-profile">
-              Trim and paper:{' '}
-              <strong>{authored ? profileLabel(authored) : status.authored_profile}</strong>, from
-              this book&apos;s{' '}
+              Page size and paper:{' '}
+              <strong>{authored ? profileLabel(authored) : status.authored_profile}</strong>
+              {project.source.print?.margins && ' with its own margins'}, from this book&apos;s{' '}
               <a href={`/books/${encodeURIComponent(status.key)}/settings`}>Settings</a>
             </p>
           ) : (
             status.profiles && (
-              <div className="editor-field print-profile">
-                <label htmlFor="print-profile">Trim and paper</label>
-                <select
-                  id="print-profile"
-                  value={profile ?? status.profile}
-                  disabled={busy}
-                  aria-describedby="print-profile-hint"
-                  onChange={(event) => setProfile(event.target.value)}
-                >
-                  {status.profiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {profileLabel(p)}
-                    </option>
-                  ))}
-                </select>
-                <span className="sr-only" id="print-profile-hint">
-                  Trim is the page size, so changing it lays every page out again. Paper sets the
-                  cover&apos;s spine width. Choose it in Settings to keep it with the book.
-                </span>
-              </div>
+              <PrintPicker
+                path="print.profile"
+                profiles={status.profiles}
+                value={profile ?? status.profile ?? ''}
+                coloring={coloring}
+                notes={{ issues: [], findings: [] }}
+                disabled={busy}
+                compact
+                hint="A different size lays every page out again; the paper sets the cover's spine width. Choose them in Settings to keep them with the book."
+                onChange={setProfile}
+              />
             )
           )}
           <button

@@ -134,7 +134,8 @@ diagnostics (overflow, digest mismatch, invalid profile) and writes nothing. `py
   solutions per printed page by default (1, 2, 4, 6 or 8), themes with accents,
   banners, frames and decoration printed in black ink, previewed from Python's PDF
   ([interior design](docs/interior-design.md)).
-- Build the interior on white or cream paper, then proof real rendered pages:
+- Choose a KDP page size, white or cream paper and your own margins.
+- Build the interior, then proof real rendered pages:
   thumbnails, spreads, zoom, margin overlays, and preflight findings linked to pages.
 - Design the cover from your own photograph: crop by drag, slider or keyboard, type
   presets, live preview of the real cover PDF, bleed/safe/spine/barcode overlays,

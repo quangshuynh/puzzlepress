@@ -43,7 +43,7 @@ const PAGES: Record<string, [string, string]> = {
   cover: ['Cover design', 'cover'],
   publishing: ['Publishing details', 'publishing'],
   catalog: ['Catalog', 'settings'],
-  print: ['Trim and paper', 'settings'],
+  print: ['Page size and paper', 'settings'],
 };
 
 const field = (name: string | undefined) => (name ? (FIELDS[name] ?? name) : '');
@@ -53,6 +53,8 @@ export function placeOf(path: string, source: Source): Place {
   const [top, ...parts] = path.split('.');
   if (top === 'book') return { label: BOOK[parts[0]] ?? 'Book details', section: 'settings' };
   if (path === 'build.seed') return { label: 'Project seed', section: 'edit' };
+  if (top === 'print' && parts[0] === 'margins')
+    return { label: detail('Page margins', field(parts[1])), section: 'settings' };
   if (top === 'word_search') return { label: wordSearch(parts, source), section: 'edit' };
   if (top === 'composition') {
     const [part, index, name] = parts;

@@ -19,6 +19,7 @@ import {
   whole,
 } from './planning-fields';
 import { AllocationChart, ProgressionChart, VocabularyChart } from './planning-visuals';
+import { PrintPicker } from './print-picker';
 import type {
   Evidence,
   PlanComparable,
@@ -220,17 +221,15 @@ function Overview({
           onChange={(v) => structure({ target_puzzles: v })}
         />
       </div>
-      <Select
-        label="Print profile (trim and paper)"
+      <PrintPicker
         path="structure.print_profile"
-        value={s.print_profile}
-        options={[
-          [null, 'Not chosen yet'],
-          ...options.print_profiles.map((p): [string, string] => [p.id, p.description]),
-        ]}
+        profiles={options.print_profiles}
+        value={s.print_profile ?? ''}
+        none="Not chosen yet"
+        coloring={false}
         notes={notes}
-        hint="Paper is your decision; PuzzlePress never assumes it."
-        onChange={(v) => structure({ print_profile: v })}
+        hint="KDP calls this the trim size. Paper is your decision; PuzzlePress never assumes it."
+        onChange={(v) => structure({ print_profile: v || null })}
       />
       <Radios
         legend="Solutions"

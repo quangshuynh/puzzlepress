@@ -6,9 +6,11 @@ import libraryData from './fixtures/library.json';
 import project from './fixtures/coloring-print-project.json';
 import built from './fixtures/coloring-interior.json';
 import missing from './fixtures/coloring-interior-missing.json';
+import profiles from './fixtures/print-choices.json';
 
 // Fixtures are the Studio API's own output for a SYNTHETIC coloring book
-// (tests/web/test_coloring_print_api.py checks they still match it).
+// (tests/web/test_coloring_print_api.py checks they still match it), with the page sizes
+// and papers from their own fixture.
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), {
     status,
@@ -22,9 +24,9 @@ function mockApi(status: object, after: object = built) {
     calls.push(url);
     if (url === '/api/projects') return json({ projects: [...libraryData.projects, project] });
     if (url === '/api/projects/coloring-print') return json(project);
-    if (url === '/api/projects/coloring-print/interior') return json(status);
+    if (url === '/api/projects/coloring-print/interior') return json({ ...status, profiles });
     if (url === '/api/projects/coloring-print/interior/build')
-      return json({ build: { success: true }, ...after });
+      return json({ build: { success: true }, ...after, profiles });
     throw new Error(`Unexpected request ${url}`);
   });
   history.pushState(null, '', '/books/coloring-print/print');

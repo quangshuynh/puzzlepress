@@ -2,168 +2,7 @@
   "key": "coloring-print",
   "revision": "sha256-673417835b37aaaba54cdcf9f0fde3b4a5def9af93a0e61e954b8d9e886f5728",
   "ruleset": 5,
-  "profiles": [
-    {
-      "id": "paperback-8.5x11",
-      "description": "8.5 x 11 in paperback interior, black ink on white paper, no bleed",
-      "paper": "white",
-      "trim": {
-        "width": 612.0,
-        "height": 792
-      },
-      "bleed": false
-    },
-    {
-      "id": "paperback-8.5x11-cream",
-      "description": "8.5 x 11 in paperback interior, black ink on cream paper, no bleed",
-      "paper": "cream",
-      "trim": {
-        "width": 612.0,
-        "height": 792
-      },
-      "bleed": false
-    },
-    {
-      "id": "paperback-6x9",
-      "description": "6 x 9 in paperback interior, black ink on white paper, no bleed",
-      "paper": "white",
-      "trim": {
-        "width": 432,
-        "height": 648
-      },
-      "bleed": false
-    },
-    {
-      "id": "paperback-6x9-cream",
-      "description": "6 x 9 in paperback interior, black ink on cream paper, no bleed",
-      "paper": "cream",
-      "trim": {
-        "width": 432,
-        "height": 648
-      },
-      "bleed": false
-    },
-    {
-      "id": "paperback-8x10",
-      "description": "8 x 10 in paperback interior, black ink on white paper, no bleed",
-      "paper": "white",
-      "trim": {
-        "width": 576,
-        "height": 720
-      },
-      "bleed": false
-    },
-    {
-      "id": "paperback-8x10-cream",
-      "description": "8 x 10 in paperback interior, black ink on cream paper, no bleed",
-      "paper": "cream",
-      "trim": {
-        "width": 576,
-        "height": 720
-      },
-      "bleed": false
-    },
-    {
-      "id": "paperback-8.5x8.5",
-      "description": "8.5 x 8.5 in paperback interior, black ink on white paper, no bleed",
-      "paper": "white",
-      "trim": {
-        "width": 612.0,
-        "height": 612.0
-      },
-      "bleed": false
-    },
-    {
-      "id": "paperback-8.5x8.5-cream",
-      "description": "8.5 x 8.5 in paperback interior, black ink on cream paper, no bleed",
-      "paper": "cream",
-      "trim": {
-        "width": 612.0,
-        "height": 612.0
-      },
-      "bleed": false
-    },
-    {
-      "id": "paperback-8.5x11-bleed",
-      "description": "8.5 x 11 in paperback interior, black ink on white paper, full bleed",
-      "paper": "white",
-      "trim": {
-        "width": 612.0,
-        "height": 792
-      },
-      "bleed": true
-    },
-    {
-      "id": "paperback-8.5x11-cream-bleed",
-      "description": "8.5 x 11 in paperback interior, black ink on cream paper, full bleed",
-      "paper": "cream",
-      "trim": {
-        "width": 612.0,
-        "height": 792
-      },
-      "bleed": true
-    },
-    {
-      "id": "paperback-6x9-bleed",
-      "description": "6 x 9 in paperback interior, black ink on white paper, full bleed",
-      "paper": "white",
-      "trim": {
-        "width": 432,
-        "height": 648
-      },
-      "bleed": true
-    },
-    {
-      "id": "paperback-6x9-cream-bleed",
-      "description": "6 x 9 in paperback interior, black ink on cream paper, full bleed",
-      "paper": "cream",
-      "trim": {
-        "width": 432,
-        "height": 648
-      },
-      "bleed": true
-    },
-    {
-      "id": "paperback-8x10-bleed",
-      "description": "8 x 10 in paperback interior, black ink on white paper, full bleed",
-      "paper": "white",
-      "trim": {
-        "width": 576,
-        "height": 720
-      },
-      "bleed": true
-    },
-    {
-      "id": "paperback-8x10-cream-bleed",
-      "description": "8 x 10 in paperback interior, black ink on cream paper, full bleed",
-      "paper": "cream",
-      "trim": {
-        "width": 576,
-        "height": 720
-      },
-      "bleed": true
-    },
-    {
-      "id": "paperback-8.5x8.5-bleed",
-      "description": "8.5 x 8.5 in paperback interior, black ink on white paper, full bleed",
-      "paper": "white",
-      "trim": {
-        "width": 612.0,
-        "height": 612.0
-      },
-      "bleed": true
-    },
-    {
-      "id": "paperback-8.5x8.5-cream-bleed",
-      "description": "8.5 x 8.5 in paperback interior, black ink on cream paper, full bleed",
-      "paper": "cream",
-      "trim": {
-        "width": 612.0,
-        "height": 612.0
-      },
-      "bleed": true
-    }
-  ],
+  "profiles": [],
   "profile": "paperback-8.5x11",
   "quality": {
     "state": "current",
@@ -590,7 +429,7 @@
       "outcome": {
         "passed": 51,
         "failed": 4,
-        "not_applicable": 0,
+        "not_applicable": 1,
         "not_evaluated": 0
       }
     },
@@ -1543,7 +1382,7 @@
         "category": "content",
         "severity": "warning",
         "title": "Line quality",
-        "description": "Measured damage from preparation: fine lines thinned (under 90% kept), detail lost (under 60%), light strokes of the original erased (under 50% of gray 129-200 strokes still printed), strokes broken apart, isolated specks left (over 5 per megapixel) or ink pushed to an image edge.",
+        "description": "Measured damage from preparation: fine lines thinned (under 90% kept), detail lost (under 60%), light strokes of the original erased (under 50% of gray 129-200 strokes still printed), strokes broken apart, isolated specks left (over 5 per megapixel) or ink pushed to an image edge, and dark bands along an edge (a scan frame: over 50% ink in the outermost 1%).",
         "basis": "puzzlepress_contract",
         "source": "PuzzlePress line-art conventions (docs/coloring.md#calibration)",
         "help": "docs/preflight.md#rule-catalogue",
@@ -1764,6 +1603,12 @@
     "geometry": [
       {
         "physical_page": 1,
+        "media": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 612.0,
+          "height": 792
+        },
         "trim": {
           "x": 0.0,
           "y": 0.0,
@@ -1805,6 +1650,12 @@
       },
       {
         "physical_page": 2,
+        "media": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 612.0,
+          "height": 792
+        },
         "trim": {
           "x": 0.0,
           "y": 0.0,
@@ -1837,6 +1688,12 @@
       },
       {
         "physical_page": 3,
+        "media": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 612.0,
+          "height": 792
+        },
         "trim": {
           "x": 0.0,
           "y": 0.0,
@@ -1887,6 +1744,12 @@
       },
       {
         "physical_page": 4,
+        "media": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 612.0,
+          "height": 792
+        },
         "trim": {
           "x": 0.0,
           "y": 0.0,
@@ -1909,6 +1772,12 @@
       },
       {
         "physical_page": 5,
+        "media": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 612.0,
+          "height": 792
+        },
         "trim": {
           "x": 0.0,
           "y": 0.0,
@@ -1959,6 +1828,12 @@
       },
       {
         "physical_page": 6,
+        "media": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 612.0,
+          "height": 792
+        },
         "trim": {
           "x": 0.0,
           "y": 0.0,

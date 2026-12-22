@@ -3,26 +3,13 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from './App';
 import pagesProject from './fixtures/coloring-pages-project.json';
+import profiles from './fixtures/print-choices.json';
 import projectData from './fixtures/project.json';
 import type { Project } from './types';
 
 const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
 type Body = { source: NonNullable<Project['source']>; revision?: string };
-const profiles = [
-  {
-    id: 'paperback-8.5x11',
-    description: 'White',
-    paper: 'white',
-    trim: { width: 612, height: 792 },
-  },
-  {
-    id: 'paperback-8.5x11-cream',
-    description: 'Cream',
-    paper: 'cream',
-    trim: { width: 612, height: 792 },
-  },
-];
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -74,7 +61,9 @@ test('coloring settings edit book details, catalog and paper in one save', async
   await user.clear(author);
   await user.type(author, 'A. Artist');
   await user.type(screen.getByRole('textbox', { name: 'Collection (optional)' }), 'Shapes');
-  await user.click(await screen.findByRole('radio', { name: '8.5 × 11 in, cream paper' }));
+  const size = await screen.findByRole('combobox', { name: 'Page size' });
+  await user.selectOptions(size, '8.5 × 11 in');
+  await user.click(screen.getByRole('radio', { name: 'Cream' }));
   expect(screen.getByText(/This change is not saved yet/)).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   await waitFor(() => expect(saves).toHaveLength(1));
@@ -90,6 +79,33 @@ test('coloring settings edit book details, catalog and paper in one save', async
   // Settings is in the coloring navigation; Pages no longer repeats the title field.
   const nav = screen.getByRole('navigation', { name: 'Project' });
   expect(within(nav).getByRole('link', { name: 'Settings', current: 'page' })).toBeVisible();
+});
+
+test('margins belong to the book’s print settings and survive a change of size', async () => {
+  const project = projectData as unknown as Project;
+  const saves = mockApi(project);
+  history.pushState(null, '', `/books/${project.key}/settings`);
+  render(<App />);
+  const user = userEvent.setup();
+  const size = await screen.findByRole('combobox', { name: 'Page size' });
+  // Margins are asked for once there is a page to put them on.
+  expect(screen.queryByRole('group', { name: 'Page margins' })).toBeNull();
+  await user.selectOptions(size, '7 × 10 in');
+  await user.click(screen.getByRole('radio', { name: 'White' }));
+  await user.type(screen.getByRole('spinbutton', { name: 'Inside' }), '0.875');
+  expect(screen.getByRole('img', { name: /5.625 × 9 in for content/ })).toBeVisible();
+  await user.selectOptions(size, '8 × 10 in');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(saves).toHaveLength(1));
+  expect(saves[0].source.print).toEqual({
+    profile: 'paperback-8x10',
+    margins: { inside: 0.875 },
+  });
+  // Choosing no size again removes the whole section.
+  await user.selectOptions(size, 'Not chosen: Print proof decides');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(saves).toHaveLength(2));
+  expect(saves[1].source).not.toHaveProperty('print');
 });
 
 test('clearing a catalog field removes it, and Python issues show beside it', async () => {

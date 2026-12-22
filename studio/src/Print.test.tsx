@@ -7,6 +7,7 @@ import type { InteriorStatus, PreflightReport } from './types';
 import composed from './fixtures/composition-project.json';
 import current from './fixtures/interior.json';
 import missing from './fixtures/interior-missing.json';
+import choices from './fixtures/print-choices.json';
 import stale from './fixtures/interior-stale.json';
 
 type Status = object;
@@ -292,34 +293,29 @@ test('pure helpers: spreads, labels and measures', () => {
   );
 });
 
-const letter = { width: 612, height: 792 };
 const novel = { width: 432, height: 648 };
-const profiles = [
-  { id: 'paperback-8.5x11', description: 'large', paper: 'white', trim: letter },
-  { id: 'paperback-6x9-cream', description: 'small', paper: 'cream', trim: novel },
-];
+const profiles = choices.filter((p) => !p.bleed);
 
-test('a build asks for trim and paper, and says what each changes', async () => {
+test('a build asks for page size and paper, and says what each changes', async () => {
   const calls = setup({ ...missing, profiles, profile: 'paperback-8.5x11' });
   const user = userEvent.setup();
-  const choice = await screen.findByLabelText('Trim and paper');
-  expect(
-    within(choice)
-      .getAllByRole('option')
-      .map((o) => o.textContent),
-  ).toEqual(['8.5 × 11 in, white paper', '6 × 9 in, cream paper']);
-  expect(choice).toHaveAccessibleDescription(/Trim is the page size.*spine width.*Settings/);
-  await user.selectOptions(choice, 'paperback-6x9-cream');
+  const size = await screen.findByRole('combobox', { name: 'Page size' });
+  expect(size).toHaveDisplayValue('8.5 × 11 in');
+  expect(within(size).getAllByRole('option')).toHaveLength(16);
+  expect(screen.getByRole('radio', { name: 'White' })).toBeChecked();
+  expect(size).toHaveAccessibleDescription(/lays every page out again.*spine width.*Settings/);
+  await user.selectOptions(size, '6 × 9 in');
+  await user.click(screen.getByRole('radio', { name: 'Cream' }));
   await user.click(screen.getByRole('button', { name: 'Build interior' }));
   await waitFor(() => expect(calls.some((c) => c.url.endsWith('/interior/build'))).toBe(true));
   const build = calls.find((c) => c.url.endsWith('/interior/build'))!;
   expect(build.body).toMatchObject({ profile: 'paperback-6x9-cream' });
 });
 
-test('the trim and paper a book chose in Settings are shown in full', async () => {
+test('the page size and paper a book chose in Settings are shown in full', async () => {
   setup({ ...missing, profiles, authored_profile: 'paperback-6x9-cream' });
   expect(await screen.findByText('6 × 9 in, cream paper')).toBeVisible();
-  expect(screen.queryByLabelText('Trim and paper')).toBeNull();
+  expect(screen.queryByRole('combobox', { name: 'Page size' })).toBeNull();
 });
 
 test('page thumbnails have the shape of the built page', async () => {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { test, expect, vi } from 'vitest';
 import { App } from './App';
@@ -169,9 +169,9 @@ test('the language is beside the title, prepopulated, and saves only the languag
   // Publishing's language_supported finding links here: the field must be in view.
   expect(field).toBeVisible();
   expect(field).toHaveValue('en');
-  expect(field.closest('.book-fields')).toContainElement(
-    screen.getByRole('textbox', { name: 'Book title' }),
-  );
+  const details = screen.getByRole('region', { name: 'Project details' });
+  expect(within(details).getByRole('textbox', { name: 'Language' })).toBe(field);
+  expect(within(details).getByRole('textbox', { name: 'Book title' })).toBeVisible();
   await user.clear(field);
   await user.type(field, 'en-GB');
   expect(screen.getByText('Unsaved draft')).toBeVisible();

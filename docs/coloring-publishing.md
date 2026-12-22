@@ -14,8 +14,8 @@ Reference: [coloring.md](coloring.md) (artwork, preparation, interior, preflight
 
 In Studio, **New book** (Library or the top bar) asks for the type, then the title,
 optional subtitle, author or pen name, language, folder name (empty: named after
-the title), subject, collection, paper (white, cream, or decide later; trim is
-8.5 x 11 in) and a starting point (Simple, or with instructions and a Notes page).
+the title), subject, collection, [page size](print-interior.md#page-sizes) and paper
+(or decide later) and a starting point (Simple, or with instructions and a Notes page).
 Python creates the folder; a name that exists, contains path characters or is
 reserved is refused beside its field with your answers kept. From the CLI:
 
@@ -47,9 +47,9 @@ write inside it.
 
 **Settings** holds the book details (title, subtitle, author, imprint, language,
 your own description), the catalog (subject, collection; Library only, not a KDP
-series) and the paper. The paper is part of the build identity: changing it makes
-the interior and cover out of date, and builds then use it (a different `--profile`
-is refused as `profile_conflict`).
+series) and the page size, paper and margins. These are part of the build identity:
+changing them makes the interior and cover out of date, and builds then use them (a
+different `--profile` is refused as `profile_conflict`).
 
 ## 2. Artwork import
 

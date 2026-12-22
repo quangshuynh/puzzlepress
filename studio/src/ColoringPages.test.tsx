@@ -206,7 +206,7 @@ test('a busy Python is retried instead of shown as an error', async () => {
   });
   history.pushState(null, '', '/books/coloring-pages/pages');
   render(<App />);
-  expect(await screen.findByText('Plan verified', {}, { timeout: 4000 })).toBeVisible();
+  expect(await screen.findByText('Plan verified')).toBeVisible();
   expect(screen.queryByText(/Generation is running/)).not.toBeInTheDocument();
   expect(calls).toBe(2);
 });

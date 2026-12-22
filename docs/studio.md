@@ -58,17 +58,24 @@ settings directly, and a clean draft reloads the saved source when you return to
 it (see [coloring-publishing.md](coloring-publishing.md)).
 
 **Settings** separates what the book is (project details), how it is filed
-(catalog: subject, collection) and how it prints (trim, paper), and links to content
+(catalog: subject, collection) and how it prints (page size, paper, margins), and links to content
 (Pages or Puzzles, Book) and KDP metadata (Publishing) rather than repeating them. A
 book's title, subtitle, author, imprint and language are edited only there, for
 both engines (Interval 7): Puzzles shows them with a link, the Book composer's title
 page shows what it prints, and Publishing links book-detail findings there. Coloring
-books may also choose a full-bleed profile ("full bleed" in the label; Interval 9); a
+books may also turn on **Full bleed** (Interval 9); a
 filled page is then designed in Pages ("Fill the bleed area": bleed, trim, safe area,
 gutter and the cropped part outlined from Python's geometry, with Python's crop
-measure). Walkthrough: [full-bleed-walkthrough.md](full-bleed-walkthrough.md). Trim and
-paper are one choice of print profile (see
-[page sizes](print-interior.md#page-sizes)).
+measure). Walkthrough: [full-bleed-walkthrough.md](full-bleed-walkthrough.md).
+
+Page size and paper are asked for with the same controls in **Settings**, **New book**,
+**Print proof** and **Plan**: a list of KDP's [page sizes](print-interior.md#page-sizes)
+(KDP's word is trim size), then white or cream paper. Nothing is chosen until both are;
+Studio never picks the paper. Below them stand the size in centimetres and KDP's page
+limits for that size and paper. Settings also sets the
+[page margins](print-interior.md#margins): an empty side keeps the size's own, shown in
+the empty field, and an outline of two facing pages shows the inside margin at the
+binding and the room left for content. All of these facts come from Python.
 
 **Produce** runs `book produce` for the saved source into
 `<output.directory>-release` as a job in its own worker process
@@ -231,7 +238,7 @@ Choose **Print** to build the saved source's interior, run preflight and proof t
 real PDF page by page: thumbnails, single pages, facing spreads, zoom, geometry
 overlays and findings linked to their pages (on a full-bleed interior the page images
 are the whole bleed page, with **Trim line** and **Bleed** overlays). A book that has not
-chosen its trim and paper in Settings chooses them here for each build. Builds use the
+chosen its page size and paper in Settings chooses them here for each build. Builds use the
 saved revision only;
 unsaved drafts disable **Build interior**. Stale and mismatched interiors are
 labeled. A stale interior shows Python's reasons and the **Rebuild outdated
@@ -511,7 +518,7 @@ produce identical YAML bytes. No YAML dependency or schema change was added.
 | `POST /api/projects/{key}/produce/cancel` | `{}`; any engine; stops at the next checkpoint (409 `no_active_run`, `not_cancellable` while the release is swapped in) |
 | `GET /api/projects/{key}/produce/file?name=` | One file the verified release lists, as an attachment (404 otherwise) |
 | `GET /api/projects/{key}/produce/package.zip` | The verified `publishing/` package as a stored ZIP |
-| `GET /api/project-types` | Creatable book types with their starter templates, and the print profiles (paper, trim) |
+| `GET /api/project-types` | Creatable book types with their starter templates, and the print profiles (trim, paper, bleed, their own margins, KDP's smallest margins and page limits) |
 | `POST /api/projects` | `{kind, key, title, language, subtitle?, author?, subject?, collection?, profile?, template?}`; 201 with the new project's detail and `recovered`; 422 `project_exists`, `invalid_key`, `reserved`, `unsupported_type`, `unknown_template` or a schema issue, writing nothing |
 | `GET /api/projects/{key}` | Normalized source, validation, identity, engine version, derived `engine` {kind, label}, byte revision |
 | `GET /api/projects/{key}/coloring` | Coloring books: saved revision and artwork library report (see [coloring books](coloring.md), which also lists the artwork import, removal, thumbnail and line-art preparation endpoints, and the coloring Print proof) |

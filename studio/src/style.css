@@ -5155,16 +5155,20 @@ button.primary.danger {
   cursor: pointer;
 }
 .settings-grid {
-  display: grid;
-  gap: var(--space-3);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  columns: 2 460px;
+  column-gap: var(--space-3);
 }
 .settings-grid > section {
+  break-inside: avoid;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: var(--space-2);
+  margin: 0 0 var(--space-3);
   background: var(--paper);
   min-width: 0;
+}
+.settings-grid > section > h3 {
+  margin-top: 0;
 }
 .link-list,
 .journey {
@@ -5236,6 +5240,12 @@ button.primary.danger {
   display: grid;
   gap: var(--space-2);
   max-width: 900px;
+}
+.create-details > fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 .create-details h2:focus {
   outline: none;
@@ -5432,4 +5442,146 @@ button.primary.danger {
   padding: 4px 10px;
   border-bottom: 1px solid var(--line);
   text-align: left;
+}
+
+/* ---------------------------------------------------- Page size, paper and margins */
+.print-picker {
+  min-width: 0;
+}
+.print-picker .editor-field {
+  margin: 14px 0 8px;
+}
+.print-picker select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #9aa592;
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+}
+.print-picker p {
+  margin: 4px 0;
+}
+.print-picker .print-waiting:empty {
+  margin: 0;
+}
+.print-picker .print-waiting {
+  color: var(--review);
+  font-weight: 600;
+}
+.choice-row > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.print-picker .choice-group {
+  margin: 8px 0 0;
+}
+.print-picker .choice-row label,
+.print-picker .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 400;
+}
+.print-picker .choice-row input,
+.print-picker .check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+}
+/* Beside a page's build button: the controls in one line, the explanation for readers of
+   the page's structure only (Settings shows it in full). */
+.print-picker.compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+.print-picker.compact .editor-field,
+.print-picker.compact .choice-row > div,
+.print-picker.compact .choice-group {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+}
+.print-picker.compact legend {
+  float: left;
+  margin: 0;
+}
+.print-picker.compact .editor-field label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.print-margins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  align-items: end;
+}
+.print-margins > .margin-fields {
+  flex: 1 1 300px;
+}
+.print-margins > .page-outline {
+  flex: 0 1 260px;
+}
+.margin-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-2);
+}
+.margin-sides .editor-field {
+  margin: 8px 0;
+}
+.margin-sides .number-field > div {
+  gap: 8px;
+}
+.editor .margin-sides label {
+  display: block;
+  min-height: 0;
+  margin-bottom: 5px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.editor .margin-sides input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: auto;
+  min-height: 36px;
+  margin: 0;
+}
+.page-outline {
+  max-width: 300px;
+  margin: 8px 0 16px;
+}
+.page-outline svg {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+}
+.page-outline .sheet,
+.page-outline .live {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1px;
+}
+.page-outline .sheet {
+  fill: #fff;
+  stroke: #9aa592;
+}
+.page-outline .live {
+  fill: var(--wash);
+  stroke: var(--green);
+  stroke-dasharray: 4 3;
 }
