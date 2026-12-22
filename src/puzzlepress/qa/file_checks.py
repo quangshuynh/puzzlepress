@@ -3,12 +3,11 @@
 from collections.abc import Iterable
 
 from ..interior.spec import KDP, to_inches
-from .evidence import Evidence
+from .evidence import SAME_SIZE, Evidence
 from .model import Finding, Problem, Severity, counted
 from .reader import Font
 
 REBUILD = "Build the interior again from the book's source."
-SAME_SIZE = 0.5  # Points; a printer cannot cut finer.
 
 
 def inches(points: float) -> str:
@@ -25,14 +24,14 @@ def page_size(e: Evidence) -> Finding:
     wrong: dict[str, list[int]] = {}
     for reading in e.pages:
         page = reading.printed.page
-        width, height, area = e.page_area(page.number)
+        *_, area = e.page_area(page.number)
         if page.rotation:
             problems.append(
                 Problem(
                     f"This page is turned by {page.rotation} degrees.", REBUILD, page=page.number
                 )
             )
-        if abs(page.width - width) > SAME_SIZE or abs(page.height - height) > SAME_SIZE:
+        if not e.has_right_size(page.number):
             wrong.setdefault(size(page.width, page.height), []).append(page.number)
         elif max(abs(a - b) for a, b in zip(page.trim, area, strict=True)) > SAME_SIZE:
             problems.append(

@@ -25,6 +25,12 @@ LAYOUT = "Choose another interior layout or theme on the Interior page, then bui
 
 def margins(e: Evidence) -> Finding:
     count = len(e.pages)
+    # Without the right size nobody knows the edges; `page_size` reports those pages.
+    unknown = [n for n in range(1, count + 1) if not e.has_right_size(n)]
+    if count and len(unknown) == count:
+        return Finding.not_evaluated(
+            "Every page has another size than this book, so nobody can say where it will be cut."
+        )
     gutter = KDP.required_gutter(count)
     least = KDP.min_outside_margin_with_bleed if e.spec.bleed else KDP.min_outside_margin
     own = e.spec.margins
@@ -38,6 +44,8 @@ def margins(e: Evidence) -> Finding:
     closest = {side: float("inf") for side in limits}
     for reading, ink in zip(e.pages, e.ink, strict=True):
         number = reading.printed.number
+        if number in unknown:
+            continue
         *_, area = e.page_area(number)
         # Artwork may run past the trim of a full-bleed page; its text may not.
         content = _text_box(reading.printed) if e.spec.bleed else ink.bounds
@@ -67,7 +75,12 @@ def margins(e: Evidence) -> Finding:
         for side, distance in closest.items()
         if distance < float("inf")
     )
-    return Finding(f"Everything prints inside the margins. Closest: {measured}.", problems)
+    found = f"Everything prints inside the margins. Closest: {measured}."
+    if unknown:
+        pages, have = ("page", "has") if len(unknown) == 1 else ("pages", "have")
+        listed = joined([str(n) for n in unknown])
+        found += f" Not measured: PDF {pages} {listed}, which {have} another size."
+    return Finding(found, problems)
 
 
 def _text_box(page: PrintedPage) -> Rect | None:

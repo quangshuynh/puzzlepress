@@ -2,6 +2,7 @@
 
 import io
 from dataclasses import replace
+from types import SimpleNamespace
 
 import pytest
 from pypdf import PdfReader, PdfWriter
@@ -20,7 +21,8 @@ from qa_helpers import (
     text,
 )
 
-from puzzlepress.qa.file_checks import font_problems
+from puzzlepress.interior import print_profile
+from puzzlepress.qa.file_checks import font_problems, page_count
 from puzzlepress.qa.model import Outcome, Severity
 from puzzlepress.qa.reader import Font
 
@@ -70,6 +72,16 @@ def test_the_wrong_trim_size_is_said_once_with_both_sizes():
     )
 
 
+def test_the_wrong_page_size_is_the_only_error():
+    report = quality(small_interior(), profile="paperback-6x9")
+    assert failed(report) == {"page_size"}
+    margins = report.check("margins")
+    assert margins.outcome is Outcome.NOT_EVALUATED
+    assert margins.summary == (
+        "Every page has another size than this book, so nobody can say where it will be cut."
+    )
+
+
 def test_one_odd_page_is_named():
     def shrink(writer):
         page = writer.pages[4]
@@ -79,6 +91,10 @@ def test_one_odd_page_is_named():
     report = quality(edited(small_interior(), shrink))
     ((page, message),) = problems(report, "page_size")
     assert page == 5 and message == "This page is 6.94 x 11 in instead of 8.5 x 11 in."
+    # The other pages are still measured, and the check says that this one was not.
+    margins = report.check("margins")
+    assert margins.outcome is Outcome.PASSED
+    assert margins.summary.endswith("Not measured: PDF page 5, which has another size.")
 
 
 def test_a_turned_page_is_named():
@@ -90,6 +106,13 @@ def test_a_short_book_is_a_warning_not_a_failure():
     check = quality(small_interior()).check("page_count")
     assert check.outcome is Outcome.WARNING
     assert "24" in check.problems[0].message
+
+
+def test_an_odd_page_count_says_what_the_printer_adds():
+    book = {"spec": print_profile("paperback-8.5x11"), "puzzles": (None,) * 20}
+    even, odd = (page_count(SimpleNamespace(pages=(None,) * n, **book)).summary for n in (36, 35))
+    assert even == "36 pages."
+    assert odd == "35 pages. An odd count prints as 36: the printer adds a blank last page."
 
 
 def test_a_font_that_is_not_embedded_is_named():
@@ -147,6 +170,21 @@ def test_links_bookmarks_and_locks_are_named():
 
 
 # ---------------------------------------------------------------- the pages
+
+
+@pytest.mark.parametrize(("back", "pages"), [([], 12), ([{"kind": "notes", "title": "Notes"}], 13)])
+def test_books_of_even_and_odd_length_are_followed_to_the_last_page(back, pages):
+    book = small_book(composition__back_matter=back)
+    pdf = interior(book)
+    report = quality(pdf, book)
+    assert report.page_count == pages and failed(report) == set()
+    # One page less or one more at the end is noticed in either.
+    short = quality(rearranged(pdf, range(1, pages)), book)
+    assert "page_order" in failed(short)
+    long = quality(rearranged(pdf, [*range(1, pages + 1), None]), book)
+    assert problems(long, "blank_pages") == [
+        (pages + 1, "This page is blank, and nothing calls for it.")
+    ]
 
 
 def test_a_lost_page_is_one_problem():

@@ -61,7 +61,7 @@ and names the Studio page and `book.yaml` field where there is one.
 | | Repeated puzzles | The same grid, also turned or mirrored; nearly the same grid or words; shared titles (warnings) |
 | | Repeated words | Words used in more puzzles than the book allows, and puzzles made only of words from others (warnings) |
 | | Difficulty | Puzzles whose words run in far fewer directions than their level allows; levels with very uneven word counts (warnings) |
-| Print | Margins | Ink closer to an edge or the binding than KDP allows; ink inside the book's own margins (warning) |
+| Print | Margins | Ink closer to an edge or the binding than KDP allows; ink inside the book's own margins (warning). A page of another size is not measured: nobody knows where it is cut |
 | | Everything shows | Text or letters that are hidden or cut off on the rendered page; very pale text and lines that vanish (warnings) |
 | | Overlaps | Text, grids, lines or pictures printed over each other |
 | | Type size | Type under 7 pt; grid letters under 12 pt (warning) |

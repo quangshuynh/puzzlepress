@@ -11,6 +11,8 @@ from .ink import DPI, PageInk, inspect_ink
 from .pages import Answer, BookReading, PageReading, read_book
 from .reader import Rect, open_book
 
+SAME_SIZE = 0.5  # Points; a printer cannot cut finer.
+
 
 @dataclass(frozen=True)
 class PuzzlePages:
@@ -63,6 +65,12 @@ class Evidence:
 
     def is_right_hand(self, number: int) -> bool:
         return number % 2 == 1
+
+    def has_right_size(self, number: int) -> bool:
+        """Whether a page is as large as the book's paper, so that its cut edges are known."""
+        page = self.pages[number - 1].printed.page
+        width, height, _ = self.page_area(number)
+        return abs(page.width - width) <= SAME_SIZE and abs(page.height - height) <= SAME_SIZE
 
     def page_area(self, number: int) -> tuple[float, float, Rect]:
         """The paper size a page must have, and where the trimmed page sits on it."""
