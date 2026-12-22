@@ -65,6 +65,30 @@ jobs:
           EOF
       - run: puzzlepress book build books/composition-demo --output interior-again
       - run: cmp interior-out/interior.pdf interior-again/interior.pdf
+      - name: A second PDF reader follows the pages against the source
+        run: |
+          sha256sum interior-out/* > before.txt
+          puzzlepress book quality books/composition-demo --output interior-out --reproduce --json --no-write > pages.json
+          sha256sum -c before.txt
+          python - <<'EOF'
+          import json
+          r = json.load(open("pages.json"))
+          assert r["complete"] and r["errors"] == 0, r["counts"]
+          assert r["pdf"]["pages"] == 11 and r["pdf"]["trim"] == "8.5x11"
+          # The demo is short, says "Placeholder" and screens for no words: three warnings.
+          warned = [c["id"] for c in r["checks"] if c["outcome"] == "warning"]
+          assert warned == ["page_count", "unfinished_text", "kept_out_words"], warned
+          EOF
+      - name: A file of the wrong page size fails with both sizes named
+        run: |
+          puzzlepress book build books/composition-demo --output wrong-size --profile paperback-6x9 --no-report
+          cp interior-out/interior.pdf wrong-size/interior.pdf
+          set +e
+          puzzlepress book quality books/composition-demo --output wrong-size --no-write > wrong-size.txt
+          status=$?
+          set -e
+          test "$status" -eq 1
+          grep -q "Every page is 8.5 x 11 in, but this book is set to print at 6 x 9 in." wrong-size.txt
       - name: Preflight is structurally valid but not KDP ready (11 < 24 pages)
         run: |
           set +e
@@ -169,6 +193,25 @@ jobs:
           puzzlepress cover build books/cover-demo --output cover-again
           cmp cover-out/cover.pdf cover-again/cover.pdf
           cmp cover-out/cover.json cover-again/cover.json
+      - name: One command produces and checks the whole book from this clean checkout
+        run: |
+          puzzlepress book produce books/cover-demo --output produced
+          cmp produced/interior.pdf cover-out/interior.pdf
+          cmp produced/cover.pdf cover-out/cover.pdf
+          python - <<'EOF'
+          import hashlib, json, pathlib
+          out = pathlib.Path("produced")
+          read = lambda name: json.loads((out / name).read_text(encoding="utf-8"))
+          for entry in read("production.json")["files"]:
+              data = (out / entry["name"]).read_bytes()
+              assert hashlib.sha256(data).hexdigest() == entry["sha256"], entry["name"]
+          assert read("publishing-validation.json")["blocking"] == []
+          quality = read("quality-report.json")
+          assert quality["complete"] and quality["errors"] == 0, quality["counts"]
+          assert {c["id"]: c["outcome"] for c in quality["checks"]}["reproducible"] == "passed"
+          key = (out / "answer-key.md").read_text(encoding="utf-8")
+          assert key.count("\n## ") == 20, key.count("\n## ")
+          EOF
       - name: Source fixtures unchanged
         run: sha256sum -c fixtures.txt
 
@@ -457,6 +500,18 @@ jobs:
           assert r["structural"]["status"] == "valid" and r["kdp"]["status"] == "ready"
           codes = [f["rule"] for f in r["findings"]]
           assert codes == ["kdp_full_font_embedding"], codes
+          EOF
+      - name: A second PDF reader solves all sixty puzzles from the printed letters
+        run: |
+          python - <<'EOF'
+          import json
+          r = json.load(open("prod-a/quality-report.json"))
+          assert r["errors"] == 0 and r["pdf"]["pages"] == len(r["pages"]) == 95, r["counts"]
+          passed = {c["id"] for c in r["checks"] if c["outcome"] == "passed"}
+          wanted = {"page_order", "page_numbers", "references", "puzzle_count", "solvable",
+                    "answers", "margins", "overlaps", "everything_shows", "fonts"}
+          assert wanted <= passed, wanted - passed
+          assert len(r["puzzles"]) == 60
           EOF
       - name: Spine geometry comes from the built page count
         run: |
