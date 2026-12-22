@@ -122,6 +122,16 @@ test('loads, edits, validates, previews and saves authoritative returned state',
   expect(calls.find((c) => c.url.endsWith('/save'))?.body.revision).toBe(projectData.revision);
 });
 
+test('a link can open one puzzle in the editor', async () => {
+  const [flowers, herbs] = projectData.source.word_search.puzzles;
+  setup(undefined, `edit?puzzle=${herbs.id}`);
+  const title = await screen.findByLabelText('Puzzle title');
+  await waitFor(() => expect(title).toHaveValue(herbs.title));
+  // The link is followed once: choosing another puzzle afterwards stays that way.
+  await userEvent.setup().click(screen.getByRole('button', { name: new RegExp(flowers.title) }));
+  expect(title).toHaveValue(flowers.title);
+});
+
 test('word-search content added to an older project uses the current grid rules', async () => {
   const empty = structuredClone(projectData);
   delete (empty.source as { word_search?: unknown }).word_search;

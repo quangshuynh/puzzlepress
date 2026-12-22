@@ -74,6 +74,14 @@ function DraftWorkspace({
 }) {
   const draft = useDraft(project, onSaved, onDirty);
   useShownProblem(draft, section);
+  // A link such as /books/<key>/edit?puzzle=ID (from the quality report) opens that puzzle.
+  useEffect(() => {
+    if (section !== 'edit') return;
+    const id = new URLSearchParams(window.location.search).get('puzzle');
+    const at = draft.draft.word_search?.puzzles.findIndex((puzzle) => puzzle.id === id) ?? -1;
+    if (at >= 0) draft.show(`word_search.puzzles.${at}.title`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section]);
   return (
     <>
       <div hidden={section !== 'edit'}>
