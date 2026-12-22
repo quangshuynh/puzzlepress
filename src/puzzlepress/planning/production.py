@@ -271,9 +271,10 @@ def comparison_document(report: PlanningReadinessReport) -> dict[str, object]:
             }
         )
 
-    # Book structure against composition.
+    # Book structure against composition and the book's own page size and paper.
     structure = doc.structure
     composition = project.composition
+    named = project.printing.profile if project.printing is not None else None
     if composition is None:
         deviate("composition_missing", "book.yaml has no composition: no book can be planned.")
     else:
@@ -286,6 +287,8 @@ def comparison_document(report: PlanningReadinessReport) -> dict[str, object]:
             check.append(("solutions", structure.solutions.value, solutions.placement.value))
         if structure.solutions_per_page is not None and solutions.placement.value == "end":
             check.append(("solutions_per_page", structure.solutions_per_page, solutions.per_page))
+        if named is not None:
+            check.append(("print_profile", structure.print_profile, named))
         for name, plan_value, book_value in check:
             if plan_value is not None and plan_value != book_value:
                 deviate(
@@ -306,7 +309,7 @@ def comparison_document(report: PlanningReadinessReport) -> dict[str, object]:
             + "; ".join(f"{t} -> {', '.join(b)}" for t, b in sorted(split.items()))
             + "."
         )
-    if structure.print_profile:
+    if structure.print_profile and named is None:
         notes.append(
             f"The plan chooses print profile {structure.print_profile}; production "
             "chooses the profile when the interior is built (book build --profile)."
