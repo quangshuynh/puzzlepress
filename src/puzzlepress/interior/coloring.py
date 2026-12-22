@@ -56,6 +56,7 @@ from .engine import (
     _Page,
     _text_page,
     _title_page,
+    once_each,
     page_count_checks,
     plan_digest,
 )
@@ -418,7 +419,7 @@ def layout_coloring(
         issues.extend(page.issues)
         pages.append(page.freeze())
     if issues:
-        raise InteriorError("layout", tuple(issues))
+        raise InteriorError("layout", once_each(issues))
     return InteriorLayout(
         spec=spec,
         book_id=plan.book_id,
