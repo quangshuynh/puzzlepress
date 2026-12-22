@@ -24,6 +24,7 @@ SHOWS = 0.5
 REACHES_EDGE = 0.2
 EDGE = 3  # Pixels, 1.5 pt: inside this a letter must touch each side of its box.
 FAINT = 60  # Of 255 gray levels: less than this from its background is hard to see.
+UNSEEN = 5  # Less than this is no difference at all.
 
 
 @dataclass(frozen=True)
@@ -70,9 +71,9 @@ def _state(image: Image.Image, height: float, glyph: Glyph) -> str:
     paper = max(around, key=lambda tone: abs(tone - glyph.gray))
     contrast = abs(paper - glyph.gray)
     if contrast < FAINT:
-        # Nothing here differs from the letter's own tone. That is a pale letter on
+        # Nothing here differs much from the letter's own tone. That is a pale letter on
         # paper, or a dark one under something just as dark.
-        return "hidden" if glyph.gray < 128 else "faint"
+        return "hidden" if contrast < UNSEEN or glyph.gray < 128 else "faint"
 
     def share(box: tuple[int, int, int, int]) -> float:
         """How much of its full tone the letter reaches inside a box."""

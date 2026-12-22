@@ -5,28 +5,22 @@ each cell. This module instead writes the grid out as strings, every row, column
 diagonal, and searches those strings for a word and its reversal.
 """
 
-from collections.abc import Iterator, Sequence
+from collections.abc import Sequence
 from functools import lru_cache
 
 Position = tuple[int, int]  # (column, row), from the top-left cell.
 Span = tuple[Position, Position]  # A word's end cells, in reading order of position.
 
 
-def appears(rows: tuple[str, ...], word: str) -> bool:
+def appears(rows: Sequence[str], word: str) -> bool:
     """Whether `word` can be read anywhere in the grid, in any direction."""
-    text = _every_line(rows)
-    return word in text or word[::-1] in text
-
-
-@lru_cache(maxsize=512)
-def _every_line(rows: tuple[str, ...]) -> str:
-    return "\n".join(text for text, _ in _lines(rows))
+    return any(word in text or word[::-1] in text for text, _ in _lines(tuple(rows)))
 
 
 def occurrences(rows: Sequence[str], word: str) -> tuple[Span, ...]:
     """Every place `word` can be read, in any of eight directions, each counted once."""
     found: set[Span] = set()
-    for text, cells in _lines(rows):
+    for text, cells in _lines(tuple(rows)):
         for form in {word, word[::-1]}:
             at = text.find(form)
             while at >= 0:
@@ -59,7 +53,9 @@ def covered(start: Position, end: Position) -> tuple[Position, ...]:
     return tuple((column + step_x * i, row + step_y * i) for i in range(steps + 1))
 
 
-def _lines(rows: Sequence[str]) -> Iterator[tuple[str, tuple[Position, ...]]]:
+@lru_cache(maxsize=512)
+def _lines(rows: tuple[str, ...]) -> tuple[tuple[str, tuple[Position, ...]], ...]:
+    """Every row, column and diagonal as text, with the cell behind each letter."""
     height, width = len(rows), len(rows[0]) if rows else 0
     paths: list[list[Position]] = [[(x, y) for x in range(width)] for y in range(height)]
     paths += [[(x, y) for y in range(height)] for x in range(width)]
@@ -67,5 +63,4 @@ def _lines(rows: Sequence[str]) -> Iterator[tuple[str, tuple[Position, ...]]]:
         paths.append([(offset + y, y) for y in range(height) if 0 <= offset + y < width])
     for total in range(width + height - 1):
         paths.append([(total - y, y) for y in range(height) if 0 <= total - y < width])
-    for path in paths:
-        yield "".join(rows[y][x] for x, y in path), tuple(path)
+    return tuple(("".join(rows[y][x] for x, y in path), tuple(path)) for path in paths)

@@ -32,7 +32,7 @@ class Answer:
 class PageReading:
     printed: PrintedPage
     expected: ExpectedPage | None  # None: nothing in the source looks like this page.
-    fit: float = 0.0  # The share of the expected content found, from 0 to 1.
+    fit: float = 0.0  # How well both agree, from 0 to 1: nothing absent, nothing extra.
     number: Cell | None = None  # The page number as printed.
     absent: tuple[str, ...] = ()  # Authored text the page lacks.
     words: tuple[Cell, ...] = ()  # The word list as printed.
@@ -182,23 +182,23 @@ def _read(
 
     votes = [_share(text, printed) for text in unit.texts]
     puzzles = [book.puzzles[ordinal - 1] for ordinal in unit.puzzles]
+    if unit.kind in (Kind.MATTER, Kind.DIVIDER, Kind.WORDS):
+        votes.append(float(not page.grids))
     if unit.kind in (Kind.WORDS, Kind.PUZZLE):
         listed = _lists_words(unit, book)
         if listed:
             votes.append(_share(" ".join(puzzles[0].words), printed))
-        open_grids = [grid for grid in page.grids if not grid.marks]
         if unit.kind is Kind.PUZZLE:
+            open_grids = [grid for grid in page.grids if not grid.marks]
             votes.append(max((_hidden(grid, puzzles[0]) for grid in open_grids), default=0.0))
-        else:
-            votes.append(float(not page.grids))
     elif unit.kind is Kind.SOLUTIONS:
         for puzzle in puzzles:
             marked = [grid for grid in page.grids if grid.marks]
             votes.append(max((_hidden(grid, puzzle) for grid in marked), default=0.0))
             votes.append(_share(puzzle.title, printed) if page.grids else 0.0)
-    fit = sum(votes) / len(votes) if votes else 0.0
-    if fit < ENOUGH:
-        return PageReading(page, unit, fit)
+    likely = sum(votes) / len(votes) if votes else 0.0
+    if likely < ENOUGH:
+        return PageReading(page, unit, likely)
 
     text = _Text(page.cells)
     number = _page_number(text, unit)
@@ -218,10 +218,14 @@ def _read(
     elif unit.kind is Kind.SOLUTIONS:
         answers, untitled = _answers(text, page, puzzles, book.caption_reference)
         absent += untitled
+    # A page that prints much else belongs elsewhere: every puzzle page of a theme also
+    # prints the one line its divider asks for.
+    extra = sum(len(cell.text.split()) for cell in text.left)
+    votes.append(1 - extra / max(1, sum(printed.values())))
     return PageReading(
         page,
         unit,
-        fit,
+        sum(votes) / len(votes),
         number,
         tuple(absent),
         words,
@@ -234,7 +238,7 @@ def _read(
 
 def _lists_words(unit: ExpectedPage, book: ExpectedBook) -> bool:
     """Whether this page carries the word list: not a grid that faces its own list."""
-    return unit.kind is Kind.WORDS or book.page_of(unit.puzzles[0], Kind.WORDS) is None
+    return unit.kind is Kind.WORDS or book.page_of(Kind.WORDS, unit.puzzles[0]) is None
 
 
 def _share(text: str, printed: Counter[str]) -> float:

@@ -1,8 +1,20 @@
 """Printed pages recognised by what they hold, not by where they are."""
 
-import pytest
-from qa_helpers import changed, overprinted, printed, rearranged, small_book, small_interior, text
+from dataclasses import replace
 
+import pytest
+from qa_helpers import (
+    changed,
+    overprinted,
+    printed,
+    rearranged,
+    redrawn,
+    small_book,
+    small_interior,
+    text,
+)
+
+from puzzlepress.interior.model import LetterGrid
 from puzzlepress.qa.expected import Kind, expected_book
 from puzzlepress.qa.pages import read_book
 
@@ -92,7 +104,7 @@ def test_a_puzzle_page_gives_up_its_words_number_and_reference():
     page = next(p for p in reading.pages if p.expected.kind is Kind.PUZZLE)
     puzzle = expected_book(small_book()).puzzles[0]
     assert sorted(cell.text for cell in page.words) == sorted(puzzle.words)
-    answers = expected_book(small_book()).page_of(1, Kind.SOLUTIONS)
+    answers = expected_book(small_book()).page_of(Kind.SOLUTIONS, 1)
     assert page.reference == answers.label
     assert len(page.printed.grids) == 1
 
@@ -103,7 +115,7 @@ def test_answers_are_read_with_the_puzzle_their_caption_names():
     answers = [answer for page in reading.pages for answer in page.answers]
     assert [answer.puzzle for answer in answers] == [1, 2, 3, 4]
     for answer in answers:
-        assert answer.reference == book.page_of(answer.puzzle, Kind.PUZZLE).label
+        assert answer.reference == book.page_of(Kind.PUZZLE, answer.puzzle).label
         assert len(answer.grid.marks) == len(book.puzzles[answer.puzzle - 1].words)
 
 
@@ -116,3 +128,17 @@ def test_a_missing_word_does_not_hide_which_puzzle_the_page_holds():
     page = next(p for p in reading.pages if p.expected.puzzles == (2,))
     assert page.absent_words == ("REEF",)
     assert not (reading.missing or reading.unknown)
+
+
+def test_a_damaged_puzzle_page_is_not_taken_for_its_divider():
+    """The divider asks only for the theme, which every puzzle of the theme prints too."""
+
+    def blank_rows(page, element):
+        if page.number != 9 or not isinstance(element, LetterGrid):
+            return element
+        return replace(element, rows=tuple("Q" * len(row) for row in element.rows))
+
+    project = small_book()
+    reading = read_book(printed(redrawn(project, blank_rows)), expected_book(project))
+    assert [page.name for page in reading.missing] == []
+    assert reading.pages[8].expected.name == "puzzle 3, “Puzzle 3”"

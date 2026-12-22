@@ -73,7 +73,7 @@ class ExpectedBook:
     answer_reference: str | None = None  # Authored text around {page} on puzzle pages.
     caption_reference: str = "{page}"  # The same, beside each answer's title.
 
-    def page_of(self, ordinal: int, kind: Kind) -> ExpectedPage | None:
+    def page_of(self, kind: Kind, ordinal: int) -> ExpectedPage | None:
         """The page of this kind that holds a puzzle (its grid, word list or answer)."""
         return next((p for p in self.pages if p.kind is kind and ordinal in p.puzzles), None)
 

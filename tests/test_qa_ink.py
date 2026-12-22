@@ -88,7 +88,8 @@ def test_text_close_to_its_background_is_faint():
         text(c, 100, 50, "WHITE", size=20, gray=1.0)
 
     ink = drawn(draw)
-    assert words(ink.faint) == ["PALE", "WHITE"]
+    assert words(ink.faint) == ["PALE"]
+    assert words(ink.hidden) == ["WHITE"]  # Nothing of it can be seen.
 
 
 def test_a_line_that_does_not_show_is_lost():

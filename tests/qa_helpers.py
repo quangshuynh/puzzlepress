@@ -1,6 +1,7 @@
 """Finished books and deliberate defects for the independent quality checks."""
 
 import io
+from dataclasses import replace
 from functools import lru_cache
 
 from helpers import demo_variant
@@ -11,10 +12,13 @@ from puzzlepress import validate_project
 from puzzlepress.interior import build_interior, print_profile
 from puzzlepress.interior.fonts import font_name
 from puzzlepress.interior.model import Face
+from puzzlepress.interior.render import render_pdf
+from puzzlepress.qa.book import inspect_book
 from puzzlepress.qa.grids import read_page
 from puzzlepress.qa.reader import open_book
 
 LETTER = (612.0, 792.0)
+PAGES = 13  # Of `small_book`.
 
 
 def small_book(**changes):
@@ -114,3 +118,31 @@ def changed(project, mutate):
     data = project.to_dict()
     mutate(data)
     return validate_project(data).require_project()
+
+
+def redrawn(project, edit, profile="paperback-8.5x11"):
+    """The interior drawn from an altered layout.
+
+    `edit(page, element)` returns the element to draw instead, or None to leave it out.
+    """
+    layout = build_interior(project, print_profile(profile)).layout
+    pages = tuple(
+        replace(
+            page,
+            elements=tuple(
+                changed for element in page.elements if (changed := edit(page, element)) is not None
+            ),
+        )
+        for page in layout.pages
+    )
+    return render_pdf(replace(layout, pages=pages))
+
+
+def quality(pdf, project=None, profile="paperback-8.5x11"):
+    """The quality report of a finished PDF, held against `project`."""
+    return inspect_book(project or small_book(), pdf, print_profile(profile))
+
+
+def problems(report, check):
+    """What one check found, as (PDF page, message) pairs."""
+    return [(p.page, p.message) for p in report.check(check).problems]
