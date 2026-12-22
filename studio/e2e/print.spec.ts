@@ -56,6 +56,7 @@ test('build, preflight and proof the real composition demo interior', async ({ p
   await expect(verdict.getByRole('link', { name: '3 warnings' })).toBeVisible();
   const quality = page.getByRole('region', { name: 'Quality report' });
   await expect(quality.getByText('Not evaluated (1)')).toBeVisible();
+  await quality.screenshot({ path: shot('quality-report') });
   await quality.getByRole('button', { name: 'Show page 2' }).click();
   await expect(page.locator('.print-current')).toContainText('Page 2 · Verso (left)');
   await page.getByRole('button', { name: 'First page' }).click();

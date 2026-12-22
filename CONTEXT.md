@@ -2,7 +2,49 @@
 
 ## Completed scope
 
-Interval 11 (published-book quality and KDP readiness) on branch
+Interval 12 (publishing quality, automated validation and book production) on branch
+`feat/publishing-quality-validation`, cut from main after Interval 11 merged (PR #26).
+It continues the numbering of this section; `Interval 12` in notes of October 2026 means
+the older series. Guides: docs/quality-report.md, docs/first-book.md and "The same steps
+for every book" in docs/production-scale.md.
+
+- Quality report (`qa/`, `quality_cli.py`): written after every `book build`
+  (`--no-report` skips it), by `book quality`, `book produce` and Studio's Print proof.
+  PDFium, not the writer, reads the finished file; `qa/expected.py` works out from
+  `book.yaml` alone what must be printed; `tests/test_qa_independence.py` fails when a
+  check imports the plan, generator, layout or renderer. 31 checks (file, pages, puzzles,
+  print) solve every puzzle from the printed letters. Errors stop a release and a package
+  export; warnings are listed; a check that could not be made stops a release.
+  `--reproduce` (always in `book produce`) builds again in a new process and compares.
+- Generation 2 (`wordsearch/generation_two.py`, `word_search.generation_version: 2`):
+  each listed word in exactly one place, kept-out words in no direction, directions
+  spread. New books start with it; a source that names none keeps version 1 and its
+  grids. `variant` (0-999) on a puzzle draws another grid for that puzzle only.
+- Approvals cover the grid that was judged. Studio draws one puzzle again beside its old
+  grid (`draft/redraw`) or every puzzle not yet approved (`draft/redraw-others`).
+- Print (`print_config.py`, `interior/spec.py::PROFILES`): KDP's sixteen standard trims on
+  white and cream, `print.margins` (never under KDP's minimum), a contents page, running
+  heads, `page_numbers.show_title_pages`, up to eight pages of text in a section, spreads
+  with dividers. Every interior style option prints on every size; only pages that were
+  refused before look different, so `RENDERER_VERSION` stays 2.
+- Studio: themes, levels and words for a whole book on Puzzles; every problem links to its
+  page, puzzle and field; one page-size, paper and margin picker; build history
+  (`production/history.py`: `.<output>.builds`, the last 50, digests only); the quality
+  report beside the pages; proof records are never replaced and can be removed.
+- Production: `answer-key.md` lists every authoritative placement (tested against the
+  letters read from the PDF); `production.json` records what a release was made from;
+  `puzzle compare` names words an earlier book used; a finished release replaces the old
+  one even while Windows reads it (`renaming.py`).
+- Messages: a mistake is reported once, says what to change and names the Studio control;
+  starter and placeholder text left in a book is found.
+- `tests/test_documented_commands.py` gives every documented command to the real parser.
+  CI reads the finished pages again, expects a file of the wrong size to be refused by
+  name (issue #29) and produces one whole book from the clean checkout.
+- The demonstration book (48 puzzles, 84 pages, 7 x 10 in) lives in puzzlepress-books with
+  its plan, content audit, build instructions and checked release. It is not for sale:
+  its publishing decisions are open.
+
+Earlier: Interval 11 (published-book quality and KDP readiness) on branch
 `feat/book-audit-kdp-readiness`, cut from main after Interval 10 merged (PR #25).
 Guide: docs/book-audit.md.
 
@@ -596,11 +638,11 @@ identities (compared against main).
 
 ## Print interior
 
-- Profiles `paperback-8.5x11` v2 (white, default) and `paperback-8.5x11-cream` v1,
-  both black ink, paper stated explicitly (v1 interiors now report stale; page
-  geometry and PDF bytes identical, identity differs). Shared geometry: 612x792 pt, no bleed (rejected), margins
-  inside 0.75 / outside 0.5 / top+bottom 0.625 in, gray ink, centered folios
-  (`outside` supported). Spec is renderer-facing, not authored YAML; `--profile`.
+- Profiles `paperback-<trim>` (white) and `-cream` for KDP's sixteen standard trims, plus
+  full-bleed ones for coloring books; `paperback-8.5x11` is the default. Black ink, paper
+  stated explicitly. A book chooses with `print.profile` and may set `print.margins`;
+  `--profile` builds another size. Default margins at 8.5 x 11: inside 0.75 / outside 0.5
+  / top+bottom 0.625 in; centered folios (`outside` supported).
 - KDP rules centralized (verified on KDP help 2026-10): gutter table to 828 pages,
   0.25 in outer margins, 7 pt text, 0.75 pt lines, 24-page minimum (warning only;
   renderer never pads). Physical pages = plan pages. Gutter fixed, validated
@@ -805,12 +847,14 @@ identities (compared against main).
 ## Composition model
 
 - Optional top-level `composition` (requires `word_search`): `front_matter`
-  (title_page, copyright_page{text}, instructions{title,text}; each once; title
-  page first), `puzzles.start` any|recto, `puzzles.layout` single|spread, required
-  `solutions` {placement end|omit; with end: title, per_page 1|2|4(default)|6|8,
-  start any|recto}, `back_matter` (about{title,
-  text}, notes{title}), `page_numbers` {scheme continuous|roman_front_matter,
-  show_front_matter false, show_solutions true, show_back_matter true}.
+  (title_page, copyright_page{text}, contents{title}, instructions{title,text}; title
+  page first), `puzzles.start` any|recto, `puzzles.layout` single|spread,
+  `puzzles.dividers`, required `solutions` {placement end|omit; with end: title,
+  per_page 1|2|4(default)|6|8, start any|recto}, `back_matter` (about{title,
+  text}, notes{title}), `running_heads` {left, right: book_title|section} and
+  `page_numbers` {scheme continuous|roman_front_matter, show_front_matter false,
+  show_title_pages true, show_solutions true, show_back_matter true}. Instructions
+  and about pages may repeat, eight pages a section at most; the others come once.
 - Titles 1..200 single-line; body 1..2,000 plain text with line breaks. No default
   legal text anywhere. Errors collected with structured paths; nothing repaired.
 - Backward compatibility: absent composition is not reinterpreted; legacy identities
@@ -846,6 +890,10 @@ identities (compared against main).
 - `puzzlepress book build PROJECT [--output DIR] [--profile ID] [--json]`: exit 0
   written (warnings on stderr), 1 expected failure with diagnostics (JSON `{success:
   false, stage, diagnostics}`), 2 usage.
+- `puzzlepress book quality PROJECT [--output DIR] [--reproduce] [--json]
+  [--no-write]`: exit 0 without errors, 1 with errors or without an interior.
+- GET `/api/projects/{key}/builds` (build history); POST `/interior/quality` `{pdf}`
+  and GET `/interior/quality/page` (quality report of the current file).
 - POST `/api/projects/{key}/draft/plan` `{source}` (409 `generation_busy`, 422
   `no_composition`). Print endpoints: see Preflight.
 
