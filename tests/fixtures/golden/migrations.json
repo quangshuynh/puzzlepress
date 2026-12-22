@@ -105,7 +105,7 @@
           "was": "5d937a58dccba1de3641a085cac7bcdfc472f6ca92c7928ef4a1bb6db2b73377"
         },
         "/books/composition-demo/produce/stdout_sha256": {
-          "now": "4302d41f540c1ce4fd8af0226bbce5a1b987fbaa2959fefe2c9b3f7d6ab9b443",
+          "now": "5220022b6fa3d35ec5c556a9754aead8b78dbc55558fb520afb99babd6a30b68",
           "was": "5933f8dbd677d1848bd4d3619c28e159a2d0a64f9442a3bde2ef19c21a3e3cd0"
         },
         "/books/composition-demo/produce_files/preflight.json": {
@@ -113,15 +113,15 @@
           "was": "5d937a58dccba1de3641a085cac7bcdfc472f6ca92c7928ef4a1bb6db2b73377"
         },
         "/books/composition-demo/produce_files/production.json": {
-          "now": "079944c62495c2cc277be7774686c45848db9289420b30cec970922bef787fa7",
+          "now": "5a42864d7912e59109c0efb19335efca94a4fc126c549f05f191ce902bc10c81",
           "was": "007936b3bcc5fbcdc0673a385a044cd9c4ed740643d4429ac080cecd77d501fc"
         },
         "/books/composition-demo/produce_files/publishing-validation.json": {
-          "now": "0d31eafd5dd50fd3bb8f2c748d937e6e19d92da3045894886c244cbfa5e88a13",
+          "now": "1561502f930d55f470519ed780947b9c1de618d5f3752cd58a882ffcb2172dca",
           "was": "c3f27702bd351e573026269b774a4a3619fa93fa936b828194823739294d388f"
         },
         "/books/composition-demo/produce_files/publishing-validation.md": {
-          "now": "d29c09675fee327868bb38b35439a2f3efd3ac24bd713bedf39bb00ae897da19",
+          "now": "1ec33e746e755967d39e0b557b8ac30625d98a762d68dc8e8fc1c5c07ad2870d",
           "was": "f7d1541745a770b44385e3d7fb89b2ab9250526dd962b91318fa2db4bee92e26"
         },
         "/books/composition-demo/produce_files/quality-report.json": {
@@ -241,7 +241,7 @@
           "was": "1c5a072a1b6d20b7aff3d58b6c7f865b65f8b12b63e6a918e7106ac36c067e42"
         },
         "/books/synthetic-production/produce/stdout_sha256": {
-          "now": "1e0c1fb8d9087ff2aa2ecc2c0476f2a1d41ee4ad7e5e79e3c97903a3005e8186",
+          "now": "62fb74d4d9c9e7d124ae6da823eb73bde2d82968ff30c9b91fb07a1fc6af2f33",
           "was": "e79d845a2cb7603261aab63229bf3e3c10188b2f97775a6ae0180243ab64d1b0"
         },
         "/books/synthetic-production/produce_files/preflight.json": {
@@ -249,15 +249,15 @@
           "was": "1c5a072a1b6d20b7aff3d58b6c7f865b65f8b12b63e6a918e7106ac36c067e42"
         },
         "/books/synthetic-production/produce_files/production.json": {
-          "now": "fb053279db177d401a95aa4a57c35bc6b69051c39b63e464b3db5cf7d9128c86",
+          "now": "4aa74a142fe4a7e8c2bcd075dc38b7c5d597d389e47d5bf0b94b681b67e2e0c8",
           "was": "73141a1c67c82dbb7c53a9fb5d461bd1d04cce0bcfb7bf8be31e6e738437c955"
         },
         "/books/synthetic-production/produce_files/publishing-validation.json": {
-          "now": "d9a70e70995fd21ecd6454371d5c1518f423d56e03509723b515de267887b662",
+          "now": "ac13bd2fd1e70d244740e97715560363ccbcee1b82bcb8aa7ee9535d95cbd710",
           "was": "317e980ab8d933ccfc02aa6324d6ae502ae6b5dfea38f0c25728d6d44012bf8a"
         },
         "/books/synthetic-production/produce_files/publishing-validation.md": {
-          "now": "b4ffbf91b4048c3804bd5dda7fb6099fd106c8d01711744c659a55d578b4a146",
+          "now": "e8af850ed93a5d978e00db1fd8ab98de7232043f6088844f2e2d6c237fc03784",
           "was": "23348e003a43a65b8fd3dae2617ca2c8128084b4d835f100509280187f1fbbd0"
         },
         "/books/synthetic-production/produce_files/quality-report.json": {
@@ -279,7 +279,7 @@
       },
       "from_baseline_version": 3,
       "id": "interval-12-quality-report",
-      "reason": "Interval 12: every build now judges the finished interior with checks that are independent of the engine and saves the result beside it. A release records what it was made from, so a later edit can be named. A batch finding says what to do, the advice about a missing author names the page where it is entered, and the preflight's description of the maximum page count no longer lists four of the sixteen page sizes.",
+      "reason": "Interval 12: every build now judges the finished interior with checks that are independent of the engine and saves the result beside it. A release records what it was made from, so a later edit can be named. A batch finding says what to do, the advice about a missing author or a missing cover names the page where it is entered or designed, and the preflight's description of the maximum page count no longer lists four of the sixteen page sizes.",
       "report_changes": [
         "book build and book produce write quality-report.json and quality-report.md",
         "book build prints the verdict and the report's path",
@@ -292,7 +292,7 @@
       "toolchain": {
         "pypdfium2": "5.14.0"
       },
-      "unchanged": "Every PDF, build/interior/cover identity, manifest of an interior or cover, plan, batch and validation report, and every preflight finding. Publish output differs in that one line of advice."
+      "unchanged": "Every PDF, build/interior/cover identity, manifest of an interior or cover, plan, batch and validation report, and every preflight finding. Publish and produce output differ only in those lines of advice and the new report."
     }
   ]
 }
