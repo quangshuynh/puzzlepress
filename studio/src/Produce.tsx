@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, request } from './api';
+import { BuildHistorySection, Changes, changedSince, useBuilds, when } from './build-history';
 import {
   duration,
   isActive,
@@ -125,12 +126,6 @@ function changedParts(changed: (keyof typeof PARTS)[] = []) {
   return `${names.length ? `${names.join(', ')} and ` : ''}${last} changed`;
 }
 
-function when(stamp: string | null | undefined) {
-  if (!stamp) return '';
-  const date = new Date(stamp);
-  return Number.isNaN(date.getTime()) ? stamp : date.toLocaleString();
-}
-
 export function Produce({ project, dirty }: { project: Project; dirty: boolean }) {
   const api = `/api/projects/${encodeURIComponent(project.key)}/produce`;
   const [status, setStatus] = useState<ProduceStatus>();
@@ -174,6 +169,8 @@ export function Produce({ project, dirty }: { project: Project; dirty: boolean }
     return () => controller.abort();
   }, [load, attempt]);
   const active = isActive(status?.run?.state);
+  // A job that ended may have added a release, even one with the same files.
+  const history = useBuilds(project.key, status && `${active} ${status.release?.manifest_sha256}`);
   // While a job is queued or running, follow its record once a second through the
   // cheap poll (no file is read back there). The verified status, the only source
   // of release files and downloads, is fetched again once the job ends or
@@ -449,6 +446,7 @@ export function Produce({ project, dirty }: { project: Project; dirty: boolean }
               )}{' '}
               {active && <Status tone="neutral">Kept until the new job verifies</Status>}
             </p>
+            {release.stale && <Changes list={changedSince(history, 'release')} />}
             {release.profile && (
               <p className="small">
                 Print profile <code>{release.profile}</code>
@@ -512,6 +510,8 @@ export function Produce({ project, dirty }: { project: Project; dirty: boolean }
           </>
         )}
       </section>
+
+      <BuildHistorySection history={history} only="release" />
 
       {(status.history?.length ?? 0) > 1 && (
         <details className="produce-history">

@@ -16,6 +16,7 @@ import type {
 import { pageName } from './page-names';
 import { PrintPicker } from './print-picker';
 import { profileLabel } from './print-profiles';
+import { BuildHistorySection, Changes, changedSince, useBuilds } from './build-history';
 import { counts, pageProblems, QualitySection, QualityVerdict } from './quality-report';
 import { ErrorState, Loading, Status } from './ui';
 
@@ -899,6 +900,7 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
   const [attempt, setAttempt] = useState(0);
   const [profile, setProfile] = useState<string>();
   const [rebuilding, setRebuilding] = useState(false);
+  const history = useBuilds(project.key, status);
   const base = `/api/projects/${encodeURIComponent(project.key)}/interior`;
   useEffect(() => {
     const controller = new AbortController();
@@ -940,6 +942,12 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
     }
   };
   const coloring = project.engine?.kind === 'coloring';
+  // What changed says more than the rules that only notice a change.
+  const changed = changedSince(history, 'interior');
+  const outdated = (status?.report?.findings ?? [])
+    .filter((f) => STALE_RULES.includes(f.rule))
+    .filter((f) => !changed.length || !['source_current', 'plan_current'].includes(f.rule))
+    .map((f) => f.message);
   const authored = status?.profiles?.find((p) => p.id === status.authored_profile);
   if (!project.source?.composition)
     return (
@@ -1031,13 +1039,7 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
               <p>
                 <strong>This interior is out of date.</strong> The pages below show the old PDF.
               </p>
-              <ul className="small">
-                {(status.report?.findings ?? [])
-                  .filter((f) => STALE_RULES.includes(f.rule))
-                  .map((f, i) => (
-                    <li key={i}>{f.message}</li>
-                  ))}
-              </ul>
+              <Changes list={[...changed, ...outdated]} />
               <div className="button-row">
                 <button
                   type="button"
@@ -1101,6 +1103,7 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
           )}
         </>
       )}
+      <BuildHistorySection history={history} />
     </div>
   );
 }

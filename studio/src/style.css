@@ -5523,6 +5523,63 @@ button.primary.danger {
   padding-left: 1.2em;
 }
 
+/* What changed from build to build: when on the left, what on the right. */
+.build-history {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.build-history h3 {
+  margin: 0;
+}
+.build-history > p {
+  margin: 6px 0 14px;
+}
+.build-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.build {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 68ch);
+  gap: 4px var(--space-3);
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.build p {
+  margin: 0;
+}
+.build time {
+  font-weight: 600;
+}
+.build .status {
+  margin-right: 10px;
+}
+.build-changes {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+.stale-banner .build-changes {
+  margin: 2px 0 10px;
+}
+.build-differs {
+  color: var(--fail);
+}
+.build details {
+  font-size: 13px;
+}
+.build summary {
+  width: fit-content;
+  padding: 6px 0 2px;
+}
+@media (max-width: 720px) {
+  .build {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---------------------------------------------------------- Interval 9: full bleed */
 .page-card .bleed-area,
 .designer-page .bleed-area {

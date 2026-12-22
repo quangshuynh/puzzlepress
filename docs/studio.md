@@ -254,14 +254,14 @@ whole design to defaults** removes the section from the draft.
 
 ## Print proof
 
-Choose **Print** to build the saved source's interior, run preflight and proof the
+Choose **Print proof** to build the saved source's interior, run preflight and proof the
 real PDF page by page: thumbnails, single pages, facing spreads, zoom, geometry
 overlays and findings linked to their pages (on a full-bleed interior the page images
 are the whole bleed page, with **Trim line** and **Bleed** overlays). A book that has not
 chosen its page size and paper in Settings chooses them here for each build. Builds use the
 saved revision only;
 unsaved drafts disable **Build interior**. Stale and mismatched interiors are
-labeled. A stale interior shows Python's reasons and the **Rebuild outdated
+labeled. A stale interior shows what changed since it was built and the **Rebuild outdated
 artifacts** panel: each artifact's state, the planned steps (conditional ones say
 "only if needed"), and **Rebuild N steps** for the saved revision; results appear
 only as the server reports them. Details, caching and endpoints:
@@ -272,6 +272,20 @@ second program found when it read the finished PDF, blocking problems first, eac
 with one instruction. **Show page** turns the preview to the page and **Edit puzzle** opens
 that puzzle (`/books/{key}/edit?puzzle=ID`). An interior built without a report offers
 **Check every page**; the report of an earlier build is marked.
+
+### Build history
+
+Print proof ends with every build Studio made of the book, newest first, and what changed in
+each: "Puzzle 2 has another grid.", "Puzzles 4 to 6 are new.", "The interior design changed."
+**Since this build** compares an older one with the saved book, such as the one a printed
+proof was made from. Produce shows the same for its releases. When nothing changed, the row
+says whether the file is the same again; another file from the same source and the same
+programs is called out, because a build must repeat exactly.
+
+Python writes one small record per build into `.<output folder>.builds/` beside the output
+folder and keeps the last 50. A record holds digests, never the book's text. No build,
+check or identity reads it: deleting the folder only empties the list. Builds from the
+command line are not recorded; Studio says when such a file is the one in use.
 
 ## Cover Studio
 
@@ -531,6 +545,8 @@ produce identical YAML bytes. No YAML dependency or schema change was added.
 - `studio/assets.py`: the asset library, trash, restore and purge under the save lock.
 - `studio/reviewing.py`: editorial reviews and proof records (revision-checked sidecars).
 - `studio/production.py`: production overview (cached by the bytes it reads) and rebuilds.
+- `studio/history.py`: the build history: records what Studio built and compares it.
+- `studio/redrawing.py`: another grid for one puzzle, or for those not marked reviewed.
 - `studio/server.py`: thin HTTP handlers, expected errors, static assets and launcher.
 - `studio/src/draft.tsx`: shared draft lifecycle and toolbar; `Editor.tsx`,
   `ContentEditor.tsx`, `Composer.tsx`, `editor-fields.tsx`: visual inputs and
@@ -560,6 +576,7 @@ produce identical YAML bytes. No YAML dependency or schema change was added.
 | `POST /api/projects/{key}/interior/build` | `{revision}`; builds saved source, writes interior and `preflight.json`, returns state or `{build: {success: false, stage, diagnostics}}` |
 | `POST /api/projects/{key}/interior/quality` | `{pdf}`; reads that built `interior.pdf` again, saves its quality report and returns the interior's status (409 `preview_stale` for another file) |
 | `GET /api/projects/{key}/interior/quality/page` | `quality-report.md` as an attachment (404 `report_missing`) |
+| `GET /api/projects/{key}/builds` | The recorded builds, newest first: time, kind, outcome, pages, quality counts, `changes` since the build before, `since` (up to the saved book), whether its file is the one in use; files on disk without a record (`unrecorded`) |
 | `GET /api/projects/{key}/interior/pages/{n}` | `?size=thumb\|page\|detail&pdf=<sha256>`; PNG raster of page `n` of that exact PDF |
 | `GET /api/projects/{key}/interior/pdf` | `?pdf=<sha256>`; the built `interior.pdf` as an attachment while it is that exact file (409 `preview_stale`); Studio links it for coloring books |
 | `GET /api/projects/{key}/cover` | Saved cover state (`no_config`, `missing`, `current`, `stale`, `invalid`), cover preflight report, layout geometry |
@@ -648,6 +665,7 @@ Actual captures from disposable projects:
 [themes and levels](images/studio/themes-and-levels.png), [another grid](images/studio/redraw.png),
 [draft solution](images/studio/draft-preview.png), [quality](images/studio/editor-quality.png),
 [validation](images/studio/editor-validation.png), [conflict](images/studio/editor-conflict.png),
+[build history](images/studio/build-history.png),
 and [1440](images/studio/editor-1440.png), [1024](images/studio/editor-1024.png),
 [768](images/studio/editor-768.png), [390](images/studio/editor-390.png) widths.
 Composer: [overview](images/studio/composer.png), [front matter](images/studio/composer-front-matter.png),

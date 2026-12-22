@@ -69,6 +69,12 @@ with tempfile.TemporaryDirectory(prefix="puzzlepress-browser-") as directory:
     (target / "book.yaml").write_text(
         source.replace("../../build/composition-demo", "../../build/print-demo"), encoding="utf-8"
     )
+    # Build history: builds, edits and rebuilds of one book.
+    target = books / "history-demo"
+    target.mkdir()
+    (target / "book.yaml").write_text(
+        source.replace("../../build/composition-demo", "../../build/history-demo"), encoding="utf-8"
+    )
     # Cover Studio: the cover demo with its photograph, and a book without a cover.
     shutil.copytree(ROOT / "books/cover-demo", books / "cover-demo")
     target = books / "cover-start"
