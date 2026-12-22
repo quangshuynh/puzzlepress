@@ -170,6 +170,53 @@ test('a contents page takes its usual place and the plan shows what it lists', a
   ]);
 });
 
+test('running heads start with the usual pair and can be changed or taken away', async () => {
+  const calls = setup();
+  const user = userEvent.setup();
+  await status('Publication plan ready. Source has not changed.');
+  const section = screen.getByRole('region', { name: 'Running heads' });
+  const drafted = async () => {
+    await user.click(screen.getByRole('button', { name: 'Preview plan' }));
+    await screen.findByRole('heading', { name: 'Unsaved draft plan' });
+    const source = planCalls(calls).at(-1)!.body.source as typeof composed.source;
+    return source.composition as Record<string, unknown>;
+  };
+  const print = within(section).getByRole('checkbox', { name: 'Print running heads' });
+  expect(print).not.toBeChecked();
+  expect(within(section).queryByRole('combobox')).not.toBeInTheDocument();
+
+  await user.click(print);
+  const left = within(section).getByRole('combobox', { name: 'Left-hand pages name' });
+  expect(left).toHaveValue('book_title');
+  expect(within(section).getByRole('combobox', { name: 'Right-hand pages name' })).toHaveValue(
+    'section',
+  );
+  // Puzzle pages already print their theme: say where to turn one of the two off.
+  expect(section).toHaveTextContent('Puzzle pages also print their theme under the title.');
+  expect(within(section).getByRole('link', { name: 'Interior' })).toHaveAttribute(
+    'href',
+    '/books/composition-demo/interior',
+  );
+  await user.selectOptions(left, 'section');
+  expect((await drafted()).running_heads).toEqual({ left: 'section', right: 'section' });
+
+  await user.click(print);
+  await user.click(screen.getByRole('checkbox', { name: 'Front matter pages' }));
+  expect(await drafted()).not.toHaveProperty('running_heads');
+});
+
+test('running heads that never name the theme repeat nothing', async () => {
+  const project = structuredClone(composed);
+  Object.assign(project.source.composition, {
+    running_heads: { left: 'book_title', right: 'book_title' },
+  });
+  setup(project);
+  await status('Publication plan ready. Source has not changed.');
+  const section = screen.getByRole('region', { name: 'Running heads' });
+  expect(within(section).getByRole('checkbox', { name: 'Print running heads' })).toBeChecked();
+  expect(section).not.toHaveTextContent('also print their theme');
+});
+
 test('omitting solutions removes solution-only settings from the draft', async () => {
   const calls = setup();
   const user = userEvent.setup();

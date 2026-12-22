@@ -73,6 +73,14 @@ def _margins(project: Project) -> str:
     return ", ".join(f"{side} {value:g} in" for side, value in margins.to_dict().items())
 
 
+def _running_heads(project: Project) -> str:
+    heads = project.composition.running_heads if project.composition else None
+    if heads is None:
+        return "none"
+    left, right = (side.value.replace("_", " ") for side in (heads.left, heads.right))
+    return f"{left} on the left, {right} on the right"
+
+
 def _settings(project: Project) -> dict[str, str]:
     composition = project.composition
     style = project.interior
@@ -84,6 +92,7 @@ def _settings(project: Project) -> dict[str, str]:
         "page margins": _margins(project),
         "solutions per page": str(composition.solutions.per_page) if composition else "-",
         "puzzle layout": composition.puzzle_layout.value if composition else "-",
+        "running heads": _running_heads(project),
         "interior style": "none"
         if style is None
         else f"preset {style.preset.value}"

@@ -49,6 +49,7 @@ export interface Composition {
     show_solutions: boolean;
     show_back_matter: boolean;
   };
+  running_heads?: { left: string; right: string };
 }
 export interface Project {
   key: string;
@@ -318,6 +319,7 @@ export interface PlanPage {
   solutions: { puzzle: PlanPuzzle; puzzle_page: number }[];
   /** Contents pages only: the parts of the book and the page each starts on. */
   contents?: { title: string; page: number }[];
+  running_head?: string;
   blank: { reason: string; before_section: string | null } | null;
 }
 export interface PlanResult {

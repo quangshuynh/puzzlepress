@@ -76,6 +76,9 @@ def random_book(seed):
                 "show_back_matter": pick(True, False),
             },
         }
+        if rng.random() < 0.5:
+            names = ("book_title", "section")
+            data["composition"]["running_heads"] = {"left": pick(*names), "right": pick(*names)}
 
     return demo_variant(mutate, puzzles=7)
 
@@ -95,6 +98,7 @@ def test_the_source_and_the_planner_call_for_the_same_pages(seed):
         if planned.solutions:
             assert page.puzzles == tuple(s.puzzle.ordinal for s in planned.solutions), page
         assert page.lists == tuple((entry.title, entry.page) for entry in planned.contents), page
+        assert page.head == planned.running_head, page
 
 
 @pytest.mark.parametrize(

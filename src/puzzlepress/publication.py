@@ -15,6 +15,8 @@ from .composition import (
     MatterKind,
     NumberingScheme,
     PuzzleLayout,
+    RunningHead,
+    RunningHeads,
     SectionStart,
     SolutionPlacement,
 )
@@ -206,6 +208,7 @@ class PlanPage:
     divider: DividerContent | None = None
     artwork: ArtworkRef | None = None
     contents: tuple[ContentsEntry, ...] = ()
+    running_head: str | None = None  # The line at the top of the page.
 
     @property
     def side(self) -> Side:
@@ -230,6 +233,8 @@ class PlanPage:
             extra["artwork"] = self.artwork.to_dict()
         if self.contents:  # Only contents pages.
             extra["contents"] = [entry.to_dict() for entry in self.contents]
+        if self.running_head is not None:  # Only in books that ask for running heads.
+            extra["running_head"] = self.running_head
         return extra | {
             "index": self.index,
             "side": self.side.value,
@@ -350,6 +355,34 @@ def with_contents(pages: tuple[PlanPage, ...]) -> tuple[PlanPage, ...]:
             entries.append(ContentsEntry(title, page.index))
     listing = replace(pages[place], contents=tuple(entries))
     return (*pages[:place], listing, *pages[place + 1 :])
+
+
+def with_running_heads(
+    pages: tuple[PlanPage, ...], heads: RunningHeads | None, title: str
+) -> tuple[PlanPage, ...]:
+    """The planned pages, with the book's title or the current part named on each page.
+
+    Puzzle and solution pages have one, except the page that opens the solutions, which
+    prints its heading. A part is a divider, a theme in a book without dividers, or the
+    solutions.
+    """
+    if heads is None:
+        return pages
+    divided = any(page.kind is PageKind.DIVIDER for page in pages)
+    named: list[PlanPage] = []
+    part = title
+    for page in pages:
+        if page.divider is not None:
+            part = page.divider.title
+        elif page.heading is not None:
+            part = page.heading
+        elif page.solutions or page.puzzle is not None:
+            if page.puzzle is not None and not divided:
+                part = page.puzzle.theme
+            wanted = heads.left if page.side is Side.VERSO else heads.right
+            page = replace(page, running_head=title if wanted is RunningHead.BOOK_TITLE else part)
+        named.append(page)
+    return tuple(named)
 
 
 _PUZZLE_FIELDS = frozenset({"puzzle", "solution_page", "solutions"})
@@ -593,7 +626,9 @@ def plan_publication(project: Project, report: BatchReport) -> PublicationPlan:
                 divider=slot.divider,
             )
         )
-    frozen = with_contents(tuple(pages))
+    frozen = with_running_heads(
+        with_contents(tuple(pages)), composition.running_heads, project.book.title
+    )
     return PublicationPlan(
         identity,
         project.book.id,

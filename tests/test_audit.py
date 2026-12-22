@@ -313,6 +313,24 @@ def test_repeated_puzzles_and_series_differences(tmp_path: Path):
     assert not unassessed
 
 
+def test_series_books_are_compared_by_their_margins_and_running_heads():
+    def later(data):
+        data["print"] = {"profile": "paperback-6x9", "margins": {"inside": 0.6}}
+        data["composition"]["running_heads"] = {}
+
+    project, other = demo_variant(later), demo_variant()
+    mine, earlier = (
+        inventory_from_report(p, word_search_publication(p)[0], "b", name)
+        for p, name in ((project, "book"), (other, "earlier"))
+    )
+    found, _ = series_recommendations(project, mine, [OtherBook("earlier", other, earlier)], {})
+    told = {r.code: r.evidence for r in found}
+    assert told["series_page_margins"] == ("This book: inside 0.6 in; earlier: the profile's own.")
+    assert told["series_running_heads"] == (
+        "This book: book title on the left, section on the right; earlier: none."
+    )
+
+
 def test_inventory_from_report_equals_regenerating_the_project(tmp_path: Path):
     from puzzlepress import dump_project
 

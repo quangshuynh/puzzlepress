@@ -128,6 +128,11 @@ def validate_layout(
                 fail("solution_grouping", "Solution grids differ from the planned group.")
         elif grids:
             fail("unexpected_grid", "Only puzzle and solution pages carry grids.")
+        heads = [
+            e.text for e in page.elements if isinstance(e, TextLine) and e.role == "running_head"
+        ]
+        if heads != ([] if entry.running_head is None else [" ".join(entry.running_head.split())]):
+            fail("running_head_mismatch", "The running head differs from the plan.")
         if _listed(page) != [
             (plan.pages[part.page - 1].number.label, " ".join(part.title.split()))
             for part in entry.contents

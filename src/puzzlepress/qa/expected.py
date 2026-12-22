@@ -18,6 +18,7 @@ from ..composition import (
     MatterKind,
     NumberingScheme,
     PuzzleLayout,
+    RunningHead,
     SectionStart,
     SolutionPlacement,
 )
@@ -64,6 +65,7 @@ class ExpectedPage:
     puzzles: tuple[int, ...] = ()  # Ordinals of the puzzles or answers it holds.
     reason: str = ""  # Why a blank page is there: "so that ..." or "as ...".
     lists: tuple[tuple[str, int], ...] = ()  # A contents page's parts, with the PDF page of each.
+    head: str | None = None  # The running head at the top of the page.
 
 
 @dataclass(frozen=True)
@@ -108,6 +110,7 @@ class _Unit:
     reason: str = ""
     begins: str | None = None  # The part of the book that starts here, as a reader knows it.
     contents: bool = False  # Lists the parts that begin after it.
+    within: str | None = None  # The part its running head can name; None: it never has one.
 
 
 def search_form(word: str) -> str:
@@ -129,7 +132,7 @@ def expected_book(project: Project) -> ExpectedBook:
         body = _drawing_units(project.coloring, composition)
     else:
         raise ValueError("A book without puzzles or drawings has no pages")
-    pages = _paginate([*front, *body, *back], composition)
+    pages = _paginate([*front, *body, *back], composition, project.book.title)
     style = project.interior
     if style is None:
         return ExpectedBook(pages, puzzles)
@@ -187,9 +190,10 @@ def _puzzle_units(
     # The first page of the section carries the section's own starting side.
     sides = _right(composition.puzzles_start, "the puzzles start", closes=True)
     for theme, group in groupby(puzzles, key=lambda puzzle: puzzle.theme):
+        within = theme
         if dividers is not None:
             entry = dividers.entry(theme)
-            title = entry.title or theme
+            title = within = entry.title or theme
             credit = f"— {entry.attribution}" if entry.quote and entry.attribution else None
             texts = tuple(t for t in (title, entry.text, entry.quote, credit) if t)
             sides += _right(dividers.start, f"the “{title}” divider is", closes=False)
@@ -211,6 +215,7 @@ def _puzzle_units(
                         (puzzle.ordinal,),
                         (*sides, facing),
                         begins=begins,
+                        within=within,
                     )
                 )
                 sides, begins = (), None
@@ -223,6 +228,7 @@ def _puzzle_units(
                     (puzzle.ordinal,),
                     sides,
                     begins=begins,
+                    within=within,
                 )
             )
             sides, begins = (), None
@@ -251,6 +257,7 @@ def _answer_units(puzzles: Sequence[ExpectedPuzzle], composition: Composition) -
                 ordinals,
                 _right(policy.start, "the answers start", closes=True) if opening else (),
                 begins=policy.title if opening else None,
+                within=None if opening else policy.title,
             )
         )
     return units
@@ -302,7 +309,9 @@ def _right(start: SectionStart, what: str, closes: bool) -> tuple[_Side, ...]:
     return (_Side(True, f"so that {what} on a right-hand page", closes),)
 
 
-def _paginate(units: Sequence[_Unit], composition: Composition) -> tuple[ExpectedPage, ...]:
+def _paginate(
+    units: Sequence[_Unit], composition: Composition, book_title: str
+) -> tuple[ExpectedPage, ...]:
     placed: list[_Unit] = []
 
     def blank(part: _Part, reason: str) -> None:
@@ -326,6 +335,14 @@ def _paginate(units: Sequence[_Unit], composition: Composition) -> tuple[Expecte
     }
     roman = policy.scheme is NumberingScheme.ROMAN_FRONT_MATTER
     front = sum(unit.part is _Part.FRONT for unit in placed) if roman else 0
+    heads = composition.running_heads
+
+    def head(number: int, unit: _Unit) -> str | None:
+        if heads is None or unit.within is None:
+            return None
+        names = heads.right if number % 2 else heads.left
+        return book_title if names is RunningHead.BOOK_TITLE else unit.within
+
     parts = [(unit.begins, number) for number, unit in enumerate(placed, start=1) if unit.begins]
     return tuple(
         ExpectedPage(
@@ -338,6 +355,7 @@ def _paginate(units: Sequence[_Unit], composition: Composition) -> tuple[Expecte
             unit.puzzles,
             unit.reason,
             tuple(part for part in parts if part[1] > number) if unit.contents else (),
+            head(number, unit),
         )
         for number, unit in enumerate(placed, start=1)
     )

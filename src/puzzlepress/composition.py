@@ -52,6 +52,13 @@ class NumberingScheme(StrEnum):
     ROMAN_FRONT_MATTER = "roman_front_matter"
 
 
+class RunningHead(StrEnum):
+    """What the line at the top of a page names."""
+
+    BOOK_TITLE = "book_title"
+    SECTION = "section"  # The theme (by its divider's title, if any) or the solutions.
+
+
 class PuzzleLayout(StrEnum):
     """How many pages one puzzle occupies. Pagination, so composition, never style."""
 
@@ -134,6 +141,20 @@ class PageNumberPolicy:
 
 
 @dataclass(frozen=True)
+class RunningHeads:
+    """A line at the top of puzzle and solution pages that says where the reader is.
+
+    The page that opens the solutions prints its heading instead.
+    """
+
+    left: RunningHead = RunningHead.BOOK_TITLE
+    right: RunningHead = RunningHead.SECTION
+
+    def to_dict(self) -> dict[str, object]:
+        return {"left": self.left.value, "right": self.right.value}
+
+
+@dataclass(frozen=True)
 class ThemeDivider:
     """Authored text for one theme's divider page. Nothing here is generated.
 
@@ -213,6 +234,8 @@ class Composition:
     puzzle_layout: PuzzleLayout = PuzzleLayout.SINGLE
     # Coloring books only: the artwork section's placement.
     artwork: ArtworkPolicy | None = None
+    # Present only when the author turns them on, so earlier identities never change.
+    running_heads: RunningHeads | None = None
 
     @property
     def contents(self) -> int | None:
@@ -233,10 +256,13 @@ class Composition:
             puzzles["layout"] = self.puzzle_layout.value
         if self.dividers is not None:
             puzzles["dividers"] = self.dividers.to_dict()
-        return {
+        data: dict[str, object] = {
             "front_matter": [item.to_dict() for item in self.front_matter],
             "puzzles": puzzles,
             "solutions": self.solutions.to_dict(),
             "back_matter": [item.to_dict() for item in self.back_matter],
             "page_numbers": self.page_numbers.to_dict(),
         }
+        if self.running_heads is not None:
+            data["running_heads"] = self.running_heads.to_dict()
+        return data

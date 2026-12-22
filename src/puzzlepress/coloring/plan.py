@@ -263,6 +263,8 @@ def _check_page(
     recto = page.index % 2 == 1
     following = pages[page.index] if page.index < len(pages) else None
     previous = pages[page.index - 2] if page.index > 1 else None
+    if page.running_head is not None:
+        fail(f"{path}.running_head", "running_head", "Coloring books have no running heads.")
     if page.kind is PageKind.BLANK:
         if page.matter or page.divider or page.artwork:
             fail(path, "blank_content", "Blank pages carry no content.")

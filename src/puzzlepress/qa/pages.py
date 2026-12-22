@@ -215,7 +215,8 @@ def _read(
 
     text = _Text(page.cells)
     number = _page_number(text, unit)
-    absent = [wanted for wanted in unit.texts if not text.find(wanted)]
+    absent = [] if _running_head(text, unit) else [unit.head or ""]
+    absent += [wanted for wanted in unit.texts if not text.find(wanted)]
     listed: list[str | None] = []
     for title, _ in unit.lists:
         cells = printing(text.left, title)
@@ -284,6 +285,17 @@ def _page_number(text: _Text, unit: ExpectedPage) -> Cell | None:
         return None
     text.take([lowest])
     return lowest
+
+
+def _running_head(text: _Text, unit: ExpectedPage) -> bool:
+    """Whether the page's highest line is the running head it should have, if any."""
+    if unit.head is None:
+        return True
+    highest = max((cell.baseline for cell in text.left), default=0.0)
+    line = [cell for cell in text.left if highest - cell.baseline <= SAME_LINE]
+    cells = printing(line, unit.head)
+    text.take(cells)
+    return bool(cells)
 
 
 def _reference(text: _Text, template: str) -> str | None:

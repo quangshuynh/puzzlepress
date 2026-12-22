@@ -250,7 +250,7 @@ with `unsupported_character` and its code point.
 | Word list, contents page | 13 |
 | Puzzle grid letters | 9 to 20, scaled with cells |
 | Solution grid letters | 7 to 14, scaled with cells |
-| Captions, folios | 9.5, 10 |
+| Captions; folios and running heads | 9.5; 10 |
 
 ## Layout model
 
@@ -269,7 +269,9 @@ fitted so this whole extent fits their region: the cell is the largest that leav
 room for the frame stroke, and the painted frame is centered and top-aligned.
 Validation, collision checks and preflight measure the same painted extents.
 
-A 24 pt folio band is reserved at the foot of every live area.
+A 24 pt folio band is reserved at the foot of every live area, and 30 pt at the top of
+a page with a running head. That line is 65% black and stands where the page number
+does: centred, or at the outer edge. Page frames and motifs stay below it.
 
 - **Title page:** title, a short rule, subtitle and author from book metadata;
   imprint at the foot if authored. Nothing is invented.
@@ -285,8 +287,8 @@ A 24 pt folio band is reserved at the foot of every live area.
   Words keep their display text and authored order, column-major in up to five
   equal columns.
 - **Solutions:** the first page carries the plan's heading. Template by the
-  plan's largest group: 1 (1x1), 2 (stacked), 4 (2x2), 6 (2 columns x 3 rows),
-  filled in reading order. Each slot has the puzzle title and the puzzle page's
+  plan's largest group: 1 (1x1), 2 (stacked), 4 (2x2), 6 (2 columns x 3 rows) or 8
+  (2 x 4), turned sideways on landscape trims and filled in reading order. Each slot has the puzzle title and the puzzle page's
   plan label above its grid. Target letters are bold black inside 1 pt capsule
   outlines from first to last cell; other letters are 55% gray. Shape carries
   the meaning, so it reads in grayscale and crossings remain legible.
@@ -319,7 +321,7 @@ PDF inspection codes (`pdf_*`, `font_not_embedded`) and output codes.
    `puzzle_digest`; IDs alone are not trusted. Incomplete plans, foreign reports
    and mismatches fail; nothing regenerates. Solutions are independently verified.
 3. `validate_layout` restates the contract: page order and kind, mirrored margins,
-   folios equal to plan labels, empty blanks, grids equal to generated rows, word
+   folios and running heads equal to the plan's, empty blanks, grids equal to generated rows, word
    lists, exact solution groups and marks, minimum sizes and strokes, containment
    in the live area and no overlapping elements.
 4. After rendering, pypdf reopens the bytes (`inspection.read_pdf_facts`, the
@@ -379,8 +381,8 @@ for saved source; `book preflight` inspects the result ([preflight](preflight.md
 
 Black ink on white or cream paper; bleed for coloring books only. Fonts are
 subset-embedded (KDP recommends, but does not require, full embedding). One sans family with Latin-1
-coverage. No PDF/X conformance, color management, color images, hyphenation or
-running heads; typography is limited to the style's bounded settings. The KDP page minimum
+coverage. No PDF/X conformance, color management, color images or hyphenation;
+typography is limited to the style's bounded settings. The KDP page minimum
 is a build warning and a preflight readiness failure. Layout never repaginates, so
 overflow must be fixed in source or composition. Covers are built from the
 interior's facts ([cover](cover.md)).

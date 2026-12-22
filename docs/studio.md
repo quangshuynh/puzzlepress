@@ -192,14 +192,16 @@ made in either tab are visible in the other. Composition rules are in
    saved until **Save changes**. No copyright text is supplied.
 2. **Front matter** and **Back matter** list one logical page per item. Add, remove
    and reorder items with buttons. **Add contents page** puts one after the title
-   and copyright pages; Python fills in the parts and their page numbers. The title page edits the book's subtitle, author
-   and imprint; the book title is in Settings.
+   and copyright pages; Python fills in the parts and their page numbers. The title
+   page prints the book details, which are edited in Settings.
 3. **Puzzles** sets whether the section starts on a recto page and reorders the
    project's single puzzle order with Up/Down. Focus follows the moved puzzle.
    Reordering also reorders Edit and reports, never a grid.
 4. **Solutions** chooses end or omit, the section heading, solutions per logical
    page and the section start. **Page numbers** chooses the scheme and which
-   sections print numbers.
+   sections print numbers. **Running heads** prints the book title or the current
+   theme at the top of puzzle and solution pages, chosen for each side; it says so
+   when puzzle pages also print their theme under the title.
 5. On opening, the saved plan is requested once. After edits, **Preview plan**
    validates, generates and plans the unsaved draft. The plan lists every logical
    page grouped by section, with side, number (parenthesized when counted but not

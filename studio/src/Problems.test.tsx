@@ -57,6 +57,7 @@ test.each([
   ['composition.puzzles.layout', 'Puzzle page layout', 'interior'],
   ['composition.solutions.per_page', 'Solutions per page', 'interior'],
   ['composition.solutions.title', 'Book: solutions: title', 'book'],
+  ['composition.running_heads.left', 'Book: running heads: left-hand pages', 'book'],
   ['interior.style', 'Interior design', 'interior'],
   ['cover.elements.2.text', 'Cover design', 'cover'],
   ['publishing.keywords.1', 'Publishing details', 'publishing'],

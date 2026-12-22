@@ -231,7 +231,7 @@ def printed_text(e: Evidence) -> Finding:
         if page.expected is None:
             continue
         number = page.printed.number
-        texts += len(page.expected.texts) + len(page.answers)
+        texts += len(page.expected.texts) + len(page.answers) + bool(page.expected.head)
         problems += [
             Problem(f"{quoted(text)} is not printed here.", REBUILD, page=number)
             for text in page.absent

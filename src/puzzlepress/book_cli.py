@@ -74,6 +74,11 @@ def add_book_command(commands: "argparse._SubParsersAction[argparse.ArgumentPars
 
 
 def describe(page: PlanPage, plan: PublicationPlan) -> str:
+    head = f" | head: {page.running_head}" if page.running_head else ""
+    return _entry(page, plan) + head
+
+
+def _entry(page: PlanPage, plan: PublicationPlan) -> str:
     def label(index: int | None) -> str:
         return plan.pages[index - 1].number.label if index else "?"
 

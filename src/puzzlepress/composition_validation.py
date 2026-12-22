@@ -20,6 +20,8 @@ from .composition import (
     NumberingScheme,
     PageNumberPolicy,
     PuzzleLayout,
+    RunningHead,
+    RunningHeads,
     SectionStart,
     SolutionPlacement,
     SolutionPolicy,
@@ -30,7 +32,9 @@ from .content_validation import _Reader
 from .errors import ValidationIssue
 
 MAX_BODY_TEXT = 2000
-Choice = TypeVar("Choice", SectionStart, SolutionPlacement, NumberingScheme, PuzzleLayout)
+Choice = TypeVar(
+    "Choice", SectionStart, SolutionPlacement, NumberingScheme, PuzzleLayout, RunningHead
+)
 
 
 def validate_composition(
@@ -46,9 +50,8 @@ def validate_composition(
         return _coloring_composition(value)
     reader = _Reader()
     path = "composition"
-    root = reader.mapping(
-        value, path, {"front_matter", "puzzles", "solutions", "back_matter", "page_numbers"}
-    )
+    known = {"front_matter", "puzzles", "solutions", "back_matter", "page_numbers", "running_heads"}
+    root = reader.mapping(value, path, known)
     if not isinstance(value, dict):
         return None, tuple(reader.issues)
     if not has_puzzles:
@@ -75,6 +78,11 @@ def validate_composition(
     )
     solutions = _solutions(reader, root.get("solutions"), f"{path}.solutions", "solutions" in root)
     numbers = _page_numbers(reader, root.get("page_numbers", {}), f"{path}.page_numbers")
+    heads = (
+        _running_heads(reader, root["running_heads"], f"{path}.running_heads")
+        if "running_heads" in root
+        else None
+    )
     if numbers.scheme is NumberingScheme.ROMAN_FRONT_MATTER and not front:
         reader.issue(
             f"{path}.page_numbers.scheme",
@@ -91,8 +99,26 @@ def validate_composition(
     if reader.issues or solutions is None:
         return None, tuple(reader.issues)
     return (
-        Composition(solutions, tuple(front), puzzles_start, tuple(back), numbers, dividers, layout),
+        Composition(
+            solutions,
+            tuple(front),
+            puzzles_start,
+            tuple(back),
+            numbers,
+            dividers,
+            layout,
+            running_heads=heads,
+        ),
         (),
+    )
+
+
+def _running_heads(reader: _Reader, raw: object, path: str) -> RunningHeads:
+    data = reader.mapping(raw, path, {"left", "right"})
+    default = RunningHeads()
+    return RunningHeads(
+        _choice(reader, data.get("left", default.left.value), f"{path}.left", RunningHead),
+        _choice(reader, data.get("right", default.right.value), f"{path}.right", RunningHead),
     )
 
 
@@ -324,6 +350,7 @@ def section_issues(composition: Composition, coloring: ColoringBook) -> list[Val
 _WORD_SEARCH_ONLY = {
     "puzzles": "Coloring books have no puzzles; place the artwork section with artwork.start.",
     "solutions": "Coloring books have no solutions to place.",
+    "running_heads": "Coloring books have no running heads: a drawing has its page to itself.",
 }
 
 

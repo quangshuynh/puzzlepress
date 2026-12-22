@@ -12,6 +12,7 @@ from .composition import (
     Composition,
     NumberingScheme,
     PuzzleLayout,
+    RunningHead,
     SectionStart,
     SolutionPlacement,
 )
@@ -168,6 +169,7 @@ def verify_publication_plan(
     if composition.dividers is not None:
         themes = [composition.dividers.entry(theme).title or theme for theme in themes]
     check_contents(pages, composition, themes, fail)
+    _check_running_heads(pages, project, fail)
     _check_solutions(pages, refs, project, fail)
     _check_numbers(pages, project, fail)
 
@@ -360,6 +362,28 @@ def _check_numbers(pages: tuple[PlanPage, ...], project: Project, fail: _Fail) -
         if number.displayed != printed:
             fail(path, "display", "Page number visibility differs from policy.")
         previous = page
+
+
+def _check_running_heads(pages: tuple[PlanPage, ...], project: Project, fail: _Fail) -> None:
+    """Puzzle and solution pages without a heading of their own say where the reader is."""
+    composition = project.composition
+    assert composition is not None
+    heads, dividers = composition.running_heads, composition.dividers
+    for page in pages:
+        expected = None
+        if heads is not None and page.kind in {*_PUZZLE_KINDS, PageKind.SOLUTIONS}:
+            if page.puzzle is None:
+                part = composition.solutions.title
+            elif dividers is None:
+                part = page.puzzle.theme
+            else:
+                part = dividers.entry(page.puzzle.theme).title or page.puzzle.theme
+            wanted = heads.right if page.side is Side.RECTO else heads.left
+            if page.heading is None:
+                expected = part if wanted is RunningHead.SECTION else project.book.title
+        if page.running_head != expected:
+            path = f"pages.{page.index - 1}.running_head"
+            fail(path, "running_head", "The running head differs from the composition.")
 
 
 def _check_dividers(pages: tuple[PlanPage, ...], project: Project, fail: _Fail) -> None:

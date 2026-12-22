@@ -28,6 +28,9 @@ const FIELDS: Record<string, string> = {
   puzzles: 'puzzle pages',
   solutions: 'solutions',
   page_numbers: 'page numbers',
+  running_heads: 'running heads',
+  left: 'left-hand pages',
+  right: 'right-hand pages',
 };
 const BOOK: Record<string, string> = {
   title: 'Book title',

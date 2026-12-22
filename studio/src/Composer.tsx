@@ -139,6 +139,65 @@ function OutlineSection({
   );
 }
 
+function RunningHeads({
+  value,
+  path,
+  issues,
+  themed,
+  interior,
+  onChange,
+}: {
+  value: Composition['running_heads'];
+  path: string;
+  issues: Issue[];
+  /** Whether puzzle pages print their theme under the title. */
+  themed: boolean;
+  interior: string;
+  onChange: (value: Composition['running_heads']) => void;
+}) {
+  const names: [string, string][] = [
+    ['book_title', 'The book title'],
+    ['section', 'The theme, or the solutions'],
+  ];
+  return (
+    <>
+      <Check
+        label="Print running heads"
+        path={path}
+        checked={value !== undefined}
+        issues={issues}
+        onChange={(on) => onChange(on ? { left: 'book_title', right: 'section' } : undefined)}
+      />
+      {value && (
+        <div className="field-pair">
+          <SelectField
+            label="Left-hand pages name"
+            path={`${path}.left`}
+            value={value.left}
+            options={names}
+            issues={issues}
+            onChange={(left) => onChange({ ...value, left })}
+          />
+          <SelectField
+            label="Right-hand pages name"
+            path={`${path}.right`}
+            value={value.right}
+            options={names}
+            issues={issues}
+            onChange={(right) => onChange({ ...value, right })}
+          />
+        </div>
+      )}
+      {value && themed && Object.values(value).includes('section') && (
+        <p className="small muted">
+          Puzzle pages also print their theme under the title. To print it once, turn that line off
+          under Page layout on the <a href={interior}>Interior</a> page.
+        </p>
+      )}
+    </>
+  );
+}
+
 /** The list with a new page where such a page usually stands: the title page first,
  * a contents page after the title and copyright pages, anything else last. */
 function withPage(items: MatterItem[], page: MatterItem): MatterItem[] {
@@ -633,6 +692,7 @@ export function Composer({ d }: { d: Draft }) {
                   ['solutions', 'Solutions'],
                   ['back', 'Back matter'],
                   ['numbers', 'Page numbers'],
+                  ['heads', 'Running heads'],
                 ].map(([id, name]) => (
                   <a key={id} href={`#${id}-heading`}>
                     {name}
@@ -826,6 +886,20 @@ export function Composer({ d }: { d: Draft }) {
                     pages never print a number.
                   </p>
                 </fieldset>
+              </OutlineSection>
+              <OutlineSection
+                id="heads"
+                title="Running heads"
+                note="A small line at the top of puzzle and solution pages that says where the reader is, in line with the page number. The page that opens the solutions prints its heading instead."
+              >
+                <RunningHeads
+                  value={composition.running_heads}
+                  path={`${path}.running_heads`}
+                  issues={issues}
+                  themed={draft.interior?.puzzle_pages?.theme_label !== false}
+                  interior={`/books/${encodeURIComponent(d.key)}/interior`}
+                  onChange={(running_heads) => set({ ...composition, running_heads })}
+                />
               </OutlineSection>
             </fieldset>
           </form>

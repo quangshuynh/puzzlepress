@@ -74,6 +74,7 @@ RENDERER_VERSION = 2
 
 # Template spacing (points). Changing any value changes output: bump RENDERER_VERSION.
 FOLIO_BAND = 24.0  # Reserved at the bottom of every live area for the page number.
+HEAD_BAND = 30.0  # Reserved at the top of the live area of a page with a running head.
 TEXT_MEASURE = 396.0  # 5.5 in reading measure for running text.
 HEADING_GAP = 24.0
 WORD_GAP = 22.0  # Between a puzzle grid's painted frame and its word list.
@@ -268,9 +269,10 @@ class _Page:
 
     @property
     def page_body(self) -> Box:
-        """The live area above the folio band."""
+        """The live area above the folio band and below any running head."""
         content = self.frame.content
-        return Box(content.x, content.y + FOLIO_BAND, content.width, content.height - FOLIO_BAND)
+        reserved = FOLIO_BAND + (HEAD_BAND if self.plan_page.running_head is not None else 0.0)
+        return Box(content.x, content.y + FOLIO_BAND, content.width, content.height - reserved)
 
     @property
     def body(self) -> Box:
@@ -488,6 +490,8 @@ def layout_interior(
             if page.themed:
                 _decorate(page)
             renderer(page)
+            if plan_page.running_head is not None:
+                _running_head(page, plan_page.running_head)
             if plan_page.number.displayed:
                 _folio(page)
         issues.extend(page.issues)
@@ -564,7 +568,8 @@ def answer_fits(
     """Each supported density's smallest solution letter for these grid sizes.
 
     Computed with the solution renderer's own slot geometry on a page with the
-    section heading and one without, so it agrees with what a build would draw.
+    section heading and one without, so it agrees with what a build would draw. A
+    running head on later pages takes less room than that heading.
     """
     t = spec.typography
     found: list[AnswerFit] = []
@@ -624,15 +629,43 @@ def _unreadable_solutions(
     )
 
 
+def _placement(page: _Page) -> FolioPlacement:
+    """Where the page number stands, and any running head above it."""
+    folio = page.design.folio
+    return page.spec.folio_placement if folio is None else FolioPlacement(folio)
+
+
+def _running_head(page: _Page, text: str) -> None:
+    """One quiet line at the top of the live area, in line with the page number."""
+    text = " ".join(text.split())
+    size = page.spec.typography.folio
+    content = page.frame.content
+    width = text_width(text, Face.REGULAR, size)
+    if width > content.width:
+        page.issue(
+            "text_overflow",
+            f"The running head {text!r} is wider than the page. Shorten that title, or let "
+            "running heads name something else on this side.",
+            region="running_head",
+            actual=f"{width:.2f} pt",
+            required=f"at most {content.width:.2f} pt",
+        )
+        return
+    if _placement(page) is FolioPlacement.CENTER:
+        x, anchor = page.center_x, Anchor.MIDDLE
+    elif page.frame.recto:
+        x, anchor = content.right, Anchor.END
+    else:
+        x, anchor = content.x, Anchor.START
+    baseline = content.top - ASCENT * size
+    page.line("running_head", text, Face.REGULAR, size, x, baseline, anchor, LABEL_GRAY)
+
+
 def _folio(page: _Page) -> None:
     size = page.spec.typography.folio
     content = page.frame.content
     baseline = content.y + DESCENT * size
-    placement = (
-        page.spec.folio_placement
-        if page.design.folio is None
-        else FolioPlacement(page.design.folio)
-    )
+    placement = _placement(page)
     style = FolioStyle.PLAIN.value if page.look is None else page.look.folio_style
     label = page.plan_page.number.label
     inset = 0.0
