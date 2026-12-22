@@ -110,6 +110,20 @@ def test_a_digit_among_the_letters_belongs_to_their_grid():
     assert [cell.text for cell in page.cells] == ["4"]
 
 
+def test_a_text_is_not_found_inside_a_longer_line():
+    """“Shore” is not what a page prints when it prints “The Shore”."""
+
+    def draw(canvas):
+        text(canvas, 40, 300, "The Shore")
+        text(canvas, 40, 276, "Find every word on")
+        text(canvas, 40, 260, "the way.")
+
+    cells = printed(draw).cells
+    assert holds(cells, "The Shore") and holds(cells, "Find every word on the way.")
+    assert not holds(cells, "Shore") and not holds(cells, "The")
+    assert not holds(cells, "every word on the way.") and not holds(cells, "word on the")
+
+
 # ------------------------------------------------------------------ grids
 
 

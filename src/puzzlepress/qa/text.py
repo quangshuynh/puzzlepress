@@ -96,19 +96,23 @@ def holds(cells: Iterable[Cell], text: str) -> bool:
 def printing(cells: Iterable[Cell], text: str) -> tuple[Cell, ...]:
     """The strings that together print `text`; empty when the page does not hold it.
 
-    Text wraps where the page needs it, so words are compared, not lines. A string
-    in another style between two lines (a number beside a title) does not interrupt.
+    Text wraps where the page needs it, so words are compared, not lines, but it fills
+    the lines it is on: “Shore” is not found in “The Shore”. A string in another style
+    between two lines (a number beside a title) does not interrupt.
     """
     wanted = text.split()
     if not wanted:
         return ()
-    styles: dict[tuple[str, float], list[tuple[str, Cell]]] = {}
+    styles: dict[tuple[str, float], list[Cell]] = {}
     for cell in cells:
-        key = (cell.font, round(cell.size, 2))
-        styles.setdefault(key, []).extend((word, cell) for word in cell.text.split())
-    for words in styles.values():
-        for start in range(len(words) - len(wanted) + 1):
-            span = words[start : start + len(wanted)]
-            if [word for word, _ in span] == wanted:
-                return tuple(dict.fromkeys(cell for _, cell in span))
+        styles.setdefault((cell.font, round(cell.size, 2)), []).append(cell)
+    for lines in styles.values():
+        for start in range(len(lines)):
+            words: list[str] = []
+            for end in range(start, len(lines)):
+                words += lines[end].text.split()
+                if words == wanted:
+                    return tuple(lines[start : end + 1])
+                if words != wanted[: len(words)]:
+                    break
     return ()
