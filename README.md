@@ -53,6 +53,9 @@ After setup, start the Studio with the last command alone. One local Python
 process serves the UI and API. On Linux/macOS use `.venv/bin/python`,
 `.venv/bin/puzzlepress-studio` and `npm`.
 
+New here? [Your first book](docs/first-book.md) builds a demo from its source to checked print
+files, step by step, with the CLI alone.
+
 For CLI-only use, install with `python -m pip install -e .` and activate the
 virtual environment. Runtime dependencies are PyYAML, ReportLab (PDF output),
 pypdf (structural PDF inspection), pypdfium2 (page previews and independent quality

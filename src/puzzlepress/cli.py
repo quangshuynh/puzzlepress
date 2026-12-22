@@ -28,8 +28,8 @@ def _tolerant_terminal() -> None:
             stream.reconfigure(errors="backslashreplace")
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    _tolerant_terminal()
+def command_line() -> argparse.ArgumentParser:
+    """Every command with its options."""
     parser = argparse.ArgumentParser(
         prog="puzzlepress",
         description="Plan books, validate projects, generate word searches, build interiors "
@@ -49,7 +49,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     add_publish_command(commands)
     add_plan_command(commands)
     add_coloring_command(commands)
-    args = parser.parse_args(argv)
+    return parser
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    _tolerant_terminal()
+    args = command_line().parse_args(argv)
     try:
         if args.command == "coloring":
             return run_coloring_command(args)
