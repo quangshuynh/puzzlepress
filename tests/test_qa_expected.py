@@ -9,8 +9,9 @@ import random
 import pytest
 from coloring_helpers import composed_coloring_book
 from helpers import demo_variant
+from qa_helpers import interior, quality
 
-from puzzlepress import load_project
+from puzzlepress import load_project, validate_project
 from puzzlepress.engines.registry import engine_for
 from puzzlepress.publication import PageKind, build_publication
 from puzzlepress.qa.expected import Kind, expected_book
@@ -61,6 +62,8 @@ def random_book(seed):
                 "start": pick("any", "recto"),
             }
         front = [item for item in FRONT if rng.random() < 0.7]
+        if rng.random() < 0.5:
+            front.append({"kind": "contents", "title": "Contents"})
         data["composition"] = {
             "front_matter": front,
             "puzzles": puzzles,
@@ -91,6 +94,27 @@ def test_the_source_and_the_planner_call_for_the_same_pages(seed):
             assert page.puzzles == (planned.puzzle.ordinal,), page
         if planned.solutions:
             assert page.puzzles == tuple(s.puzzle.ordinal for s in planned.solutions), page
+        assert page.lists == tuple((entry.title, entry.page) for entry in planned.contents), page
+
+
+@pytest.mark.parametrize(
+    ("seed", "profile", "theme"),
+    [
+        (3, "paperback-8.5x11", None),
+        (14, "paperback-8.5x8.5", "racing_orange"),
+        (37, "paperback-5x8", None),
+        (68, "paperback-8.25x6", "classic"),
+        (111, "paperback-6x9", None),
+    ],
+)
+def test_a_correct_book_raises_no_error_whatever_its_shape(seed, profile, theme):
+    data = random_book(seed).to_dict()
+    if theme is not None:
+        data["interior"] = {"version": 2, "theme": theme}
+    project = validate_project(data).require_project()
+    report = quality(interior(project, profile), project, profile)
+    found = [(check.id, p.message, p.severity) for check in report.checks for p in check.problems]
+    assert [problem for problem in found if problem[2] == "error"] == []
 
 
 def test_puzzles_carry_what_their_page_must_print():
@@ -155,7 +179,10 @@ def test_coloring_pages_and_their_blank_backs_match_the_planner(tmp_path, front,
         numbers={"scheme": scheme, "show_front_matter": True},
         back=[{"kind": "about", "title": "About", "text": "Synthetic."}],
     )
-    project = load_project(source).project
+    data = load_project(source).project.to_dict()
+    if front:
+        data["composition"]["front_matter"].append({"kind": "contents", "title": "Contents"})
+    project = validate_project(data).require_project()
     _, plan = engine_for(project).build_publication(project, source)
     expected = expected_book(project).pages
     assert [(page.number, page.kind, page.label, page.numbered) for page in expected] == [
@@ -166,4 +193,7 @@ def test_coloring_pages_and_their_blank_backs_match_the_planner(tmp_path, front,
             planned.number.displayed,
         )
         for planned in plan.pages
+    ]
+    assert [page.lists for page in expected] == [
+        tuple((entry.title, entry.page) for entry in planned.contents) for planned in plan.pages
     ]

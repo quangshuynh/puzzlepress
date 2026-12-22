@@ -45,7 +45,7 @@ coloring:
     blank_reverse: true                  # default: single-sided, blank backs
     border: none                         # none | thin | double
 composition:                             # required to plan or build
-  front_matter:                          # title_page, copyright_page, instructions
+  front_matter:                          # title_page, copyright_page, contents, instructions
     - {kind: title_page}
     - {kind: copyright_page, text: "Copyright 2026 ..."}
   artwork: {start: recto}                # recto (default) | any
@@ -371,7 +371,8 @@ and so is one whose drawing cannot be read or prepared (`artwork_unavailable`):
 ## Interior
 
 `book build` lays out one physical page per plan page, never reordering, adding or
-removing pages. Title, copyright, instructions, about and notes pages and dividers
+removing pages. Title, copyright, [contents](book-composition.md#contents-page),
+instructions, about and notes pages and dividers
 use the classic templates. A coloring page holds its drawing:
 
 - **Art box.** The live area above the 24 pt page-number band, 7.25 x 9.4167 in. It

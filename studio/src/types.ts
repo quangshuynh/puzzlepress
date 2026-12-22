@@ -316,6 +316,8 @@ export interface PlanPage {
   puzzle: PlanPuzzle | null;
   solution_page: number | null;
   solutions: { puzzle: PlanPuzzle; puzzle_page: number }[];
+  /** Contents pages only: the parts of the book and the page each starts on. */
+  contents?: { title: string; page: number }[];
   blank: { reason: string; before_section: string | null } | null;
 }
 export interface PlanResult {
@@ -1276,6 +1278,7 @@ export interface ThemeDivider {
 }
 export type SampleRole =
   | 'title'
+  | 'contents'
   | 'instructions'
   | 'divider'
   | 'puzzle'

@@ -4,6 +4,7 @@ import { MatterList } from './Composer';
 import { DraftToolbar, type Draft } from './draft';
 import { Field, FieldErrors, SelectField, matchIssues, type Source } from './editor-fields';
 import { useHistory, useUndoShortcuts } from './history';
+import { pageName } from './page-names';
 import type {
   BleedCrop,
   ColoringPlanPage,
@@ -44,18 +45,12 @@ const BLANK_REASONS: Record<string, string> = {
   artwork_recto_start: 'Added so this coloring page stays on a right-hand page',
   divider_recto_start: 'Added so the divider starts on a right-hand page',
 };
-const MATTER_NAMES: Record<string, string> = {
-  title_page: 'Title page',
-  copyright_page: 'Copyright page',
-  instructions: 'Instructions',
-  about: 'About page',
-  notes: 'Notes page',
-};
 
 function coloringMatter(kind: string): MatterItem {
   if (kind === 'copyright_page') return { kind, text: '' };
   if (kind === 'instructions')
     return { kind, title: 'How to Use This Book', text: 'Color each drawing however you like.' };
+  if (kind === 'contents') return { kind, title: 'Contents' };
   if (kind === 'about') return { kind, title: 'About', text: '' };
   if (kind === 'notes') return { kind, title: 'Notes' };
   return { kind };
@@ -80,7 +75,7 @@ function describe(page: ColoringPlanPage): string {
     return `Coloring page: ${page.artwork?.title || page.artwork?.id || 'drawing'}`;
   if (page.kind === 'divider') return `Section divider: ${page.divider?.title ?? ''}`;
   if (page.kind === 'blank') return 'Blank page (added automatically)';
-  return MATTER_NAMES[page.kind] ?? page.kind;
+  return pageName(page.kind);
 }
 
 /** A placement equal to the centred default is written as no placement at all; fill
@@ -527,7 +522,8 @@ export function ColoringPages({ d }: { d: Draft }) {
             </p>
             <MatterList
               items={composition.front_matter}
-              kinds={['title_page', 'copyright_page', 'instructions']}
+              kinds={['title_page', 'copyright_page', 'contents', 'instructions']}
+              parts="section dividers and titled pages"
               path="composition.front_matter"
               issues={issues}
               draft={source}
@@ -1221,7 +1217,7 @@ function PageCard({
         )}
         {page.matter && page.kind !== 'blank' && (
           <text x={media.width / 2} y={media.height / 3} textAnchor="middle" className="label">
-            {MATTER_NAMES[page.kind] ?? page.kind}
+            {pageName(page.kind)}
           </text>
         )}
       </svg>

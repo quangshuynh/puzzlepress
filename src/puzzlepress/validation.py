@@ -7,7 +7,7 @@ from typing import cast
 
 from .catalog_config import validate_catalog
 from .coloring_validation import validate_coloring
-from .composition_validation import divider_issues, validate_composition
+from .composition_validation import section_issues, theme_issues, validate_composition
 from .content_validation import validate_word_search_content
 from .cover_validation import validate_cover
 from .engines.kind import EngineKind, detect_engine
@@ -206,8 +206,10 @@ def validate_project(data: object) -> ValidationResult:
             root["publishing"], "composition" in root, coloring=engine is EngineKind.COLORING
         )
         issues.extend(publishing_issues)
-    if composition is not None and composition.dividers is not None and word_search is not None:
-        issues.extend(divider_issues(composition, word_search.puzzles))
+    if composition is not None and word_search is not None:
+        issues.extend(theme_issues(composition, word_search.puzzles))
+    if composition is not None and coloring is not None:
+        issues.extend(section_issues(composition, coloring))
     interior = None
     if "interior" in root and engine is not EngineKind.COLORING:
         from .interior_style_validation import validate_interior_style

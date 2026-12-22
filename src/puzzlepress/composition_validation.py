@@ -2,6 +2,7 @@
 
 from typing import TypeVar
 
+from .coloring_config import ColoringBook
 from .composition import (
     BACK_MATTER_KINDS,
     DEFAULT_SOLUTIONS_PER_PAGE,
@@ -253,30 +254,43 @@ def _page_numbers(reader: _Reader, raw: object, path: str) -> PageNumberPolicy:
     )
 
 
-def divider_issues(
+def theme_issues(
     composition: Composition, puzzles: tuple[PuzzleDefinition, ...]
 ) -> list[ValidationIssue]:
-    """Dividers need each theme's puzzles to be consecutive and name only real themes."""
+    """Dividers and a contents page treat each theme as one part of the book: its puzzles
+    must be consecutive. Dividers may name only real themes.
+
+    Themes that take turns are one problem, reported at the setting that needs them
+    together, not one for every puzzle.
+    """
     issues: list[ValidationIssue] = []
-    assert composition.dividers is not None
-    finished: set[str] = set()
-    previous: str | None = None
+    if composition.dividers is not None:
+        needs, where, undo = "Divider pages need", "composition.puzzles.dividers", "turn them off"
+    elif composition.contents is not None:
+        needs, undo = "A contents page needs", "remove the contents page"
+        where = f"composition.front_matter.{composition.contents}"
+    else:
+        return issues
+    seen: set[str] = set()
+    returning: list[int] = []
     for index, puzzle in enumerate(puzzles):
-        if puzzle.theme != previous:
-            if puzzle.theme in finished:
-                issues.append(
-                    ValidationIssue(
-                        f"word_search.puzzles.{index}.theme",
-                        "themes_not_contiguous",
-                        f"Theme {puzzle.theme!r} returns after another theme; divider pages "
-                        "need each theme's puzzles together in publication order.",
-                    )
-                )
-            if previous is not None:
-                finished.add(previous)
-            previous = puzzle.theme
+        if index and puzzle.theme != puzzles[index - 1].theme and puzzle.theme in seen:
+            returning.append(index)
+        seen.add(puzzle.theme)
+    if returning:
+        first = returning[0]
+        others = f", the first of {len(returning)} such places" if len(returning) > 1 else ""
+        issues.append(
+            ValidationIssue(
+                where,
+                "themes_not_contiguous",
+                f"{needs} each theme's puzzles together, but {puzzles[first].theme!r} comes "
+                f"back at puzzle {first + 1}{others}. Put them together in the puzzle order, "
+                f"or {undo}.",
+            )
+        )
     known = {puzzle.theme for puzzle in puzzles}
-    for index, entry in enumerate(composition.dividers.themes):
+    for index, entry in enumerate(composition.dividers.themes if composition.dividers else ()):
         if entry.theme not in known:
             issues.append(
                 ValidationIssue(
@@ -286,6 +300,24 @@ def divider_issues(
                 )
             )
     return issues
+
+
+def section_issues(composition: Composition, coloring: ColoringBook) -> list[ValidationIssue]:
+    """A coloring book's contents page needs sections or later titled pages to list."""
+    place = composition.contents
+    if place is None:
+        return []
+    after = (*composition.front_matter[place + 1 :], *composition.back_matter)
+    if any(item.title for item in after) or any(page.divider for page in coloring.pages):
+        return []
+    return [
+        ValidationIssue(
+            f"composition.front_matter.{place}",
+            "nothing_to_list",
+            "A contents page lists the parts that follow it, and this book has none. Add "
+            "section dividers between the drawings, or remove the contents page.",
+        )
+    ]
 
 
 # Settings that belong to word-search books only, with the reason given to authors.

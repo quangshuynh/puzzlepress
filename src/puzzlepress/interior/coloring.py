@@ -48,6 +48,7 @@ from ..coloring_config import CENTRED, Border, Fit, Placement
 from ..publication import PageKind, PublicationPlan
 from .design import CLASSIC
 from .engine import (
+    _contents_page,
     _copyright_page,
     _divider_page,
     _folio,
@@ -383,6 +384,7 @@ def layout_coloring(
     renderers: dict[PageKind, Callable[[_Page], None]] = {
         PageKind.TITLE_PAGE: _title_page,
         PageKind.COPYRIGHT_PAGE: _copyright_page,
+        PageKind.CONTENTS: lambda page: _contents_page(page, plan),
         PageKind.INSTRUCTIONS: _text_page,
         PageKind.ABOUT: _text_page,
         PageKind.NOTES: _notes_page,

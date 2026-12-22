@@ -26,7 +26,7 @@ from ..models import Project
 
 
 class Kind(StrEnum):
-    MATTER = "matter"  # Title, copyright, instructions, about and notes pages.
+    MATTER = "matter"  # Title, copyright, contents, instructions, about and notes pages.
     BLANK = "blank"
     DIVIDER = "divider"
     WORDS = "words"  # The word list of a puzzle that takes two pages.
@@ -63,6 +63,7 @@ class ExpectedPage:
     texts: tuple[str, ...] = ()  # Authored text the page must print.
     puzzles: tuple[int, ...] = ()  # Ordinals of the puzzles or answers it holds.
     reason: str = ""  # Why a blank page is there: "so that ..." or "as ...".
+    lists: tuple[tuple[str, int], ...] = ()  # A contents page's parts, with the PDF page of each.
 
 
 @dataclass(frozen=True)
@@ -105,6 +106,8 @@ class _Unit:
     sides: tuple[_Side, ...] = ()
     blank_back: bool = False
     reason: str = ""
+    begins: str | None = None  # The part of the book that starts here, as a reader knows it.
+    contents: bool = False  # Lists the parts that begin after it.
 
 
 def search_form(word: str) -> str:
@@ -164,10 +167,13 @@ def _puzzles(content: WordSearchContent) -> tuple[ExpectedPuzzle, ...]:
 def _matter(item: MatterItem, project: Project, part: _Part) -> _Unit:
     if item.kind is MatterKind.TITLE_PAGE:
         book = project.book
-        texts = (book.title, book.subtitle, book.author, book.imprint)
-        return _Unit(part, Kind.MATTER, "the title page", tuple(t for t in texts if t))
+        details = (book.title, book.subtitle, book.author, book.imprint)
+        return _Unit(part, Kind.MATTER, "the title page", tuple(t for t in details if t))
+    texts = tuple(t for t in (item.title, item.text) if t)
+    if item.kind is MatterKind.CONTENTS:
+        return _Unit(part, Kind.MATTER, "the contents page", texts, contents=True)
     name = "the copyright page" if item.title is None else f"“{item.title}”"
-    return _Unit(part, Kind.MATTER, name, tuple(t for t in (item.title, item.text) if t))
+    return _Unit(part, Kind.MATTER, name, texts, begins=item.title)
 
 
 def _puzzle_units(
@@ -187,10 +193,10 @@ def _puzzle_units(
             credit = f"— {entry.attribution}" if entry.quote and entry.attribution else None
             texts = tuple(t for t in (title, entry.text, entry.quote, credit) if t)
             sides += _right(dividers.start, f"the “{title}” divider is", closes=False)
-            units.append(
-                _Unit(_Part.BODY, Kind.DIVIDER, f"the “{title}” divider", texts, sides=sides)
-            )
+            name = f"the “{title}” divider"
+            units.append(_Unit(_Part.BODY, Kind.DIVIDER, name, texts, sides=sides, begins=title))
             sides = ()
+        begins = theme if dividers is None else None
         for puzzle in group:
             texts = (puzzle.title, *([theme] if labelled else []))
             name = f"puzzle {puzzle.ordinal}, “{puzzle.title}”"
@@ -204,11 +210,22 @@ def _puzzle_units(
                         texts,
                         (puzzle.ordinal,),
                         (*sides, facing),
+                        begins=begins,
                     )
                 )
-                sides = ()
-            units.append(_Unit(_Part.BODY, Kind.PUZZLE, name, texts, (puzzle.ordinal,), sides))
-            sides = ()
+                sides, begins = (), None
+            units.append(
+                _Unit(
+                    _Part.BODY,
+                    Kind.PUZZLE,
+                    name,
+                    texts,
+                    (puzzle.ordinal,),
+                    sides,
+                    begins=begins,
+                )
+            )
+            sides, begins = (), None
     return units
 
 
@@ -233,6 +250,7 @@ def _answer_units(puzzles: Sequence[ExpectedPuzzle], composition: Composition) -
                 (policy.title,) if opening and policy.title else (),
                 ordinals,
                 _right(policy.start, "the answers start", closes=True) if opening else (),
+                begins=policy.title if opening else None,
             )
         )
     return units
@@ -256,6 +274,7 @@ def _drawing_units(book: ColoringBook, composition: Composition) -> list[_Unit]:
                     tuple(t for t in (title, page.divider.text) if t),
                     sides=sides,
                     blank_back=single,
+                    begins=title,
                 )
             )
         else:
@@ -307,6 +326,7 @@ def _paginate(units: Sequence[_Unit], composition: Composition) -> tuple[Expecte
     }
     roman = policy.scheme is NumberingScheme.ROMAN_FRONT_MATTER
     front = sum(unit.part is _Part.FRONT for unit in placed) if roman else 0
+    parts = [(unit.begins, number) for number, unit in enumerate(placed, start=1) if unit.begins]
     return tuple(
         ExpectedPage(
             number,
@@ -317,6 +337,7 @@ def _paginate(units: Sequence[_Unit], composition: Composition) -> tuple[Expecte
             unit.texts,
             unit.puzzles,
             unit.reason,
+            tuple(part for part in parts if part[1] > number) if unit.contents else (),
         )
         for number, unit in enumerate(placed, start=1)
     )

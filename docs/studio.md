@@ -191,7 +191,8 @@ made in either tab are visible in the other. Composition rules are in
    action: a title page, editable instructions and solutions at the end. Nothing is
    saved until **Save changes**. No copyright text is supplied.
 2. **Front matter** and **Back matter** list one logical page per item. Add, remove
-   and reorder items with buttons. The title page edits the book's subtitle, author
+   and reorder items with buttons. **Add contents page** puts one after the title
+   and copyright pages; Python fills in the parts and their page numbers. The title page edits the book's subtitle, author
    and imprint; the book title is in Settings.
 3. **Puzzles** sets whether the section starts on a recto page and reorders the
    project's single puzzle order with Up/Down. Focus follows the moved puzzle.

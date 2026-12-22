@@ -13,6 +13,7 @@ import type {
   Project,
   PtBox,
 } from './types';
+import { pageName } from './page-names';
 import { PrintPicker } from './print-picker';
 import { profileLabel } from './print-profiles';
 import { ErrorState, Loading, Status } from './ui';
@@ -20,17 +21,6 @@ import { ErrorState, Loading, Status } from './ui';
 // Proofing surface for the built interior. Pages are rasters of interior.pdf;
 // every verdict, page meaning and overlay box comes from Python. Nothing here
 // measures, judges or lays out the book.
-const KIND_NAMES: Record<string, string> = {
-  title_page: 'Title page',
-  copyright_page: 'Copyright page',
-  instructions: 'Instructions',
-  about: 'About page',
-  notes: 'Notes page',
-  puzzle: 'Puzzle',
-  solutions: 'Solutions',
-  blank: 'Intentional blank',
-  coloring: 'Coloring page',
-};
 const ZOOMS = [50, 75, 100, 150, 200, 300];
 // 100% is physical size at the CSS reference of 96 px per inch.
 const CSS_PX_PER_PT = 96 / 72;
@@ -69,7 +59,7 @@ function sideName(side: string | null) {
 
 export function pageLabel(page: PreviewPage | undefined, number: number) {
   const parts = [`Page ${number}`, sideName(page?.side ?? (number % 2 ? 'recto' : 'verso'))];
-  if (page?.kind) parts.push(KIND_NAMES[page.kind] ?? page.kind);
+  if (page?.kind) parts.push(pageName(page.kind));
   if (page?.folio) parts.push(`number ${page.folio} printed`);
   return parts.join(' · ');
 }
@@ -299,7 +289,7 @@ function FindingItem({
     finding.physical_page === null
       ? 'Whole book'
       : `Page ${finding.physical_page}${finding.side ? ` · ${finding.side}` : ''}${
-          finding.page_kind ? ` · ${KIND_NAMES[finding.page_kind] ?? finding.page_kind}` : ''
+          finding.page_kind ? ` · ${pageName(finding.page_kind)}` : ''
         }${finding.folio ? ` · number ${finding.folio}` : ''}`;
   return (
     <li className={selected ? 'selected' : undefined}>
@@ -517,7 +507,7 @@ function BuildFailure({ stage, diagnostics }: { stage?: string; diagnostics: Bui
           <li key={i}>
             <strong>{d.message}</strong> <code>{d.code}</code>
             {d.page !== null && ` · page ${d.page}`}
-            {d.kind && ` · ${KIND_NAMES[d.kind] ?? d.kind}`}
+            {d.kind && ` · ${pageName(d.kind)}`}
             {d.actual && ` · measured ${d.actual}; allowed ${d.required}`}
           </li>
         ))}

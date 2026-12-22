@@ -104,7 +104,7 @@ def test_invalid_composition_rejected_with_field_paths_and_no_write(setup, opera
     data = detail(client)
     source = data["source"]
     source["composition"]["solutions"]["per_page"] = 3
-    source["composition"]["front_matter"].append({"kind": "title_page"})
+    source["composition"]["front_matter"] += [{"kind": "title_page"}] * 2
     revision = data["revision"] if operation == "save" else None
     response = post(client, operation, source, revision=revision)
     assert response.status_code == 422

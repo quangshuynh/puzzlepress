@@ -247,7 +247,7 @@ with `unsupported_character` and its code point.
 | Heading, puzzle title | 22 bold |
 | Body, copyright | 11.5, 9.5 |
 | Theme | 12 italic |
-| Word list | 13 |
+| Word list, contents page | 13 |
 | Puzzle grid letters | 9 to 20, scaled with cells |
 | Solution grid letters | 7 to 14, scaled with cells |
 | Captions, folios | 9.5, 10 |
@@ -274,6 +274,9 @@ A 24 pt folio band is reserved at the foot of every live area.
 - **Title page:** title, a short rule, subtitle and author from book metadata;
   imprint at the foot if authored. Nothing is invented.
 - **Copyright:** authored text at the foot, in a 5.5 in measure, line breaks kept.
+- **Contents:** heading, then page numbers in one column with the parts beside them,
+  centred as a block without dot leaders. A long list closes up (13, 9, 6 or 3 pt
+  between entries); one that still does not fit is refused (`contents_too_long`).
 - **Instructions / about:** heading, then text wrapped in a 5.5 in measure.
 - **Notes:** heading, then ruled writing lines (0.75 pt, gray).
 - **Puzzle:** title, theme, framed grid and word list centered together below
@@ -305,7 +308,7 @@ Codes include `unsupported_profile`, `unsupported_trim_size`,
 `incomplete_plan`, `missing_puzzle`, `identity_mismatch`, `digest_mismatch`,
 `solution_invalid`, `plan_order`, `unsupported_page_type`,
 `unsupported_solution_density`, `solution_layout_unreadable`, `text_overflow`,
-`word_list_overflow`, `decoration_overlap`, `frame_crosses_content`,
+`word_list_overflow`, `contents_too_long`, `decoration_overlap`, `frame_crosses_content`,
 `grid_too_small`, `unsupported_character`, `page_count_unsupported`, `font_invalid`,
 PDF inspection codes (`pdf_*`, `font_not_embedded`) and output codes.
 
@@ -376,9 +379,8 @@ for saved source; `book preflight` inspects the result ([preflight](preflight.md
 
 Black ink on white or cream paper; bleed for coloring books only. Fonts are
 subset-embedded (KDP recommends, but does not require, full embedding). One sans family with Latin-1
-coverage. No PDF/X conformance, color management, color images, hyphenation,
-running heads or table of contents; typography is limited to the style's bounded
-settings. The KDP page minimum
+coverage. No PDF/X conformance, color management, color images, hyphenation or
+running heads; typography is limited to the style's bounded settings. The KDP page minimum
 is a build warning and a preflight readiness failure. Layout never repaginates, so
 overflow must be fixed in source or composition. Covers are built from the
 interior's facts ([cover](cover.md)).

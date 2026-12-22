@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { test, expect, vi } from 'vitest';
 import { App } from './App';
 import { measureText, pageLabel, spreadOf } from './Print';
-import type { InteriorStatus, PreflightReport } from './types';
+import type { InteriorStatus, PreflightReport, PreviewPage } from './types';
 import composed from './fixtures/composition-project.json';
 import current from './fixtures/interior.json';
 import missing from './fixtures/interior-missing.json';
@@ -285,6 +285,14 @@ test('pure helpers: spreads, labels and measures', () => {
   expect(spreadOf(3, 11)).toEqual([2, 3]);
   expect(spreadOf(10, 10)).toEqual([10, null]);
   expect(pageLabel(undefined, 4)).toBe('Page 4 · Verso (left)');
+  const page = {
+    number: 5,
+    kind: 'contents',
+    side: 'recto',
+    folio: null,
+  } as unknown as PreviewPage;
+  expect(pageLabel(page, 5)).toBe('Page 5 · Recto (right) · Contents page');
+  expect(pageLabel({ ...page, kind: 'puzzle_words' }, 5)).toMatch(/Word list$/);
   expect(measureText({ actual: 0.3, required: 0.375, unit: 'in', comparison: 'at_least' })).toBe(
     'Measured 0.3 in · required at least 0.375 in',
   );

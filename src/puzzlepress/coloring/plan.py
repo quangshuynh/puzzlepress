@@ -43,8 +43,9 @@ from ..publication import (
     PublicationPlan,
     Section,
     plan_statistics,
+    with_contents,
 )
-from ..publication_verification import PlanVerification
+from ..publication_verification import PlanVerification, check_contents
 from .content import ColoringContent
 
 _ORDER = (Section.FRONT_MATTER, Section.ARTWORK, Section.BACK_MATTER)
@@ -196,7 +197,7 @@ def plan_coloring(project: Project, content: ColoringContent) -> PublicationPlan
                 artwork=slot.artwork,
             )
         )
-    frozen = tuple(pages)
+    frozen = with_contents(tuple(pages))
     return PublicationPlan(
         identity,
         project.book.id,
@@ -250,6 +251,8 @@ def verify_coloring_plan(
             fail(path, "content", "Coloring plans reference no puzzles or solutions.")
         _check_page(page, path, fail, reverse, pages)
     _check_sequence(plan, project, content, fail)
+    sections = [entry.divider.title for entry in book.pages if entry.divider is not None]
+    check_contents(pages, composition, sections, fail)
     _check_numbers(plan, composition, fail)
     return PlanVerification(tuple(issues))
 

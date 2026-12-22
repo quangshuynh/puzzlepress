@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from .expected import ExpectedBook, ExpectedPage, ExpectedPuzzle, Kind
 from .grids import PrintedGrid, PrintedPage
-from .text import Cell, printing
+from .text import SAME_LINE, Cell, printing
 from .words import appears
 
 ENOUGH = 0.5  # Holding half of what a page must hold identifies it.
@@ -39,6 +39,7 @@ class PageReading:
     absent_words: tuple[str, ...] = ()
     reference: str | None = None  # The page a puzzle sends the reader to for its answer.
     answers: tuple[Answer, ...] = ()
+    listed: tuple[str | None, ...] = ()  # The page numbers beside a contents page's parts.
     stray: tuple[Cell, ...] = ()  # Printed text the source does not account for.
 
 
@@ -169,6 +170,15 @@ class _Text:
         self.take(cells)
         return bool(cells)
 
+    def beside(self, title: Cell) -> str | None:
+        """The page number on the same line as a title, if there is one."""
+        for cell in self.left:
+            same_line = abs(cell.baseline - title.baseline) <= SAME_LINE
+            if same_line and PAGE_NUMBER.fullmatch(cell.text):
+                self.take([cell])
+                return cell.text
+        return None
+
 
 def _read(
     page: PrintedPage, unit: ExpectedPage, book: ExpectedBook, printed: Counter[str]
@@ -184,13 +194,12 @@ def _read(
         fit = (alone + (not text.left)) / 2 if alone else 0.0
         return PageReading(page, unit, fit, number, stray=tuple(text.left))
 
-    votes = [_share(text, printed) for text in unit.texts]
+    votes = [_share(text, printed) for text in (*unit.texts, *(title for title, _ in unit.lists))]
     puzzles = [book.puzzles[ordinal - 1] for ordinal in unit.puzzles]
     if unit.kind in (Kind.MATTER, Kind.DIVIDER, Kind.WORDS):
         votes.append(float(not page.grids))
     if unit.kind in (Kind.WORDS, Kind.PUZZLE):
-        listed = _lists_words(unit, book)
-        if listed:
+        if _lists_words(unit, book):
             votes.append(_share(" ".join(puzzles[0].words), printed))
         if unit.kind is Kind.PUZZLE:
             open_grids = [grid for grid in page.grids if not grid.marks]
@@ -207,6 +216,13 @@ def _read(
     text = _Text(page.cells)
     number = _page_number(text, unit)
     absent = [wanted for wanted in unit.texts if not text.find(wanted)]
+    listed: list[str | None] = []
+    for title, _ in unit.lists:
+        cells = printing(text.left, title)
+        if not cells:
+            absent.append(title)
+        text.take(cells)
+        listed.append(text.beside(cells[0]) if cells else None)
     words: tuple[Cell, ...] = ()
     absent_words: list[str] = []
     reference: str | None = None
@@ -236,6 +252,7 @@ def _read(
         tuple(absent_words),
         reference,
         answers,
+        tuple(listed),
         tuple(text.left),
     )
 

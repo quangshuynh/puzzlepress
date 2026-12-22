@@ -13,17 +13,24 @@ COMPOSITION_VERSION = 1
 class MatterKind(StrEnum):
     TITLE_PAGE = "title_page"
     COPYRIGHT_PAGE = "copyright_page"
+    CONTENTS = "contents"  # Lists the titled parts that follow it, with their pages.
     INSTRUCTIONS = "instructions"
     ABOUT = "about"
     NOTES = "notes"
 
 
-FRONT_MATTER_KINDS = (MatterKind.TITLE_PAGE, MatterKind.COPYRIGHT_PAGE, MatterKind.INSTRUCTIONS)
+FRONT_MATTER_KINDS = (
+    MatterKind.TITLE_PAGE,
+    MatterKind.COPYRIGHT_PAGE,
+    MatterKind.CONTENTS,
+    MatterKind.INSTRUCTIONS,
+)
 BACK_MATTER_KINDS = (MatterKind.ABOUT, MatterKind.NOTES)
 # Fields each kind accepts, in addition to `kind`; all listed fields are required.
 MATTER_FIELDS: dict[MatterKind, tuple[str, ...]] = {
     MatterKind.TITLE_PAGE: (),
     MatterKind.COPYRIGHT_PAGE: ("text",),
+    MatterKind.CONTENTS: ("title",),
     MatterKind.INSTRUCTIONS: ("title", "text"),
     MatterKind.ABOUT: ("title", "text"),
     MatterKind.NOTES: ("title",),
@@ -206,6 +213,12 @@ class Composition:
     puzzle_layout: PuzzleLayout = PuzzleLayout.SINGLE
     # Coloring books only: the artwork section's placement.
     artwork: ArtworkPolicy | None = None
+
+    @property
+    def contents(self) -> int | None:
+        """The contents page's place in the front matter, from 0, if the book has one."""
+        kinds = [item.kind for item in self.front_matter]
+        return kinds.index(MatterKind.CONTENTS) if MatterKind.CONTENTS in kinds else None
 
     def to_dict(self) -> dict[str, object]:
         if self.artwork is not None:

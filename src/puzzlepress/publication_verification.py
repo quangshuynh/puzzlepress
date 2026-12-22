@@ -8,7 +8,13 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
 from .batch import BatchReport, derive_puzzle_seed, puzzle_digest
-from .composition import NumberingScheme, PuzzleLayout, SectionStart, SolutionPlacement
+from .composition import (
+    Composition,
+    NumberingScheme,
+    PuzzleLayout,
+    SectionStart,
+    SolutionPlacement,
+)
 from .errors import ValidationIssue
 from .identity import build_identity
 from .models import Project
@@ -32,6 +38,7 @@ _PUZZLE_KINDS = {PageKind.PUZZLE, PageKind.PUZZLE_WORDS}
 _MATTER = {
     PageKind.TITLE_PAGE,
     PageKind.COPYRIGHT_PAGE,
+    PageKind.CONTENTS,
     PageKind.INSTRUCTIONS,
     PageKind.ABOUT,
     PageKind.NOTES,
@@ -157,6 +164,10 @@ def verify_publication_plan(
     _check_dividers(pages, project, fail)
     _check_spreads(pages, project, fail)
 
+    themes = list(dict.fromkeys(definition.theme for definition in content.puzzles))
+    if composition.dividers is not None:
+        themes = [composition.dividers.entry(theme).title or theme for theme in themes]
+    check_contents(pages, composition, themes, fail)
     _check_solutions(pages, refs, project, fail)
     _check_numbers(pages, project, fail)
 
@@ -235,6 +246,52 @@ def _check_blank(
         or pages[position - 1].kind is PageKind.BLANK
     ):
         fail(path, "blank", "Blank page is not justified by a recto section start.")
+
+
+def check_contents(
+    pages: tuple[PlanPage, ...], composition: Composition, sections: list[str], fail: _Fail
+) -> None:
+    """A contents page names the parts the source puts after it, each where it starts.
+
+    `sections` are the titles of the book's puzzle themes or drawing sections, in order.
+    """
+    place = composition.contents
+    for page in pages:
+        if page.contents and page.kind is not PageKind.CONTENTS:
+            path = f"pages.{page.index - 1}.contents"
+            fail(path, "contents", "Only a contents page lists the parts of the book.")
+    listing = next((page for page in pages if page.kind is PageKind.CONTENTS), None)
+    if place is None or listing is None:
+        return  # A missing or uncalled-for page is a matter finding.
+    after = [item.title for item in composition.front_matter[place + 1 :] if item.title]
+    after += sections
+    if composition.solutions.title is not None:
+        after.append(composition.solutions.title)
+    after += [item.title for item in composition.back_matter if item.title]
+    path = f"pages.{listing.index - 1}.contents"
+    if [entry.title for entry in listing.contents] != after:
+        fail(path, "contents", "The contents page must list every titled part that follows it.")
+        return
+    previous = listing.index
+    for entry in listing.contents:
+        if not previous < entry.page <= len(pages) or not _starts(pages, entry.page, entry.title):
+            fail(path, "contents", f"{entry.title!r} does not start on page {entry.page}.")
+            return
+        previous = entry.page
+
+
+def _starts(pages: tuple[PlanPage, ...], index: int, title: str) -> bool:
+    """Whether the part called `title` begins on this page, by what the page holds."""
+    page, before = pages[index - 1], pages[index - 2]
+    if page.puzzle is not None:
+        led_in = before.puzzle is not None and before.puzzle.theme == title
+        divided = any(p.kind is PageKind.DIVIDER for p in pages)
+        return page.puzzle.theme == title and not led_in and not divided
+    if page.divider is not None:
+        return page.divider.title == title
+    if page.matter is not None:
+        return page.matter.title == title
+    return page.heading == title
 
 
 def _check_solutions(

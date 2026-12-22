@@ -5,7 +5,7 @@ depends only on validated source; generation supplies puzzle digests and
 completeness. Interval-7 renderers decide physical layout, not page membership.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from .batch import BatchReport, generate_batch, puzzle_digest
@@ -46,6 +46,7 @@ class Section(StrEnum):
 class PageKind(StrEnum):
     TITLE_PAGE = "title_page"
     COPYRIGHT_PAGE = "copyright_page"
+    CONTENTS = "contents"
     INSTRUCTIONS = "instructions"
     ABOUT = "about"
     NOTES = "notes"
@@ -179,6 +180,17 @@ class SolutionRef:
 
 
 @dataclass(frozen=True)
+class ContentsEntry:
+    """One line of a contents page: a part of the book and the page it starts on."""
+
+    title: str
+    page: int  # Logical index; a renderer prints that page's label.
+
+    def to_dict(self) -> dict[str, object]:
+        return {"title": self.title, "page": self.page}
+
+
+@dataclass(frozen=True)
 class PlanPage:
     index: int
     section: Section
@@ -193,6 +205,7 @@ class PlanPage:
     blank_before: Section | None = None
     divider: DividerContent | None = None
     artwork: ArtworkRef | None = None
+    contents: tuple[ContentsEntry, ...] = ()
 
     @property
     def side(self) -> Side:
@@ -215,6 +228,8 @@ class PlanPage:
             extra["divider"] = self.divider.to_dict()
         if self.artwork is not None:  # Only coloring pages.
             extra["artwork"] = self.artwork.to_dict()
+        if self.contents:  # Only contents pages.
+            extra["contents"] = [entry.to_dict() for entry in self.contents]
         return extra | {
             "index": self.index,
             "side": self.side.value,
@@ -309,6 +324,32 @@ def plan_statistics(pages: tuple[PlanPage, ...]) -> PlanStatistics:
         first_artwork_page=first(PageKind.COLORING),
         reverse_blank_pages=sum(p.blank_reason == REVERSE_BLANK_REASON for p in pages),
     )
+
+
+def with_contents(pages: tuple[PlanPage, ...]) -> tuple[PlanPage, ...]:
+    """The planned pages, with every titled part after the contents page listed on it.
+
+    Those parts are instructions, about and notes pages, dividers (or, in a book
+    without them, each theme's first puzzle page) and the solutions section.
+    """
+    place = next((n for n, page in enumerate(pages) if page.kind is PageKind.CONTENTS), None)
+    if place is None:
+        return pages
+    divided = any(page.kind is PageKind.DIVIDER for page in pages)
+    entries: list[ContentsEntry] = []
+    theme: str | None = None
+    for page in pages[place + 1 :]:
+        title = page.heading
+        if page.matter is not None:
+            title = page.matter.title
+        elif page.divider is not None:
+            title = page.divider.title
+        elif page.puzzle is not None and not divided and page.puzzle.theme != theme:
+            title = theme = page.puzzle.theme
+        if title is not None:
+            entries.append(ContentsEntry(title, page.index))
+    listing = replace(pages[place], contents=tuple(entries))
+    return (*pages[:place], listing, *pages[place + 1 :])
 
 
 _PUZZLE_FIELDS = frozenset({"puzzle", "solution_page", "solutions"})
@@ -552,7 +593,7 @@ def plan_publication(project: Project, report: BatchReport) -> PublicationPlan:
                 divider=slot.divider,
             )
         )
-    frozen = tuple(pages)
+    frozen = with_contents(tuple(pages))
     return PublicationPlan(
         identity,
         project.book.id,

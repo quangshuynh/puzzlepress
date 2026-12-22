@@ -128,6 +128,11 @@ def validate_layout(
                 fail("solution_grouping", "Solution grids differ from the planned group.")
         elif grids:
             fail("unexpected_grid", "Only puzzle and solution pages carry grids.")
+        if _listed(page) != [
+            (plan.pages[part.page - 1].number.label, " ".join(part.title.split()))
+            for part in entry.contents
+        ]:
+            fail("contents_mismatch", "The contents page differs from the plan.")
 
         for element in page.elements:
             for code, message in _element_checks(element, content):
@@ -147,6 +152,18 @@ def validate_layout(
         if any(s.bounds.overlaps(b, EPSILON) for s in shapes for b in boxes):
             fail("decoration_overlap", "Decoration overlaps text, a grid or a photograph.")
     return tuple(issues)
+
+
+def _listed(page: PhysicalPage) -> list[tuple[str, str]]:
+    """A contents page's (page number, title) lines; a wrapped title is one entry."""
+    listed: list[tuple[str, str]] = []
+    for element in page.elements:
+        if isinstance(element, TextLine) and element.role == "contents_page":
+            listed.append((element.text, ""))
+        elif isinstance(element, TextLine) and element.role == "contents_title":
+            label, title = listed.pop() if listed else ("", "")
+            listed.append((label, f"{title} {element.text}".strip()))
+    return listed
 
 
 def _covers(panel: Panel, box: Box) -> bool:

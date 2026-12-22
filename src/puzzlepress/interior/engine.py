@@ -84,6 +84,10 @@ SOLUTION_GAP_X = 24.0
 SOLUTION_GAP_Y = 20.0
 CAPTION_GAP = 6.0
 NOTES_SPACING = 27.0
+CONTENTS_SIZE = 13.0  # Every line of a contents page, as large as a word list.
+CONTENTS_LEADING = 1.3  # Between the lines of one wrapped title.
+CONTENTS_COLUMN = 16.0  # Between the page numbers and the titles beside them.
+CONTENTS_GAPS = (13.0, 9.0, 6.0, 3.0)  # Between two entries; the widest that fits is used.
 MARK_RADIUS = 0.4  # Capsule radius as a fraction of one cell.
 MUTED_GRAY = 0.55  # Non-solution letters on solution pages.
 NOTES_GRAY = 0.6
@@ -458,6 +462,7 @@ def layout_interior(
     renderers: dict[PageKind, Callable[[_Page], None]] = {
         PageKind.TITLE_PAGE: _title_page,
         PageKind.COPYRIGHT_PAGE: _copyright_page,
+        PageKind.CONTENTS: lambda page: _contents_page(page, plan),
         PageKind.INSTRUCTIONS: _text_page,
         PageKind.ABOUT: _text_page,
         PageKind.NOTES: _notes_page,
@@ -883,6 +888,69 @@ def _text_page(page: _Page) -> None:
         "body", matter.text, Face.REGULAR, t.body, t.body * 1.45, measure, top, Anchor.START
     )
     page.require_within("body", bottom, measure.y, top - measure.y)
+
+
+def _contents_page(page: _Page, plan: PublicationPlan) -> None:
+    """Page numbers in one column with the parts they lead to beside them, no dot leaders.
+
+    The list is centred as one block, like a word list. A long one closes up; one that
+    still does not fit is refused, never set smaller or continued on another page.
+    """
+    matter, entries = page.plan_page.matter, page.plan_page.contents
+    assert matter is not None and matter.title is not None and entries
+    top = _heading(page, matter.title) - HEADING_GAP
+    measure, size = _measure(page), CONTENTS_SIZE
+    leading = size * CONTENTS_LEADING
+    labels = [plan.pages[entry.page - 1].number.label for entry in entries]
+    column = max(text_width(label, Face.REGULAR, size) for label in labels) + CONTENTS_COLUMN
+    wrapped = [wrap_text(e.title, Face.REGULAR, size, measure.width - column) for e in entries]
+    for title in wrapped:
+        if title.overflow_word is not None:
+            page.issue(
+                "text_overflow",
+                "A word is wider than the available measure.",
+                region="contents",
+                actual=f"{title.overflow_width:.2f} pt",
+                required=f"at most {measure.width - column:.2f} pt",
+            )
+            return
+    lines = sum(len(title.lines) for title in wrapped)
+    room = top - measure.y
+    heights = [
+        (lines - len(entries)) * leading
+        + (len(entries) - 1) * (leading + gap)
+        + (ASCENT + DESCENT) * size
+        for gap in CONTENTS_GAPS
+    ]
+    gap = next((g for g, tall in zip(CONTENTS_GAPS, heights, strict=True) if tall <= room), None)
+    if gap is None:
+        page.issue(
+            "contents_too_long",
+            f"The contents page has no room for the {len(entries)} parts of this book. Give "
+            "the puzzles fewer themes, or leave the contents page out.",
+            region="contents",
+            actual=f"{heights[-1]:.2f} pt tall",
+            required=f"at most {room:.2f} pt",
+        )
+        return
+    widest = max(text_width(line, Face.REGULAR, size) for title in wrapped for line in title.lines)
+    x = page.center_x - (column + widest) / 2 + column
+    baseline = top - ASCENT * size
+    for label, title in zip(labels, wrapped, strict=True):
+        page.line(
+            "contents_page",
+            label,
+            Face.REGULAR,
+            size,
+            x - CONTENTS_COLUMN,
+            baseline,
+            Anchor.END,
+            LABEL_GRAY,
+        )
+        for line in title.lines:
+            page.line("contents_title", line, Face.REGULAR, size, x, baseline)
+            baseline -= leading
+        baseline -= gap
 
 
 def _notes_page(page: _Page) -> None:

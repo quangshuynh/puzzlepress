@@ -45,11 +45,13 @@ const VIEWS: [string, string, SampleRole[]][] = [
   ['answers', 'Answer page', ['answers']],
   ['answers_last', 'Last answer page', ['answers_last']],
   ['divider', 'Divider', ['divider']],
+  ['contents', 'Contents', ['contents']],
   ['instructions', 'Instructions', ['instructions']],
   ['title', 'Title page', ['title']],
 ];
 const LABELS: Record<string, string> = {
   title_page: 'title page',
+  contents: 'contents',
   puzzle_words: 'word list',
   puzzle: 'puzzle',
   solutions: 'answers',

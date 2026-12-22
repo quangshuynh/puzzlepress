@@ -156,6 +156,8 @@ test('front matter, layout and numbering edit the composition the plan reads', a
   await user.selectOptions(screen.getByLabelText('Page border'), 'double');
   await user.click(screen.getByRole('checkbox', { name: 'Coloring pages' }));
   await user.click(screen.getByRole('button', { name: 'Remove Instructions' }));
+  await user.click(screen.getByRole('button', { name: 'Add contents page' }));
+  expect(screen.getByRole('main')).not.toHaveTextContent(WORD_SEARCH_TERMS);
   await waitFor(() => {
     const source = plans.at(-1)!.source;
     expect(source.coloring!.layout).toEqual({ blank_reverse: false, border: 'double' });
@@ -167,6 +169,7 @@ test('front matter, layout and numbering edit the composition the plan reads', a
     expect(composition.front_matter.map((item) => item.kind)).toEqual([
       'title_page',
       'copyright_page',
+      'contents',
     ]);
   });
 });

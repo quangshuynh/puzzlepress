@@ -5,10 +5,11 @@ import { App } from './App';
 import composed from './fixtures/composition-project.json';
 import planData from './fixtures/plan.json';
 import legacy from './fixtures/project.json';
+import type { PlanResult } from './types';
 
 type Call = { url: string; body: Record<string, unknown> };
 
-function setup(project: object = composed, fail?: string) {
+function setup(project: object = composed, fail?: string, plan: object = planData) {
   let saved = structuredClone(project) as typeof composed;
   const calls: Call[] = [];
   const error = (status: number, code: string, message: string, issues: object[] = []) =>
@@ -31,7 +32,7 @@ function setup(project: object = composed, fail?: string) {
       if (fail) return error(503, fail, 'Save failed. The source was not replaced.');
       saved = { ...saved, source: source!, revision: 'sha256-new' };
     }
-    if (path.endsWith('/plan')) return new Response(JSON.stringify(planData));
+    if (path.endsWith('/plan')) return new Response(JSON.stringify(plan));
     return new Response(JSON.stringify(saved));
   });
   history.replaceState(null, '', `/books/${(project as { key: string }).key}/book`);
@@ -133,6 +134,40 @@ test('edits matter, policies and keyboard order, then previews and saves the dra
   expect(save.body.source).toEqual(draft);
   expect(within(composer()).queryByText('Unsaved changes')).not.toBeInTheDocument();
   expect(planCalls(calls)).toHaveLength(3);
+});
+
+test('a contents page takes its usual place and the plan shows what it lists', async () => {
+  const plan = structuredClone(planData) as unknown as PlanResult;
+  plan.plan.pages[2] = {
+    ...plan.plan.pages[2],
+    kind: 'contents',
+    matter: { title: 'In This Book', subtitle: null, author: null, imprint: null, text: null },
+    contents: [
+      { title: 'Shoreline', page: 5 },
+      { title: 'Solutions', page: 9 },
+    ],
+  };
+  const calls = setup(composed, undefined, plan);
+  const user = userEvent.setup();
+  await status('Publication plan ready. Source has not changed.');
+  const table = screen.getByRole('table', { name: 'Logical pages in reading order' });
+  const row = within(table).getByText('Contents page: In This Book').closest('td')!;
+  expect(row).toHaveTextContent('Shoreline (page 1), Solutions (page 5)');
+
+  await user.click(screen.getByRole('button', { name: 'Add contents page' }));
+  expect(screen.getByLabelText('Contents page heading')).toHaveValue('Contents');
+  expect(
+    screen.getByText(/lists the titled pages, puzzle themes and answers that follow/i),
+  ).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Add contents page' })).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Preview plan' }));
+  await screen.findByRole('heading', { name: 'Unsaved draft plan' });
+  const draft = planCalls(calls).at(-1)!.body.source as typeof composed.source;
+  expect(draft.composition.front_matter).toEqual([
+    ...composed.source.composition.front_matter.slice(0, 2),
+    { kind: 'contents', title: 'Contents' },
+    ...composed.source.composition.front_matter.slice(2),
+  ]);
 });
 
 test('omitting solutions removes solution-only settings from the draft', async () => {

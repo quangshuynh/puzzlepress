@@ -19,10 +19,12 @@ Schema v1 gains an optional top-level `composition` section, added like
 
 ```yaml
 composition:
-  front_matter:            # 0..3 pages, in this order
+  front_matter:            # 0..4 pages, in this order
     - kind: title_page
     - kind: copyright_page
       text: Your own notice.
+    - kind: contents
+      title: Contents
     - kind: instructions
       title: How to Play
       text: |-
@@ -49,6 +51,7 @@ composition:
 | --- | --- | --- |
 | `title_page` | front | none; uses `book.title`, `subtitle`, `author`, `imprint` |
 | `copyright_page` | front | `text` |
+| `contents` | front | `title`; the page lists itself ([below](#contents-page)) |
 | `instructions` | front | `title`, `text` |
 | `about` | back | `title`, `text` |
 | `notes` | back | `title` (a page reserved for reader notes) |
@@ -81,6 +84,21 @@ identity, with envelope field `composition_version: 1`. Omitted and explicit
 defaults produce the same identity. Engine version (0.1.0), identity version and
 word-search pipeline version are unchanged. Older engines reject the new section
 as an unknown field.
+
+## Contents page
+
+A `contents` page lists every titled part that comes after it, in order, with the
+page number the part starts on: instructions, theme dividers (or, without dividers,
+each theme at its first puzzle), the solutions heading, about and notes pages. The
+list is worked out from the plan, never typed, so it cannot go stale. Because each
+theme is one line, its puzzles must be consecutive (`themes_not_contiguous`), as
+dividers already require. A list too long for one page is refused at layout
+(`contents_too_long`), never split or set smaller. In a coloring book the section
+dividers are listed; one with nothing to list is refused (`nothing_to_list`).
+
+The numbers are the ones the pages are counted by, whether or not that page prints
+its own, like every other reference in a plan. The plan check, the layout check and
+the check of the finished PDF each work the list out for themselves.
 
 ## Puzzle order
 
@@ -156,7 +174,8 @@ source and rejects an unrelated report. Neither writes files or prints.
 A plan has `plan_version` (1), the source build `identity`, `book_id`,
 `language`, ordered `pages`, `statistics` and `diagnostics`. Each page has its
 `index`, `side`, `section`, `kind`, `number`, and as applicable `heading` (the
-first solution page's section heading), `matter` content, a `puzzle` reference,
+first solution page's section heading), `matter` content, `contents` (each part's
+title and logical page, on a contents page only), a `puzzle` reference,
 `solution_page`, grouped `solutions` and a `blank` reason.
 
 Puzzle references contain ID, ordinal, title, theme, the derived seed (a decimal
@@ -188,7 +207,8 @@ report)` checks invariants against the source and report, not by re-running
 the planner: contiguous indexes and reading order, page kinds in their sections,
 matter text against source, every definition exactly once in authored order with
 source-derived seeds and digests matching generation, complete solution coverage
-bound to the same puzzle references, grouping, heading and cross-references,
+bound to the same puzzle references, grouping, heading and cross-references, the
+parts a contents page lists and where each starts,
 justified blanks only, recto section starts, numbering sequences and display
 policy, statistics and diagnostics. Tests corrupt plans in each of these ways.
 A freshly planned plan that fails verification is a programming error and raises.
@@ -224,8 +244,7 @@ working directories.
 ## Limitations
 
 One puzzle per page; all definitions are always included. Solutions only at the
-end or omitted. No table of contents, half-title, dedication, section dividers,
-per-puzzle recto rules, rich text or images. Instructions are not checked against
-each puzzle's enabled directions. Logical pages do not detect text overflow; the
+end or omitted. A contents page is one page long and lists parts, not single
+puzzles. No half-title, dedication, per-puzzle recto rules, rich text or images. Logical pages do not detect text overflow; the
 renderer reports content that cannot fit a page rather than paginating it. Plans
 contain no layout, trim, bleed or fonts; see [print interior](print-interior.md).

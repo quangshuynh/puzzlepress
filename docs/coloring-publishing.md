@@ -91,7 +91,8 @@ resampled), duplicate it or insert a divider after it. Drag a row or use **Up** 
 **Down**; **Add drawing at the end**, **Repeat** (use a drawing
 again on purpose, flagged), **Remove** (the file stays in the library), **Add
 section divider** (title and optional description). The front matter (title page,
-copyright notice you write yourself, instructions), back matter, blank backs,
+copyright notice you write yourself, a contents page that lists the sections,
+instructions), back matter, blank backs,
 border, recto start and page numbering are on the same page. **Undo** and **Redo** (Ctrl+Z, Ctrl+Shift+Z) step
 through your unsaved edits; **Save changes** writes `book.yaml` atomically and refuses if the
 saved file changed meanwhile.

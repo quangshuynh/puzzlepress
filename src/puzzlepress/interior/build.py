@@ -485,7 +485,7 @@ def sample_roles(layout: InteriorLayout, plan: PublicationPlan) -> dict[int, lis
     `spread_left`/`spread_right`: the first facing pair of puzzle pages (a word
     list and its grid in spread books); `puzzle`: the first grid page; `answers`:
     the first solution page holding the most solutions; `answers_last`: the final
-    solution page when it holds fewer; and the first title, divider and
+    solution page when it holds fewer; and the first title, contents, divider and
     instructions pages.
     """
     from ..publication import REVERSE_BLANK_REASON, PageKind
@@ -512,6 +512,7 @@ def sample_roles(layout: InteriorLayout, plan: PublicationPlan) -> dict[int, lis
     puzzle_kinds = (PageKind.PUZZLE, PageKind.PUZZLE_WORDS)
     for kind, role in (
         (PageKind.TITLE_PAGE, "title"),
+        (PageKind.CONTENTS, "contents"),
         (PageKind.INSTRUCTIONS, "instructions"),
         (PageKind.DIVIDER, "divider"),
         (PageKind.PUZZLE, "puzzle"),

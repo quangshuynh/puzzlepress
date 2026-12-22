@@ -146,10 +146,32 @@ def page_numbers(e: Evidence) -> Finding:
     return Finding(f"{counted(shown, 'printed page number')} match the page order.", problems)
 
 
+def _contents(e: Evidence) -> Iterator[Problem | None]:
+    """Each line of a contents page, followed: a problem, or None when it leads right."""
+    found = {page.expected.number: page for page in reversed(e.pages) if page.expected}
+    for page in e.pages:
+        if page.expected is None:
+            continue
+        for (title, number), printed in zip(page.expected.lists, page.listed, strict=False):
+            if number not in found or title in page.absent:
+                continue  # Reported as a missing page or a missing line.
+            target = e.number_on(found[number])
+            if printed == target:
+                yield None
+                continue
+            message = f"The contents page sends the reader to page {printed}"
+            if printed is None:
+                message = "The contents page gives no page number"
+            message += f" for {quoted(title)}, which starts on page {target}."
+            yield Problem(message, REBUILD, page=page.printed.number)
+
+
 def references(e: Evidence) -> Finding:
-    """Page references between puzzles and answers, followed as a reader would."""
-    problems: list[Problem] = []
-    followed = 0
+    """Page references, followed as a reader would: between puzzles and answers, and
+    from the contents page to the parts of the book."""
+    lines = list(_contents(e))
+    problems = [problem for problem in lines if problem is not None]
+    followed = len(lines) - len(problems)
     unnumbered = False
     for item in e.puzzles:
         page, answer_page, answer = item.page, item.answer_page, item.answer

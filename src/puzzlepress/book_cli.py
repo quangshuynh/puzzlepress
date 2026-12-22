@@ -106,7 +106,10 @@ def describe(page: PlanPage, plan: PublicationPlan) -> str:
         return f"Solutions for puzzle {listed}{heading}"
     name = page.kind.value.replace("_", " ").capitalize()
     title = page.matter.title if page.matter else None
-    return f"{name}: {title}" if title else name
+    text = f"{name}: {title}" if title else name
+    if page.contents:
+        text += f" | lists: {', '.join(f'{p.title} (p. {label(p.page)})' for p in page.contents)}"
+    return text
 
 
 def run_book_command(args: argparse.Namespace) -> int:
