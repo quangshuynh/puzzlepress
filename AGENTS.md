@@ -20,6 +20,13 @@ and local Web Studio share the same core. Read `CONTEXT.md` for current scope.
 - Preflight observes: it never mutates the plan, layout, PDF, manifest or source
   to make a check pass. Reuse inspected facts only for byte-identical bytes. Keep structural validity separate from KDP readiness;
   unevaluated rules never count as passing. KDP values need official provenance.
+- The quality report (`qa/`) works out what a book must print from `book.yaml` and
+  reads only the finished PDF. It never imports the plan, generator, layout or
+  renderer, never repairs, and lists a check it did not make instead of passing it.
+  An error stops a release and an export. Report one cause once, with what to change.
+- Never change what an existing `generation_version` draws; new behavior gets a new
+  version, which a source without one does not use. An approval covers the grid that
+  was judged. A redraw changes one puzzle's `variant`, never an approved puzzle.
 - Preserve per-puzzle seed derivation across batch reordering. Serialize 64-bit
   report seeds as decimal strings so web clients retain exact values.
 - Publication plans stay renderer-independent. Layout consumes a verified plan
@@ -99,8 +106,10 @@ python -m pip check
 puzzlepress validate tests/fixtures/legacy-automotive
 puzzlepress book build books/composition-demo --output .pytest_cache/interior
 puzzlepress book build books/cover-demo --output .pytest_cache/cover
+puzzlepress book quality books/cover-demo --output .pytest_cache/cover --reproduce
 puzzlepress cover build books/cover-demo --output .pytest_cache/cover
 puzzlepress cover preflight books/cover-demo --output .pytest_cache/cover --no-write
+puzzlepress book produce books/cover-demo --output .pytest_cache/release
 puzzlepress publish validate books/publishing-demo
 puzzlepress publish inspect books/publishing-demo --output .pytest_cache/publishing
 python tests/production_book.py .pytest_cache/synthetic/books/production
