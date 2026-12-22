@@ -1,0 +1,96 @@
+import type { Source } from './editor-fields';
+
+// Python names a problem by its place in book.yaml. This turns that path into the words the
+// author sees in Studio and the page where it can be fixed. It judges nothing: a path it does
+// not know keeps its own text.
+export interface Place {
+  label: string;
+  /** The project section to open; undefined when Studio has no field for it. */
+  section: string | undefined;
+}
+
+const FIELDS: Record<string, string> = {
+  id: 'ID',
+  title: 'title',
+  theme: 'theme',
+  bank: 'word bank',
+  difficulty: 'difficulty profile',
+  variant: 'grid variant',
+  target_ids: 'words',
+  width: 'grid width',
+  height: 'grid height',
+  directions: 'directions',
+  max_restarts: 'maximum restarts',
+  max_attempts: 'maximum attempts',
+  text: 'text',
+  front_matter: 'front matter',
+  back_matter: 'back matter',
+  puzzles: 'puzzle pages',
+  solutions: 'solutions',
+  page_numbers: 'page numbers',
+};
+const BOOK: Record<string, string> = {
+  title: 'Book title',
+  subtitle: 'Subtitle',
+  author: 'Author',
+  imprint: 'Imprint',
+  language: 'Language',
+  description: 'Book description',
+  id: 'Book ID',
+};
+const PAGES: Record<string, [string, string]> = {
+  interior: ['Interior design', 'interior'],
+  cover: ['Cover design', 'cover'],
+  publishing: ['Publishing details', 'publishing'],
+  catalog: ['Catalog', 'settings'],
+  print: ['Trim and paper', 'settings'],
+};
+
+const field = (name: string | undefined) => (name ? (FIELDS[name] ?? name) : '');
+const detail = (label: string, rest: string) => (rest ? `${label}: ${rest}` : label);
+
+export function placeOf(path: string, source: Source): Place {
+  const [top, ...parts] = path.split('.');
+  if (top === 'book') return { label: BOOK[parts[0]] ?? 'Book details', section: 'settings' };
+  if (path === 'build.seed') return { label: 'Project seed', section: 'edit' };
+  if (top === 'word_search') return { label: wordSearch(parts, source), section: 'edit' };
+  if (top === 'composition') {
+    const [part, index, name] = parts;
+    const item = index && /^\d+$/.test(index) ? `, item ${Number(index) + 1}` : '';
+    return {
+      label: detail(detail('Book', field(part) + item), field(name)),
+      section: 'book',
+    };
+  }
+  const page = PAGES[top];
+  return page ? { label: page[0], section: page[1] } : { label: path, section: undefined };
+}
+
+function wordSearch([group, index, name, item, part]: string[], source: Source): string {
+  const content = source.word_search;
+  const at = Number(index);
+  if (group === 'puzzles' && index) {
+    const puzzle = content?.puzzles[at];
+    const label = `Puzzle ${at + 1}${puzzle?.title ? `, “${puzzle.title}”` : ''}`;
+    const word = name === 'target_ids' && item ? `word ${Number(item) + 1}` : field(name);
+    return detail(label, word);
+  }
+  if (group === 'banks' && index) {
+    const word = item ? `${part === 'id' ? 'ID of ' : ''}word ${Number(item) + 1}` : '';
+    return detail(
+      `Word bank ${content?.banks[at]?.id || at + 1}`,
+      word || (name === 'entries' ? 'words' : field(name)),
+    );
+  }
+  if (group === 'profiles' && index)
+    return detail(`Difficulty profile ${content?.profiles[at]?.id || at + 1}`, field(name));
+  if (group === 'quality')
+    return detail(
+      'Quality policy',
+      index === 'prohibited_words' && name
+        ? `prohibited word ${Number(name) + 1}`
+        : (index ?? '').replaceAll('_', ' '),
+    );
+  if (group === 'generation_version') return 'Grid rules';
+  return { puzzles: 'Puzzles', banks: 'Word banks', profiles: 'Difficulty profiles' }[group] ?? '';
+}

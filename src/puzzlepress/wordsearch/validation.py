@@ -144,11 +144,7 @@ def normalize_seed(seed: int | str) -> int:
         seed = int(digits) if len(digits) <= 20 else MAX_SEED + 1
     if type(seed) is not int or not 0 <= seed <= MAX_SEED:
         raise WordSearchError(
-            (
-                ValidationIssue(
-                    "seed", "seed", f"Use an integer or decimal string in 0..{MAX_SEED}."
-                ),
-            )
+            (ValidationIssue("seed", "seed", f"Use a whole number from 0 to {MAX_SEED}."),)
         )
     return seed
 

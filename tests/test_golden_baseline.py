@@ -13,7 +13,9 @@ Intentional policy changes since the baseline are recorded, never written over i
 `tests/fixtures/golden/migrations.json`: each names its reason, the report changes,
 and every pinned value it changes with the value before (which must still be the
 baseline's, or null for a file the baseline does not have) and after (which the engine
-must now produce exactly). A migration whose reports depend on one more library adds it
+must now produce exactly). A finding whose sentence was rewritten is named with the
+sentence it replaced; the batch report must equal the baseline's once that is put back.
+A migration whose reports depend on one more library adds it
 to the recorded toolchain. Everything a migration does not name must still equal the
 baseline. Interval 8's migration is interior preflight ruleset 5 (the verified KDP
 8.5 x 11 white maximum, 590). Interval 12's adds the quality report to every build.
@@ -23,6 +25,7 @@ import json
 
 import pytest
 
+from puzzlepress.batch import FOUND_TWICE, KEPT_OUT
 from tests.golden_baseline import BASELINE, PDF_WRITERS, SOURCE_ONLY, collect, encode, toolchain
 
 MIGRATIONS = BASELINE.parent / "migrations.json"
@@ -33,9 +36,14 @@ def pinned() -> dict:
     return json.loads(BASELINE.read_bytes())
 
 
+def reworded() -> dict[str, str]:
+    migrations = json.loads(MIGRATIONS.read_bytes())["migrations"]
+    return {now: was for m in migrations for now, was in m.get("reworded", {}).items()}
+
+
 @pytest.fixture(scope="module")
 def current() -> dict:
-    return collect()
+    return collect(reworded())
 
 
 def migrated(pinned: dict) -> dict:
@@ -65,6 +73,7 @@ def test_migrations_name_only_report_values(pinned):
             assert not path.endswith(".pdf"), path
             assert not set(parts) & {*SOURCE_ONLY, "generate", "toolchain"}, path
     migrated(pinned)  # Every "was" is still the pinned baseline value.
+    assert reworded().keys() <= {FOUND_TWICE, KEPT_OUT}  # Sentences the engine still writes.
 
 
 def _differences(expected: object, actual: object, path: str = "") -> list[str]:

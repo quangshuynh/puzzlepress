@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { Field, move, type Content } from './editor-fields';
+import { Field, FieldErrors, move, type Content } from './editor-fields';
 import type { Definition, Issue, Profile } from './types';
-import { Issues } from './ui';
 
 const directions = [
   'right',
@@ -19,6 +18,7 @@ export function ContentEditor({
   puzzle,
   selected,
   issues,
+  shown,
   onChange,
   onPuzzle,
 }: {
@@ -26,11 +26,28 @@ export function ContentEditor({
   puzzle: Definition;
   selected: number;
   issues: Issue[];
+  /** The path of a problem the author asked to see. */
+  shown?: string;
   onChange: (content: Content) => void;
   onPuzzle: (patch: Partial<Definition>) => void;
 }) {
-  const [bankIndex, setBankIndex] = useState(0);
-  const bank = content.banks.find((b) => b.id === puzzle.bank);
+  // The bank being edited is the one the open puzzle uses, until another is picked.
+  const used = `${selected} ${puzzle.bank}`;
+  const [following, setFollowing] = useState(used);
+  const [picked, setPicked] = useState<number>();
+  if (used !== following) {
+    setFollowing(used);
+    setPicked(undefined);
+  }
+  const [seen, setSeen] = useState(shown);
+  if (shown !== seen) {
+    setSeen(shown);
+    const [, group, index] = shown?.split('.') ?? [];
+    if (group === 'banks') setPicked(Number(index));
+  }
+  const own = content.banks.findIndex((b) => b.id === puzzle.bank);
+  const bankIndex = picked ?? Math.max(0, own);
+  const bank = content.banks[own];
   const editingBank = content.banks[bankIndex];
   const profileIndex = content.profiles.findIndex((p) => p.id === puzzle.difficulty);
   const profile = content.profiles[profileIndex];
@@ -45,9 +62,9 @@ export function ContentEditor({
     <>
       <div className="field-pair">
         <div className="editor-field">
-          <label htmlFor="puzzle-bank">Word bank</label>
+          <label htmlFor={`${path}.bank`}>Word bank</label>
           <select
-            id="puzzle-bank"
+            id={`${path}.bank`}
             value={puzzle.bank}
             onChange={(e) => onPuzzle({ bank: e.target.value })}
           >
@@ -60,9 +77,9 @@ export function ContentEditor({
           </select>
         </div>
         <div className="editor-field">
-          <label htmlFor="puzzle-profile">Difficulty profile</label>
+          <label htmlFor={`${path}.difficulty`}>Difficulty profile</label>
           <select
-            id="puzzle-profile"
+            id={`${path}.difficulty`}
             value={puzzle.difficulty}
             onChange={(e) => onPuzzle({ difficulty: e.target.value })}
           >
@@ -77,10 +94,11 @@ export function ContentEditor({
           </select>
         </div>
       </div>
-      <Issues
+      <FieldErrors
+        id={`${path}.bank`}
         issues={issues.filter((i) => i.path === `${path}.bank` || i.path === `${path}.difficulty`)}
       />
-      <h3 className="editor-subheading">
+      <h3 className="editor-subheading" id={`${path}.target_ids`} tabIndex={-1}>
         Selected targets <span className="muted">({puzzle.target_ids.length})</span>
       </h3>
       <p className="small muted">
@@ -118,7 +136,10 @@ export function ContentEditor({
           </li>
         ))}
       </ol>
-      <Issues issues={issues.filter((i) => i.path.startsWith(`${path}.target_ids`))} />
+      <FieldErrors
+        id={`${path}.target_ids`}
+        issues={issues.filter((i) => i.path.startsWith(`${path}.target_ids`))}
+      />
       <div className="editor-field">
         <label htmlFor="add-target">Add a target from {puzzle.bank}</label>
         <select
@@ -149,7 +170,7 @@ export function ContentEditor({
           <select
             id="editing-bank"
             value={bankIndex}
-            onChange={(e) => setBankIndex(Number(e.target.value))}
+            onChange={(e) => setPicked(Number(e.target.value))}
           >
             {content.banks.map((b, i) => (
               <option key={i} value={i}>
@@ -263,7 +284,11 @@ export function ContentEditor({
               />
             ))}
           </div>
-          <fieldset className="direction-options">
+          <fieldset
+            className="direction-options"
+            id={`word_search.profiles.${profileIndex}.directions`}
+            tabIndex={-1}
+          >
             <legend>Placement directions</legend>
             {directions.map((d) => (
               <label key={d}>
@@ -282,8 +307,11 @@ export function ContentEditor({
               </label>
             ))}
           </fieldset>
-          <Issues
-            issues={issues.filter((i) => i.path.startsWith(`word_search.profiles.${profileIndex}`))}
+          <FieldErrors
+            id={`word_search.profiles.${profileIndex}.directions`}
+            issues={issues.filter((i) =>
+              i.path.startsWith(`word_search.profiles.${profileIndex}.directions`),
+            )}
           />
         </details>
       )}
@@ -299,9 +327,11 @@ export function ContentEditor({
             onChange({ ...content, quality: { ...content.quality, max_word_reuse: Number(value) } })
           }
         />
-        <label htmlFor="prohibited-words">Prohibited words (one per line)</label>
+        <label htmlFor="word_search.quality.prohibited_words">
+          Prohibited words (one per line)
+        </label>
         <textarea
-          id="prohibited-words"
+          id="word_search.quality.prohibited_words"
           rows={4}
           value={content.quality.prohibited_words.join('\n')}
           onChange={(e) =>
@@ -318,7 +348,8 @@ export function ContentEditor({
           An empty list disables screening. Findings never rewrite content or block saving a valid
           project.
         </p>
-        <Issues
+        <FieldErrors
+          id="word_search.quality.prohibited_words"
           issues={issues.filter((i) => i.path.startsWith('word_search.quality.prohibited_words'))}
         />
       </details>

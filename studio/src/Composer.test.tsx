@@ -154,7 +154,7 @@ test('Python validation errors attach to composer fields; edits clear them', asy
   const heading = screen.getByLabelText('Section heading');
   fireEvent.change(heading, { target: { value: '' } });
   await user.click(screen.getByRole('button', { name: 'Validate draft' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Could not complete the request');
+  expect(await screen.findByRole('alert')).toHaveTextContent('1 thing to fix');
   expect(heading).toHaveAttribute('aria-invalid', 'true');
   expect(heading).toHaveAccessibleDescription(/Expected 1\.\.200 characters/);
   fireEvent.change(heading, { target: { value: 'Answers' } });

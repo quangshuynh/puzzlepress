@@ -19,7 +19,7 @@ from .content import (
     WordBank,
     WordSearchContent,
 )
-from .errors import ValidationIssue
+from .errors import NOT_TEXT, ValidationIssue
 from .wordsearch.models import (
     GENERATION_VERSION,
     GENERATION_VERSIONS,
@@ -72,7 +72,7 @@ class _Reader:
         if value is None or isinstance(value, str) and not value.strip():
             problem = "This cannot be empty."
         elif not isinstance(value, str):
-            problem = "Expected text."
+            problem = NOT_TEXT
         elif len(value) > MAX_TEXT:
             problem = f"Use at most {MAX_TEXT} characters; this has {len(value)}."
         elif any(0xD800 <= ord(c) <= 0xDFFF for c in value):
@@ -295,7 +295,7 @@ def _quality(reader: _Reader, raw: object) -> QualityConfig:
     )
     reuse = data.get("max_word_reuse", 2)
     if type(reuse) is not int or not 1 <= reuse <= 20:
-        reader.issue(f"{path}.max_word_reuse", "range", "Use an integer 1..20.")
+        reader.issue(f"{path}.max_word_reuse", "range", "Use a whole number from 1 to 20.")
         reuse = 2
     thresholds: list[float] = []
     for key, default in (("target_similarity_threshold", 0.8), ("grid_similarity_threshold", 0.9)):
@@ -305,9 +305,7 @@ def _quality(reader: _Reader, raw: object) -> QualityConfig:
             or not 0 < cast(float, value) <= 1
             or not math.isfinite(cast(float, value))
         ):
-            reader.issue(
-                f"{path}.{key}", "range", "Use a finite number greater than 0 and at most 1."
-            )
+            reader.issue(f"{path}.{key}", "range", "Use a number above 0 and up to 1.")
             value = default
         thresholds.append(float(cast(float, value)))
     words = reader.sequence(data.get("prohibited_words", []), f"{path}.prohibited_words", 100, 0)

@@ -35,8 +35,10 @@ import shutil
 import sys
 import tempfile
 import zlib
+from collections.abc import Mapping
 from importlib.metadata import version
 from pathlib import Path
+from types import MappingProxyType
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "tests" / "fixtures" / "golden" / "baseline.json"
@@ -83,6 +85,7 @@ def _digest(data: bytes) -> str:
 
 
 _SCRATCH: list[str] = []
+NOTHING: Mapping[str, str] = MappingProxyType({})
 
 
 def _text(value: str) -> bytes:
@@ -95,15 +98,18 @@ def _text(value: str) -> bytes:
     return value.encode("utf-8")
 
 
-def _run(argv: list[str]) -> dict[str, object]:
+def _run(argv: list[str], reworded: Mapping[str, str] = NOTHING) -> dict[str, object]:
     from puzzlepress.cli import main
 
     out, err = io.StringIO(), io.StringIO()
     with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
         code = main(argv)
+    printed = out.getvalue()
+    for now, was in reworded.items():
+        printed = printed.replace(json.dumps(now), json.dumps(was))
     return {
         "exit": code,
-        "stdout_sha256": _digest(_text(out.getvalue())),
+        "stdout_sha256": _digest(_text(printed)),
         "stderr_sha256": _digest(_text(err.getvalue())),
     }
 
@@ -116,7 +122,7 @@ def _files(directory: Path) -> dict[str, str]:
     }
 
 
-def _book(name: str, source: Path, scratch: Path) -> dict[str, object]:
+def _book(name: str, source: Path, scratch: Path, reworded: Mapping[str, str]) -> dict[str, object]:
     from puzzlepress import load_project
     from puzzlepress.identity import build_identity
 
@@ -126,7 +132,7 @@ def _book(name: str, source: Path, scratch: Path) -> dict[str, object]:
         "validate": _run(["validate", str(source)]),
     }
     if project.word_search is not None:
-        record["batch"] = _run(["puzzle", "batch", str(source), "--json"])
+        record["batch"] = _run(["puzzle", "batch", str(source), "--json"], reworded)
     if project.composition is None:
         return record
     record["plan"] = _run(["book", "plan", str(source), "--json"])
@@ -152,7 +158,10 @@ def _book(name: str, source: Path, scratch: Path) -> dict[str, object]:
     return record
 
 
-def collect() -> dict[str, object]:
+def collect(reworded: Mapping[str, str] = NOTHING) -> dict[str, object]:
+    """Every output now. `reworded` maps a sentence of the batch report to the one it
+    replaced: the report is hashed with the old sentence put back, so it still equals the
+    baseline only if nothing else in it changed."""
     sys.path.insert(0, str(ROOT / "tests"))
     from production_book import write_production_book
 
@@ -166,7 +175,7 @@ def collect() -> dict[str, object]:
                 write_production_book(source)
             else:
                 shutil.copytree(folder, source)
-            books[name] = _book(name, source, scratch)
+            books[name] = _book(name, source, scratch, reworded)
     generate = _run(
         ["puzzle", "generate", "--width", "10", "--height", "8", "--seed", "2026"]
         + ["--word", "ENGINE", "--word", "PISTON", "--solution"]

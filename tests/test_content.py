@@ -226,7 +226,7 @@ def test_a_repeated_id_is_reported_at_the_id(garden):
         (("puzzles", 0, "target_ids"), "ROSE", "Expected a list."),
         (("puzzles", 0, "title"), "  ", "This cannot be empty."),
         (("puzzles", 0, "title"), "x" * 201, "Use at most 200 characters; this has 201."),
-        (("puzzles", 0, "title"), 7, "Expected text."),
+        (("puzzles", 0, "title"), 7, "This must be text; put it in quotes."),
         (("puzzles", 0, "title"), "\ud800", "This contains characters that are not valid text."),
     ],
 )

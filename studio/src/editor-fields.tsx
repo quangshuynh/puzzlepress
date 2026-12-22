@@ -1,5 +1,4 @@
 import type { Issue, Project } from './types';
-import { Issues } from './ui';
 
 export type Source = NonNullable<Project['source']>;
 export type Content = NonNullable<Source['word_search']>;
@@ -10,9 +9,11 @@ export function matchIssues(issues: Issue[], path: string) {
 
 export function FieldErrors({ id, issues }: { id: string; issues: Issue[] }) {
   return issues.length > 0 ? (
-    <div className="field-errors" id={`${id}-issues`}>
-      <Issues issues={issues} />
-    </div>
+    <ul className="field-errors issue-list" id={`${id}-issues`}>
+      {issues.map((issue, i) => (
+        <li key={i}>{issue.message}</li>
+      ))}
+    </ul>
   ) : null;
 }
 

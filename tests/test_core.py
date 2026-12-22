@@ -111,6 +111,24 @@ def test_validation_collects_independent_errors(source):
     assert error.value.issues == result.issues
 
 
+@pytest.mark.parametrize(
+    "value, message",
+    [
+        ("", "This cannot be empty."),
+        ("   ", "This cannot be empty."),
+        (None, "This cannot be empty."),
+        # YAML reads an unquoted 1984 as a number and an unquoted Yes as true.
+        (1984, "This must be text; put it in quotes."),
+        (True, "This must be text; put it in quotes."),
+    ],
+)
+def test_text_that_is_missing_and_text_that_yaml_read_as_something_else(source, value, message):
+    data = parse_project(source).to_dict()
+    data["book"]["title"] = value
+    (issue,) = validate_project(data).issues
+    assert (issue.path, issue.message) == ("book.title", message)
+
+
 @pytest.mark.parametrize("version", [7, 0, True, "1", 1.0, None])
 def test_unsupported_schema_versions(source, version):
     data = parse_project(source).to_dict()

@@ -157,7 +157,7 @@ test('a blank book title is reported beside its field by Python validation', asy
   await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
   const beside = document.getElementById('book.title-issues')!;
   expect(beside).toBeVisible();
-  expect(beside).toHaveTextContent('book.title: Expected a nonempty string.');
+  expect(beside).toHaveTextContent('Expected a nonempty string.');
   expect(field).toHaveAccessibleDescription(/Expected a nonempty string/);
   expect(screen.queryByText('Saved and reloaded from source.', VISIBLE)).not.toBeInTheDocument();
 });
@@ -199,7 +199,7 @@ test('a malformed language is reported beside its field by Python validation', a
   expect(calls.find((c) => c.url.endsWith('/validate'))).toBeDefined();
   const beside = document.getElementById('book.language-issues')!;
   expect(beside).toBeVisible();
-  expect(beside).toHaveTextContent('book.language: Expected a language tag such as en or en-US.');
+  expect(beside).toHaveTextContent('Expected a language tag such as en or en-US.');
   expect(field).toHaveAccessibleDescription(/Expected a language tag/);
   expect(screen.getByRole('textbox', { name: 'Book title' })).not.toHaveAttribute('aria-invalid');
 });

@@ -87,6 +87,20 @@ export function Editor({ d }: { d: Draft }) {
     openPuzzle.current = puzzle?.id;
   });
   const redraw = useRedraw(d, puzzle);
+  // Open the puzzle a problem belongs to; a level opens with the first puzzle that uses it.
+  const { shown } = d;
+  const [followed, setFollowed] = useState(shown);
+  if (shown !== followed) {
+    setFollowed(shown);
+    const [, group, index] = shown?.path.split('.') ?? [];
+    const at =
+      group === 'puzzles'
+        ? Number(index)
+        : group === 'profiles'
+          ? (ws?.puzzles.findIndex((p) => p.difficulty === ws.profiles[Number(index)]?.id) ?? -1)
+          : -1;
+    if (ws?.puzzles[at]) setSelected(at);
+  }
   return (
     <div className="editor">
       <DraftToolbar
@@ -241,6 +255,7 @@ export function Editor({ d }: { d: Draft }) {
                   puzzle={puzzle}
                   selected={selected}
                   issues={issues}
+                  shown={shown?.path}
                   onChange={content}
                   onPuzzle={updatePuzzle}
                 />

@@ -649,6 +649,9 @@ summary:hover {
   margin-top: 20px;
   margin-right: 12px;
 }
+#draft-problems {
+  scroll-margin-top: 130px;
+}
 .notice.error {
   background: var(--fail-bg);
   border-color: #ddc4bb;

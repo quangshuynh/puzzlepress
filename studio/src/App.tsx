@@ -12,7 +12,7 @@ import { Cover } from './Cover';
 import { Publishing } from './Publishing';
 import { Planning } from './Planning';
 import { Interior } from './Interior';
-import { useDraft } from './draft';
+import { useDraft, useShownProblem } from './draft';
 import { ColoringNav, ColoringWorkspace } from './Coloring';
 import { CreateBook } from './CreateBook';
 import { Settings } from './Settings';
@@ -73,6 +73,7 @@ function DraftWorkspace({
   onSaved: (project: Project) => void;
 }) {
   const draft = useDraft(project, onSaved, onDirty);
+  useShownProblem(draft, section);
   return (
     <>
       <div hidden={section !== 'edit'}>

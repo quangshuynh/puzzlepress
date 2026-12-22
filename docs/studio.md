@@ -100,55 +100,63 @@ is no autosave. Conflicts and failures keep the draft (see below).
 
 1. Open a valid project and choose **Puzzles**. The initial draft is a copy of the
    normalized persisted source. Overview, Solutions and Quality show saved source;
-   Puzzles retains its draft when you visit those sections. **Book title** is
-   the first field: the canonical `book.title` that prints on the title page and
-   cover and goes to KDP. Changing it stales the interior, cover, the metadata
-   and ISBN confirmations and any exported package until they are rebuilt,
-   reconfirmed and exported again. **Language** beside it edits `book.language`,
-   a tag such as `en` or `en-US`. Python checks the tag, reporting problems
-   beside the field, and Publishing reports whether KDP lists the language for
-   paperbacks; changing it stales the metadata confirmation. The shared project
-   seed is under **Shared seed** at the end of the form.
-2. Find a puzzle in the navigator: search titles, IDs and themes, filter by theme
-   or difficulty, or step with **Previous** and **Next**. Only the selected
-   puzzle's fields are rendered, so a 60- or 100-puzzle book stays fast. Puzzles
-   with validation issues or preview findings carry a marker, and the selected
-   puzzle's findings from the last preview appear above its fields.
-   Edit a puzzle title, ID or theme. Select its bank and difficulty profile. Add
-   or remove target references and reorder them with the Up/Down controls.
-3. In **Word banks**, choose any existing bank and edit entry IDs/display text,
-   add entries or deliberately remove them. Bank changes affect all referencing
-   puzzles. Renaming/removing entry IDs does not silently repair references;
-   validation identifies references that need attention.
-4. Add, remove or reorder puzzle definitions (**Move up**, **Move down** and
+   Puzzles retains its draft when you visit those sections. The title, language and
+   other book details are in **Settings**: changing the title makes the interior,
+   the cover, the metadata and ISBN confirmations and any exported package out of
+   date until they are rebuilt, confirmed and exported again.
+2. Find a puzzle in the navigator: search titles, IDs and themes, filter by theme,
+   difficulty or review state, or step with **Previous** and **Next**. Only the
+   selected puzzle's fields are rendered, so a 60- or 100-puzzle book stays fast.
+   Puzzles with validation issues or preview findings carry a marker, and the
+   selected puzzle's findings from the last preview appear above its fields. Edit a
+   puzzle's title, ID or theme, select its bank and difficulty profile, and add,
+   remove or reorder its words. Saving keeps the puzzle you had open.
+3. **Word banks** shows the bank the open puzzle uses; another bank can be picked
+   there. Edit entry IDs and display text, add entries or deliberately remove them.
+   Bank changes affect every puzzle that uses the bank. Renaming or removing entry
+   IDs does not silently repair references; validation names the ones to fix.
+4. **Try another grid** draws the open puzzle again with the same words. The grid in
+   the book and the new one appear side by side, each verified by Python and with
+   its own findings and the number of words per direction; **Show words** marks the
+   words in both. **Use this grid** puts the new grid's variant number in the draft
+   (no other puzzle changes), **Try another** draws the next one and **Keep the
+   current grid** changes nothing.
+5. Add, remove or reorder puzzle definitions (**Move up**, **Move down** and
    **Remove puzzle** act on the selected puzzle). New IDs are the first unused
    `puzzle-N`; entries use `word-N`. No randomness or clock data is introduced.
-   The project seed is shared. Changing a puzzle ID changes its derived seed;
-   reordering puzzles preserves their individual seeds and grids.
-5. Expand **Profile settings** to edit the selected shared profile's dimensions,
+   Changing a puzzle ID changes its derived seed; reordering puzzles preserves
+   their individual seeds and grids.
+6. Expand **Profile settings** to edit the selected shared profile's dimensions,
    directions and work limits. Names are authored settings, not calibrated scores.
    Quality policy exposes maximum reuse and the prohibited-word list. Similarity
    thresholds and other unexposed schema values are retained in the draft.
-6. **Validate draft** explicitly asks Python to validate the entire project.
-   Issues retain original paths/codes; safely mapped input errors also appear
-   beside their fields. Editing clears outdated issues and preview results.
-7. **Preview draft** validates and generates the whole unsaved batch. Inspect the
+7. **Grids for the whole book**, at the end of the form, holds what every grid
+   depends on: the [generation version](word-search.md#generation-2) and the project
+   seed. Changing either draws every grid anew, and the form says how many reviewed
+   puzzles would need another review. **Redraw puzzles not yet reviewed** gives each
+   puzzle that is not marked reviewed its next variant and keeps the others.
+8. **Validate draft** explicitly asks Python to validate the entire project. Each
+   problem is listed by where it is ("Puzzle 12, “The Herb Garden”: title") with a
+   link that opens that page, puzzle and field; the message also appears beside the
+   field. Editing clears outdated issues and preview results.
+9. **Preview draft** validates and generates the whole unsaved batch. Inspect the
    selected grid, targets, decimal-string seed, profile, independent verification,
    authoritative solutions and whole-book quality. Findings never rewrite content.
    Generation failures, review findings, disabled screening and incomplete scans
    remain distinct. Neither validation nor preview writes any source or output.
-8. **Save changes** validates again, checks the revision, persists and reloads.
-   The editor adopts the server's reloaded state, including normalization. Saving
-   requires schema/filesystem validity, not a clean quality report or successful
-   generation. Publishers may save valid content that still needs review.
+10. **Save changes** validates again, checks the revision, persists and reloads.
+    The editor adopts the server's reloaded state, including normalization. Saving
+    requires schema/filesystem validity, not a clean quality report or successful
+    generation. Publishers may save valid content that still needs review.
 
 **Editorial review.** Above the selected puzzle's fields, **Mark reviewed**,
 **Needs changes** and **Reset** record your judgment of its saved content in
 `reviews.yaml` (never `book.yaml`); notes, reviewer and date sit behind a
 disclosure and are only what you type. A puzzle with unsaved edits cannot be
 marked reviewed. The navigator shows each puzzle's review state, filters by it
-and offers **Next unreviewed**; editing reviewed content shows the review as
-stale. Identities and states: [production design](production-design-polish.md#editorial-review).
+and offers **Next unreviewed**. A judgment covers the puzzle's words, title, theme and
+level and the grid that was judged: a change to either shows it as stale and says which
+changed. Identities and states: [production design](production-design-polish.md#editorial-review).
 
 **Revert draft** returns to the snapshot originally opened or last saved, after
 confirmation. It does not fetch external edits. Leaving the project with edits
@@ -508,6 +516,8 @@ produce identical YAML bytes. No YAML dependency or schema change was added.
 | `POST /api/projects/{key}/draft/validate` | `{source}`; normalized valid project and semantic identity |
 | `POST /api/projects/{key}/draft/preview` | `{source}`; core batch, verification and authoritative solution cells |
 | `POST /api/projects/{key}/draft/plan` | `{source}`; verified publication plan, verification and generation summary |
+| `POST /api/projects/{key}/draft/redraw` | `{source, puzzle, variant}`; that puzzle as the draft draws it and as the variant would, each with verification, solution cells and findings; writes nothing |
+| `POST /api/projects/{key}/draft/redraw-others` | `{source}`; the draft with the next variant for every puzzle not marked reviewed, and which were redrawn or kept; writes nothing |
 | `POST /api/projects/{key}/draft/save` | `{source, revision}`; reloaded authoritative state and new revision |
 | `GET /api/projects/{key}/interior` | Saved interior state (`missing`, `current`, `stale`, `invalid`), preflight report, preview pages and overlay geometry |
 | `POST /api/projects/{key}/interior/build` | `{revision}`; builds saved source, writes interior and `preflight.json`, returns state or `{build: {success: false, stage, diagnostics}}` |
