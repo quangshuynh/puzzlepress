@@ -7,6 +7,7 @@ import type {
   ProofRecordView,
   ProofsResponse,
   RebuildStepResult,
+  ReviewStatusResponse,
 } from './types';
 import { Loading, Status } from './ui';
 
@@ -315,6 +316,13 @@ export function ProductionOverview({
                   {AREAS[item.area] && <a href={`${base}/${AREAS[item.area]}`}>Open {item.area}</a>}
                 </p>
               )}
+              {item.code === 'human_review' && (
+                <ReviewRule
+                  projectKey={projectKey}
+                  required={status.reviews.require_all}
+                  onChange={() => reload()}
+                />
+              )}
             </details>
           </li>
         ))}
@@ -339,6 +347,52 @@ export function ProductionOverview({
   );
 }
 
+function ReviewRule({
+  projectKey,
+  required,
+  onChange,
+}: {
+  projectKey: string;
+  required: boolean;
+  onChange: () => void;
+}) {
+  const [message, setMessage] = useState('');
+  const change = async (require_all: boolean) => {
+    const url = `/api/projects/${encodeURIComponent(projectKey)}/reviews`;
+    const { signal } = new AbortController();
+    setMessage('');
+    try {
+      const { revision } = await request<ReviewStatusResponse>(url, signal);
+      await request(`${url}/policy`, signal, { revision, require_all });
+      onChange();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'The rule was not saved.');
+    }
+  };
+  return (
+    <>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={required}
+          onChange={(e) => void change(e.target.checked)}
+          aria-describedby="review-rule"
+        />
+        Count this as blocking until every puzzle is reviewed
+      </label>
+      <p className="small muted" id="review-rule">
+        Your own rule, kept in reviews.yaml. It never stops an export. {message}
+      </p>
+    </>
+  );
+}
+
+/** One more than the highest number in use: a recorded ID would be replaced. */
+function nextProofId(proofs: ProofsResponse['proofs']) {
+  const numbers = proofs.map(({ record }) => Number(/^proof-(\d+)$/.exec(record.id)?.[1] ?? 0));
+  return `proof-${Math.max(0, ...numbers) + 1}`;
+}
+
 function ProofRecords({
   projectKey,
   proofs,
@@ -360,7 +414,7 @@ function ProofRecords({
   const save = async () => {
     if (!artifacts) return;
     setBusy(true);
-    const id = `proof-${proofs.proofs.length + 1}`;
+    const id = nextProofId(proofs.proofs);
     try {
       await request(
         `/api/projects/${encodeURIComponent(projectKey)}/proofs/record`,
@@ -395,6 +449,23 @@ function ProofRecords({
       setBusy(false);
     }
   };
+  const remove = async (id: string) => {
+    if (!window.confirm(`Remove ${id} from this book's proof records?`)) return;
+    setBusy(true);
+    try {
+      await request(
+        `/api/projects/${encodeURIComponent(projectKey)}/proofs/remove`,
+        new AbortController().signal,
+        { revision: proofs.revision, id },
+      );
+      setMessage(`Removed ${id}.`);
+      onChange();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'The record was not removed.');
+    } finally {
+      setBusy(false);
+    }
+  };
   const decidable = kind === 'print_previewer' || statusValue === 'reviewed';
   return (
     <div className="proof-records">
@@ -417,7 +488,15 @@ function ProofRecords({
                 {record.id} · {record.status}
                 {record.reviewed_on ? ` · reviewed ${record.reviewed_on}` : ''}
                 {current ? '' : ' · names earlier artifacts; review the current files again'}
-              </span>
+              </span>{' '}
+              <button
+                type="button"
+                className="link-button small"
+                disabled={busy}
+                onClick={() => void remove(record.id)}
+              >
+                Remove<span className="sr-only"> {record.id}</span>
+              </button>
               {record.issues?.length ? (
                 <ul className="small">
                   {record.issues.map((issue, i) => (

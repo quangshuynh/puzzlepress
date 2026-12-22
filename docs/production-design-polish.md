@@ -317,7 +317,8 @@ puzzles:
 - **What it is not.** A review is never inferred from quality checks, never
   defaulted and never dated by PuzzlePress. The reviewer and date are words the
   author types.
-- **Policy.** `require_all` is an internal workflow gate, not a KDP rule.
+- **Policy.** `require_all` is an internal workflow gate, not a KDP rule. Publishing sets
+  it under **Human content review**; it never stops an export.
 
 ## Publishing readiness and human proofing
 

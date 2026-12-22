@@ -191,6 +191,12 @@ def _review(report: ReviewReport) -> Item:
         f"{s['reviewed']} of {s['total']} reviewed, {s['needs_changes']} need changes, "
         f"{s['not_reviewed']} not reviewed, {s['stale']} stale."
     )
+    if len(report.orphaned) == 1:
+        detail += " 1 review is kept for a puzzle that is no longer in the book."
+    elif report.orphaned:
+        detail += (
+            f" {len(report.orphaned)} reviews are kept for puzzles that are no longer in the book."
+        )
     status = "completed" if done else "blocking" if gate else "awaiting_review"
     return Item(
         "human_review",

@@ -6,15 +6,23 @@ import pytest
 
 from puzzlepress import load_project
 from puzzlepress.cover.build import build_cover, write_cover
+from puzzlepress.editorial import (
+    ReviewDocument,
+    ReviewStatus,
+    evaluate_reviews,
+    record_review,
+    review_identity,
+)
 from puzzlepress.interior.spec import PAPERBACK_LETTER
 from puzzlepress.production.artifacts import assess
-from puzzlepress.production.guidance import overview
+from puzzlepress.production.guidance import _review, overview
 from puzzlepress.production.rebuild import SourceChanged, rebuild
 from puzzlepress.publishing import evaluate_readiness
 from puzzlepress.validation import validate_project
 from puzzlepress.yaml_io import dump_project
 from tests.cover_helpers import cover_project
 from tests.helpers import ROOT
+from tests.qa_helpers import changed, small_book
 
 
 def _save(source, data):
@@ -241,6 +249,18 @@ def test_review_policy_is_an_internal_gate(tmp_path):
     assert items["human_review"]["blocks_export"] is False
     assert "not a KDP requirement" not in items["human_review"]["why"]
     assert "KDP does not require them" in items["human_review"]["why"]
+
+
+def test_a_review_of_a_removed_puzzle_is_mentioned():
+    project = small_book()
+    first = project.word_search.puzzles[0].id
+    document = record_review(
+        project, ReviewDocument(), first, ReviewStatus.REVIEWED, review_identity(project, first)
+    )
+    assert "no longer" not in _review(evaluate_reviews(project, document)).detail
+    shorter = changed(project, lambda d: d["word_search"]["puzzles"].pop(0))
+    detail = _review(evaluate_reviews(shorter, document)).detail
+    assert detail.endswith("1 review is kept for a puzzle that is no longer in the book.")
 
 
 def test_stale_preflight_says_out_of_date_not_broken(tmp_path):
