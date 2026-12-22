@@ -161,6 +161,7 @@ def run_compare(args: argparse.Namespace) -> int:
 
 
 def run_photos(args: argparse.Namespace) -> int:
+    from .interior.spec import book_spec
     from .photo_manifest import PhotoEntry, PhotoManifest, check_photos, load_manifest
     from .project import load_project
 
@@ -179,6 +180,7 @@ def run_photos(args: argparse.Namespace) -> int:
     report = check_photos(
         PhotoManifest(tuple(entries), base),
         folder,
+        book_spec(loaded.project.printing),
         loaded.source_path.parent if args.do_import else None,
     )
     if args.json:

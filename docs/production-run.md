@@ -57,8 +57,8 @@ photos:
 ```
 
 Each file is read, never modified: present, JPEG/PNG within the import limits,
-upright pixels, aspect ratio, and the DPI it delivers at cover-fit on the 8.5 x
-11 in front panel with bleed (cover) or the interior live area. Below 300 DPI
+upright pixels, aspect ratio, and the DPI it delivers when it fills the book's own
+front panel with bleed (cover) or its page inside the margins (interior). Below 300 DPI
 warns; below 150 is an error. `--import` copies usable files into `cover-assets/`
 (content-addressed, never overwriting). Crop with the cover `crop` or photo
 elements, and add a [watermark](cover.md#watermark). Nothing is uploaded.

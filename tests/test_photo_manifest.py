@@ -1,6 +1,7 @@
 """Explicit photo selection: manifests, Windows-style paths, print checks, import."""
 
 import hashlib
+import json
 import os
 import sys
 from pathlib import Path
@@ -8,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from puzzlepress.cli import main
+from puzzlepress.interior.spec import DEFAULT_PROFILE, PROFILES, book_spec
 from puzzlepress.photo_manifest import (
     ManifestError,
     PhotoEntry,
@@ -15,11 +17,15 @@ from puzzlepress.photo_manifest import (
     check_photo,
     check_photos,
     parse_manifest,
+    print_area,
     resolve_entry,
 )
+from puzzlepress.print_config import PageMargins, PrintSettings
 from puzzlepress.yaml_io import dump_project
 from tests.cover_helpers import photo_bytes
 from tests.helpers import demo_variant
+
+LETTER = PROFILES[DEFAULT_PROFILE]
 
 
 def test_manifest_keeps_authored_windows_paths_verbatim() -> None:
@@ -42,7 +48,8 @@ def test_manifest_keeps_authored_windows_paths_verbatim() -> None:
 @pytest.mark.skipif(os.name == "nt", reason="drive paths are real paths on Windows")
 def test_windows_drive_paths_are_reported_on_other_systems() -> None:
     entry = PhotoEntry("E:\\cameras\\IMG_0001.JPG")
-    check, data = check_photo(entry, resolve_entry(entry.path, None, Path.cwd()))
+    resolved = resolve_entry(entry.path, None, Path.cwd())
+    check, data = check_photo(entry, resolved, print_area(LETTER)["cover"])
     assert data is None and check.status == "error"
     assert check.issues[0][0] == "windows_path"
 
@@ -101,6 +108,7 @@ def test_checks_report_size_aspect_and_print_resolution(archive) -> None:
             sub.rstrip("/"),
         ),
         None,
+        LETTER,
     )
     by = {Path(c.entry.path).name: c for c in report.checks}
     wide = by["wide shot ü.jpg"]
@@ -118,6 +126,38 @@ def test_checks_report_size_aspect_and_print_resolution(archive) -> None:
     assert report.errors == 4 and report.warnings == 1
 
 
+def test_the_print_size_is_the_books_own_page() -> None:
+    letter = print_area(LETTER)
+    assert letter["cover"] == pytest.approx((8.5 + 0.125, 11 + 0.25))
+    assert letter["interior"] == pytest.approx((8.5 - 0.75 - 0.5, 11 - 2 * 0.625))
+    margins = PageMargins(inside=0.8, outside=0.3, top=0.5, bottom=0.6)
+    own = print_area(book_spec(PrintSettings("paperback-6x9", margins)))
+    assert own["cover"] == pytest.approx((6.125, 9.25))
+    assert own["interior"] == pytest.approx((6 - 0.8 - 0.3, 9 - 0.5 - 0.6))
+
+
+@pytest.mark.parametrize(
+    ("profile", "status", "dpi"),
+    [
+        (None, "warning", 2600 / 11.25),
+        ("paperback-6x9", "warning", 2600 / 9.25),
+        ("paperback-5x8", "ok", 2600 / 8.25),
+    ],
+)
+def test_a_photo_is_judged_at_the_size_of_the_book_it_is_for(
+    profile, status, dpi, archive, tmp_path, capsys
+) -> None:
+    book = demo_variant(
+        lambda data: data.update({"print": {"profile": profile}} if profile else {})
+    )
+    (tmp_path / "book.yaml").write_text(dump_project(book), encoding="utf-8")
+    photo = str(archive / "2025 Track Day" / "Été" / "medium.jpg")  # 2000 x 2600 pixels
+    assert main(["cover", "photos", str(tmp_path), "--photo", photo, "--json"]) == 0
+    (check,) = json.loads(capsys.readouterr().out)["photos"]
+    assert check["status"] == status, check
+    assert check["max_dpi"] == pytest.approx(dpi, abs=0.1)
+
+
 def test_import_copies_only_usable_photos_and_keeps_originals(archive, tmp_path) -> None:
     project = tmp_path / "book"
     project.mkdir()
@@ -126,6 +166,7 @@ def test_import_copies_only_usable_photos_and_keeps_originals(archive, tmp_path)
     report = check_photos(
         _manifest(archive, "2025 Track Day/Été/wide shot ü.jpg", "2025 Track Day/Été/small.jpg"),
         None,
+        LETTER,
         project,
     )
     imported = [c for c in report.checks if c.imported]
@@ -135,7 +176,9 @@ def test_import_copies_only_usable_photos_and_keeps_originals(archive, tmp_path)
     assert hashlib.sha256(copy.read_bytes()).hexdigest() == imported[0].sha256
     assert (original.read_bytes(), original.stat().st_mtime_ns) == before
     assert sorted(p.name for p in (project / "cover-assets").iterdir()) == [copy.name]
-    again = check_photos(_manifest(archive, "2025 Track Day/Été/wide shot ü.jpg"), None, project)
+    again = check_photos(
+        _manifest(archive, "2025 Track Day/Été/wide shot ü.jpg"), None, LETTER, project
+    )
     assert again.checks[0].reused is True
 
 

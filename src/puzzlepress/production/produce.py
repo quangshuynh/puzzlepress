@@ -492,7 +492,7 @@ def produce(
 
         photos = None
         if manifest is not None:
-            photos = check_photos(manifest, folder)
+            photos = check_photos(manifest, folder, spec)
             write_file(directory, "photo-check.json", _json_bytes(photos.to_dict()))
 
         step("validation")

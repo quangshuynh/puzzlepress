@@ -173,6 +173,15 @@ def test_photo_manifest_is_checked_and_its_archive_protected(books) -> None:
     assert (result.directory / "photo-check.json").is_file()
     assert any(i.code == "image_too_small" for i in result.validation.blocking)
     assert sorted(p.name for p in archive.iterdir()) == ["shot.jpg"]
+    # On a smaller page the same photograph delivers more pixels per inch.
+    small = produce(
+        source, root / "run s", [release], count, photo_manifest=manifest, profile="paperback-6x9"
+    )
+    reports = [
+        json.loads((d / "photo-check.json").read_bytes())
+        for d in (result.directory, small.directory)
+    ]
+    assert [r["photos"][0]["max_dpi"] for r in reports] == [35.6, 43.2]
 
 
 def test_a_cover_without_photographs_is_not_asked_about_them(tmp_path) -> None:
