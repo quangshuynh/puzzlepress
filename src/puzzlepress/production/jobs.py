@@ -82,6 +82,7 @@ class JobSpec:
     memory_limit_mb: int | None = None
     previous_release: str | None = None  # SHA-256 of the release's production.json then.
     lower_priority: bool = False  # Run below normal priority (Studio --worker-priority low).
+    builds: str | None = None  # Where a finished release is recorded (`production.history`).
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -97,6 +98,7 @@ class JobSpec:
             "memory_limit_mb": self.memory_limit_mb,
             "previous_release": self.previous_release,
             "lower_priority": self.lower_priority,
+            "builds": self.builds,
         }
 
     @staticmethod
@@ -105,6 +107,7 @@ class JobSpec:
             raise ValueError("not a job record of this version")
         limit = data.get("memory_limit_mb")
         previous = data.get("previous_release")
+        builds = data.get("builds")
         return JobSpec(
             str(data["job_id"]),
             str(data["key"]),
@@ -118,6 +121,7 @@ class JobSpec:
             str(previous) if isinstance(previous, str) else None,
             # Interval 8 records lack the field; their workers ran below normal.
             data.get("lower_priority", True) is True,
+            str(builds) if isinstance(builds, str) else None,
         )
 
 

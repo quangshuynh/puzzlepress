@@ -28,6 +28,7 @@ from .covering import CoverService
 from .creating import CreationService
 from .designing import DesignService
 from .editing import DraftStore
+from .history import HistoryService
 from .planning import PlanningInvalid, PlanningService
 from .printing import PrintService
 from .producing import ProducingService
@@ -252,6 +253,7 @@ def create_app(
     auditing = AuditService(service, production)
     creating = CreationService(service)
     producing = production_jobs(service)
+    histories = HistoryService(service)
     app = FastAPI(title="PuzzlePress Studio", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
@@ -379,6 +381,10 @@ def create_app(
     @app.post("/api/projects/{key}/draft/save")
     def save_draft(key: str, body: SaveRequest) -> dict[str, object]:
         return drafts.save(key, body.source, body.revision)
+
+    @app.get("/api/projects/{key}/builds")
+    def build_history(key: str) -> dict[str, object]:
+        return histories.status(key)
 
     @app.get("/api/projects/{key}/interior")
     def interior(key: str) -> dict[str, object]:

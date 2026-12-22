@@ -19,7 +19,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from puzzlepress import renaming
-from puzzlepress.production import jobs
+from puzzlepress.production import history, jobs
 from puzzlepress.production.lock import production_lock
 from puzzlepress.studio import producing
 from puzzlepress.studio.server import create_app
@@ -97,12 +97,14 @@ def at_step(client: TestClient, key: str, step: str) -> dict:
 
 
 def leftovers(book: Path) -> list[str]:
-    """Dot-entries beside the release other than its job records."""
+    """Dot-entries beside the release other than its job records and the build history."""
     release = release_folder(book)
+    kept = {
+        jobs.jobs_directory(release).name,
+        history.folder(release.with_name(release.name.removesuffix("-release"))).name,
+    }
     return sorted(
-        p.name
-        for p in release.parent.iterdir()
-        if p.name.startswith(".") and p.name != jobs.jobs_directory(release).name
+        p.name for p in release.parent.iterdir() if p.name.startswith(".") and p.name not in kept
     )
 
 

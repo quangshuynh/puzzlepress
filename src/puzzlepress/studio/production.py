@@ -10,6 +10,7 @@ result always reports the state recomputed afterwards, never a hoped-for one.
 
 import hashlib
 from collections import OrderedDict
+from functools import partial
 from pathlib import Path
 
 from puzzlepress.interior import InteriorError
@@ -24,6 +25,7 @@ from puzzlepress.production.rebuild import SourceChanged, rebuild
 from puzzlepress.project import resolve_output_directory
 from puzzlepress.publishing import evaluate_readiness
 
+from .history import HistoryService
 from .service import StudioError, StudioService
 
 LOCK_WAIT = 60.0
@@ -51,6 +53,7 @@ class ProductionService:
     def __init__(self, service: StudioService) -> None:
         self.service = service
         self.store = service.store
+        self.history = HistoryService(service)
         self._cache: OrderedDict[tuple[str, ...], dict[str, object]] = OrderedDict()
 
     def _folders(self, key: str, project: Project) -> tuple[Path, Path]:
@@ -126,6 +129,7 @@ class ProductionService:
                     spec,
                     tuple(step.action for step in assessment.steps),
                     unchanged,
+                    partial(self.history.record, project, revision, spec, directory),
                 )
                 outcome: dict[str, object] = {
                     "success": all(r.status != "failed" for r in results),

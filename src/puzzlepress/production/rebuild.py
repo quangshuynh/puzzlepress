@@ -22,12 +22,13 @@ from ..cover.build import build_cover, write_cover, write_cover_preflight
 from ..cover.issues import CoverError
 from ..cover.preflight import preflight_cover
 from ..cover.preflight import report_bytes as cover_report_bytes
-from ..interior import InteriorError, build_interior, write_interior
+from ..interior import InteriorBuild, InteriorError, build_interior, write_interior
 from ..interior.build import write_preflight_report
 from ..interior.spec import PrintSpecification
 from ..models import Project
 from ..preflight import preflight_interior, read_interior_artifacts
 from ..preflight import report_bytes as interior_report_bytes
+from ..qa.report import QualityReport
 from .quality import check_interior, write_report
 
 
@@ -65,11 +66,14 @@ def rebuild(
     spec: PrintSpecification,
     actions: tuple[str, ...],
     before_write: Callable[[], None] = lambda: None,
+    built: Callable[[InteriorBuild, QualityReport], None] = lambda build, report: None,
 ) -> tuple[StepResult, ...]:
-    """Run `actions` (an assessment's steps, in order). Raises SourceChanged."""
+    """Run `actions` (an assessment's steps, in order). Raises SourceChanged.
+
+    `built` hears of an interior that was built, written and checked."""
     results: list[StepResult] = []
     try:
-        return _run(project, source, directory, spec, actions, before_write, results)
+        return _run(project, source, directory, spec, actions, before_write, built, results)
     except SourceChanged as error:
         error.completed = tuple(results)
         raise
@@ -82,6 +86,7 @@ def _run(
     spec: PrintSpecification,
     actions: tuple[str, ...],
     before_write: Callable[[], None],
+    built: Callable[[InteriorBuild, QualityReport], None],
     results: list[StepResult],
 ) -> tuple[StepResult, ...]:
     failed: str | None = None
@@ -96,10 +101,9 @@ def _run(
         if action in ("build_interior", "write_preflight"):
             try:
                 if action == "build_interior":
-                    built = build_interior(project, spec, source)
+                    expected = build_interior(project, spec, source)
                     before_write()
-                    write_interior(built, directory, source)
-                    expected = built
+                    write_interior(expected, directory, source)
                 else:
                     expected = None
                 result = preflight_interior(
@@ -114,6 +118,7 @@ def _run(
                     judged = check_interior(project, source, expected.pdf, spec, identity, False)
                     before_write()
                     write_report(judged, directory, source)
+                    built(expected, judged)
             except InteriorError as error:
                 failed = "the interior build" if action == "build_interior" else "preflight"
                 results.append(

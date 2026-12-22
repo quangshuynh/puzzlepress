@@ -25,11 +25,16 @@ No queue service, database or container: a job is a directory beside the release
 ```text
 .<name>-release.jobs/<job-id>/
   job.json       the request: key, book ID, engine, book.yaml path, revision, release,
-                 created, memory limit, digest of the previous release's production.json
+                 created, memory limit, digest of the previous release's production.json,
+                 where to record the release
   events.jsonl   append-only, one JSON object per line: state, step, progress
   cancel         present once cancellation was requested
   worker.log     the worker's standard error (tracebacks of failures)
 ```
+
+A release that was put in place also gets one line in the book's build history
+(`.<name>.builds/`, [studio](studio.md#build-history)), written by the worker after the
+swap; a record that cannot be written is a note on the job, never a failure.
 
 Job IDs are a UTC timestamp plus 8 random hex digits, so they never repeat and sort
 by creation. The ten most recent finished jobs are kept per release; unfinished or

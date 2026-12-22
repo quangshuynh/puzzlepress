@@ -40,7 +40,7 @@ from pathlib import Path
 
 from puzzlepress.errors import ProjectError
 from puzzlepress.models import Project
-from puzzlepress.production import jobs
+from puzzlepress.production import history, jobs
 from puzzlepress.production.limits import DEFAULT_MEMORY_MB
 from puzzlepress.production.lock import lock_held
 from puzzlepress.production.release import changed_since, made_from, pending_recovery
@@ -518,6 +518,7 @@ class ProducingService:
                 self.memory_limit_mb,
                 _manifest_digest(directory),
                 self.lower_priority,
+                str(history.folder(resolve_output_directory(project, source.parent))),
             )
             try:
                 job = jobs.create_job(spec)

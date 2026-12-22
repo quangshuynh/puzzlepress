@@ -44,9 +44,10 @@ from puzzlepress.preflight.rules import ink_bounds, kdp_safe_area
 from puzzlepress.production.quality import check_interior, write_report
 from puzzlepress.project import resolve_output_directory
 from puzzlepress.publication import PageKind, PublicationPlan
-from puzzlepress.qa.report import saved_report
+from puzzlepress.qa.report import QualityReport, saved_report
 
 from .editing import DraftStore
+from .history import HistoryService
 from .preview import SCALES, PageOutOfRange, PageRasterizer, PreviewUnavailable
 from .service import ProjectStore, StudioError, StudioService, print_choice
 
@@ -101,6 +102,7 @@ class PrintService:
         self.store: ProjectStore = service.store
         self.rasterizer = rasterizer or PageRasterizer()
         self.drafts = drafts or DraftStore(service.store)
+        self.history = HistoryService(service)
         self._reports: OrderedDict[tuple[str, ...], dict[str, object]] = OrderedDict()
         # Generation and plan by build identity: a style edit never changes them.
         self._publications: OrderedDict[str, tuple[BatchReport, PublicationPlan]] = OrderedDict()
@@ -232,7 +234,8 @@ class PrintService:
                 )
             except InteriorError:
                 LOGGER.warning("Could not write preflight.json", exc_info=True)
-            self._check(project, source, directory, build.pdf, spec, build.manifest)
+            judged = self._check(project, source, directory, build.pdf, spec, build.manifest)
+            self.history.record(project, revision, spec, directory, build, judged)
             return {"build": {"success": True}, **self._status(key, result)}
 
     def check(self, key: str, pdf_digest: str) -> dict[str, object]:
@@ -253,7 +256,7 @@ class PrintService:
         pdf: bytes,
         spec: PrintSpecification,
         manifest: dict[str, object] | None,
-    ) -> None:
+    ) -> QualityReport:
         identity = str(manifest["interior_identity"]) if manifest else None
         report = check_interior(project, source, pdf, spec, identity, reproduce=False)
         try:
@@ -263,6 +266,7 @@ class PrintService:
             raise StudioError(
                 503, "write_failed", f"The quality report was not saved: {error.issues[0].message}"
             ) from error
+        return report
 
     def quality_page(self, key: str) -> bytes:
         """quality-report.md, the report as a page to read."""

@@ -122,6 +122,8 @@ class ProductionResult:
     validation: Validation
     files: tuple[tuple[str, str, int], ...] = field(default=())  # (name, sha256, bytes)
     notes: tuple[str, ...] = ()  # What this run recovered from an interrupted earlier one.
+    # What was built, for a build history (`history.facts`); no file of the run holds it.
+    built: dict[str, object] = field(default_factory=dict)
 
     @property
     def ready(self) -> bool:
@@ -356,6 +358,7 @@ def produce(
     from ..photo_manifest import check_photos, load_manifest
     from ..preflight import preflight_interior, read_interior_artifacts, report_bytes
     from ..project import load_project
+    from . import history
     from .candidates import replacement_candidates
     from .quality import check_interior, write_report
 
@@ -518,4 +521,5 @@ def produce(
             "files": [{"name": n, "sha256": h, "bytes": b} for n, h, b in files],
         }
         write_file(directory, MANIFEST_NAME, _json_bytes(manifest_data))
-        return ProductionResult(directory, validation, files, notes)
+        built = history.facts(project, spec, build, quality)
+        return ProductionResult(directory, validation, files, notes, built)

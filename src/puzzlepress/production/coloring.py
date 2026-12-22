@@ -115,6 +115,7 @@ class ColoringRun:
     validation: Validation
     readiness_ready: bool
     packaged: bool
+    built: dict[str, object]  # For a build history (`history.facts`).
 
 
 def environment() -> dict[str, object]:
@@ -200,7 +201,7 @@ def produce_coloring(
                 progress("swap")
             _swap(staging, directory)
             staging = None
-            return ProductionResult(directory, run.validation, files, notes)
+            return ProductionResult(directory, run.validation, files, notes, run.built)
         finally:
             if staging is not None:
                 shutil.rmtree(staging, ignore_errors=True)
@@ -221,6 +222,7 @@ def _run(
     from ..interior.build import write_preflight_report
     from ..interior.spec import requested_spec
     from ..preflight import preflight_interior, read_interior_artifacts, report_bytes
+    from . import history
     from .quality import check_interior, write_report
 
     project, source = loaded.project, loaded.source_path.parent
@@ -288,7 +290,8 @@ def _run(
     )
     write_file(staging, "publishing-validation.json", _json_bytes(validation.to_dict()))
     write_file(staging, "publishing-validation.md", validation_markdown(validation).encode())
-    return ColoringRun(validation, bool(readiness and readiness.package_ready), packaged)
+    built = history.facts(project, spec, build, quality)
+    return ColoringRun(validation, bool(readiness and readiness.package_ready), packaged, built)
 
 
 # ---------------------------------------------------------------- reports

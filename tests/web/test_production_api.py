@@ -332,10 +332,10 @@ def test_rebuild_stops_when_the_source_changes(studio, monkeypatch):
     revision = detail(client)["revision"]
     original = production_module.rebuild
 
-    def edit_then_run(project, source_dir, directory, spec, actions, before_write):
+    def edit_then_run(project, source_dir, *rest):
         path = source_dir / "book.yaml"
         path.write_text(path.read_text(encoding="utf-8") + "\n", encoding="utf-8")
-        return original(project, source_dir, directory, spec, actions, before_write)
+        return original(project, source_dir, *rest)
 
     monkeypatch.setattr(production_module, "rebuild", edit_then_run)
     result = client.post("/api/projects/book/rebuild", json={"revision": revision}).json()
