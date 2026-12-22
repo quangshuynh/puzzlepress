@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Inspector, Quality } from './Puzzles';
 import type { Definition } from './types';
 import { Empty, Status } from './ui';
@@ -6,6 +6,7 @@ import { ContentEditor } from './ContentEditor';
 import { DraftToolbar, type Draft } from './draft';
 
 import { Field, move, type Content } from './editor-fields';
+import { CompareGrids, RedrawControls, useRedraw, WholeBookGrids } from './redraw';
 import {
   REVIEW_LABELS,
   ReviewBadge,
@@ -60,10 +61,12 @@ export function Editor({ d }: { d: Draft }) {
   const reviewStates = new Map(
     (reviews.data?.report.puzzles ?? []).map((review) => [review.puzzle, review]),
   );
+  const openPuzzle = useRef<string>(undefined);
   if (epoch !== d.epoch) {
-    // Saved, reloaded or reverted drafts start again at the first definition.
+    // Saved, reloaded or reverted: stay with the puzzle that was open, if it still exists.
     setEpoch(d.epoch);
-    setSelected(0);
+    const index = draft.word_search?.puzzles.findIndex((p) => p.id === openPuzzle.current) ?? -1;
+    setSelected(Math.max(0, index));
   }
 
   function content(next: Content) {
@@ -80,6 +83,10 @@ export function Editor({ d }: { d: Draft }) {
   const puzzle = ws?.puzzles[selected];
   const path = `word_search.puzzles.${selected}`;
   const result = preview?.report.puzzles[selected];
+  useEffect(() => {
+    openPuzzle.current = puzzle?.id;
+  });
+  const redraw = useRedraw(d, puzzle);
   return (
     <div className="editor">
       <DraftToolbar
@@ -187,12 +194,25 @@ export function Editor({ d }: { d: Draft }) {
                   projectKey={d.key}
                   review={reviewStates.get(puzzle.id)}
                   data={reviews.data}
+                  error={reviews.error}
+                  onRetry={reviews.reload}
                   onSaved={reviews.setData}
                   unsaved={
                     saved.source !== undefined &&
                     puzzleSignature(draft, puzzle.id) !== puzzleSignature(saved.source, puzzle.id)
                   }
                 />
+                <RedrawControls redraw={redraw} puzzle={puzzle} />
+                {redraw.comparison && (
+                  <CompareGrids
+                    redraw={redraw}
+                    puzzle={puzzle}
+                    onUse={(next) =>
+                      ws &&
+                      content({ ...ws, puzzles: ws.puzzles.map((p) => (p === puzzle ? next : p)) })
+                    }
+                  />
+                )}
                 <Field
                   label="Puzzle title"
                   path={`${path}.title`}
@@ -273,20 +293,9 @@ export function Editor({ d }: { d: Draft }) {
             ) : (
               <p>Add a puzzle definition to continue. Python requires at least one.</p>
             )}
-            <details className="editor-settings">
-              <summary>Shared seed</summary>
-              <Field
-                label="Project seed"
-                path="build.seed"
-                value={draft.build.seed}
-                issues={issues}
-                onChange={(seed) => change({ ...draft, build: { seed } })}
-              />
-              <p className="small muted">
-                Shared by every puzzle. Puzzle IDs determine their individual seeds; changing an ID
-                changes its grid.
-              </p>
-            </details>
+            {ws && (
+              <WholeBookGrids d={d} content={ws} reviewed={reviews.data?.report.summary.reviewed} />
+            )}
           </fieldset>
         </form>
         <div className="draft-preview" id="draft-preview" tabIndex={-1} aria-label="Draft preview">

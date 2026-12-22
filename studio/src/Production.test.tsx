@@ -287,6 +287,8 @@ test('a review records the saved content identity Python reported', async () => 
       projectKey="book"
       review={reviews.report.puzzles[0]}
       data={reviews}
+      error=""
+      onRetry={vi.fn()}
       onSaved={saved}
       unsaved={false}
     />,
@@ -309,6 +311,8 @@ test('unsaved puzzle edits cannot be marked reviewed', () => {
       projectKey="book"
       review={reviews.report.puzzles[0]}
       data={reviews}
+      error=""
+      onRetry={vi.fn()}
       onSaved={vi.fn()}
       unsaved
     />,

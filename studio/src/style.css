@@ -3563,6 +3563,61 @@ summary:hover {
 .draft-preview .section-heading {
   margin-top: 0;
 }
+/* Two grids for the same words, side by side; letters shrink so both fit. */
+.grid-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 12px 0;
+}
+.grid-tools p {
+  flex: 1 1 220px;
+  margin: 0;
+}
+.grid-tools p:empty {
+  display: none;
+}
+.grid-compare {
+  margin: 12px 0 20px;
+  padding: 0 12px 4px;
+  border: 1px solid var(--line);
+}
+.grid-compare h3 {
+  scroll-margin-top: 128px;
+}
+.grid-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 20px;
+}
+.grid-side {
+  min-width: 0;
+  font-size: 12px;
+}
+.grid-side h4 {
+  margin: 0;
+}
+.grid-side .grid-scroll {
+  container-type: inline-size;
+  margin: 8px 0;
+  padding: 0;
+}
+.grid-side .letter-grid {
+  width: 100%;
+  max-width: calc(var(--columns) * 30px);
+  margin: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.grid-side .letter-grid td {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  font-size: clamp(9px, calc(58cqi / var(--columns)), 16px);
+  line-height: 1.75;
+}
 .preview-empty {
   padding: 32px 20px;
 }
@@ -3573,9 +3628,13 @@ summary:hover {
   .editor-layout.with-navigator {
     grid-template-columns: minmax(220px, 250px) minmax(0, 1fr);
   }
+  /* Below the fields here, and over the list, which stays in view while they scroll. */
   .editor-layout.with-navigator .draft-preview {
     grid-column: 1 / -1;
-    position: static;
+    position: relative;
+    top: auto;
+    z-index: 1;
+    background: var(--canvas);
     max-height: none;
     border-left: 0;
     border-top: 1px solid var(--line);

@@ -36,6 +36,7 @@ export function useReviews(projectKey: string, revision?: string) {
   const url = `/api/projects/${encodeURIComponent(projectKey)}/reviews`;
   const reload = useCallback(() => {
     const controller = new AbortController();
+    setError('');
     request<ReviewStatusResponse>(url, controller.signal)
       .then((next) => {
         if (controller.signal.aborted) return;
@@ -52,7 +53,8 @@ export function useReviews(projectKey: string, revision?: string) {
   return { data, setData, error, setError, reload };
 }
 
-// What a review covers, from source: so an unsaved edit to this puzzle is visible.
+// What a review covers, from source: so an unsaved edit to this puzzle is visible. That is
+// its words, title, theme and level, and everything its grid is drawn from.
 export function puzzleSignature(source: Source, id: string) {
   const content = source.word_search;
   const puzzle = content?.puzzles.find((p) => p.id === id);
@@ -64,20 +66,36 @@ export function puzzleSignature(source: Source, id: string) {
     puzzle.theme,
     puzzle.difficulty,
     profile && [profile.width, profile.height, [...profile.directions].sort()],
-    puzzle.target_ids.map((t) => bank?.entries.find((e) => e.id === t)?.display ?? t),
+    puzzle.target_ids.map((t) => [t, bank?.entries.find((e) => e.id === t)?.display]),
+    [source.build.seed, puzzle.variant ?? 0, profile?.max_restarts, profile?.max_attempts],
+    content.generation_version === 2 && content.quality.prohibited_words,
   ]);
+}
+
+function staleReason({ changed = [] }: PuzzleReviewState) {
+  if (changed.includes('grid') && !changed.includes('content'))
+    return 'The grid was drawn anew after your last judgment; look at it and review it again.';
+  return (
+    'Its words, title, theme or level changed after your last judgment; review it again.' +
+    (changed.includes('grid') ? ' The grid is new too.' : '')
+  );
 }
 
 export function ReviewControls({
   projectKey,
   review,
   data,
+  error,
+  onRetry,
   onSaved,
   unsaved,
 }: {
   projectKey: string;
   review: PuzzleReviewState | undefined;
   data: ReviewStatusResponse | undefined;
+  /** Why the saved reviews could not be read, if they could not. */
+  error: string;
+  onRetry: () => void;
   onSaved: (next: ReviewStatusResponse) => void;
   unsaved: boolean;
 }) {
@@ -90,9 +108,20 @@ export function ReviewControls({
     setNote(review?.recorded?.note ?? '');
     setReviewer(review?.recorded?.reviewer ?? '');
     setDate(review?.recorded?.reviewed_on ?? '');
-    setMessage('');
   }, [review?.puzzle, review?.recorded]);
-  if (!review || !data)
+  // The confirmation of a judgment stays until another puzzle is opened.
+  useEffect(() => setMessage(''), [review?.puzzle]);
+  if (error)
+    return (
+      <div className="review-panel" role="group" aria-label="Editorial review">
+        <p className="small draft-status">Your reviews could not be read. {error}</p>
+        <button type="button" className="small-button" onClick={onRetry}>
+          Read reviews again
+        </button>
+      </div>
+    );
+  if (!data) return <p className="small muted">Reading your reviews…</p>;
+  if (!review)
     return (
       <p className="small muted">This puzzle is not in the saved book yet; save it to review it.</p>
     );
@@ -169,9 +198,7 @@ export function ReviewControls({
           This puzzle has unsaved edits. Save first: a review covers the saved content.
         </p>
       ) : (
-        review.state === 'stale' && (
-          <p className="small">The content changed after your last judgment; review it again.</p>
-        )
+        review.state === 'stale' && <p className="small">{staleReason(review)}</p>
       )}
       <details open={Boolean(review.recorded?.note)}>
         <summary className="small">Notes, reviewer and date</summary>
@@ -226,9 +253,10 @@ export function ReviewProgress({ data }: { data: ReviewStatusResponse | undefine
     <p className="small review-progress" aria-label="Review progress">
       <Status tone={s.complete ? 'pass' : 'neutral'}>
         {s.reviewed} of {s.total} reviewed
-      </Status>{' '}
+      </Status>
       <span className="muted">
-        {s.needs_changes} need changes · {s.not_reviewed} not reviewed · {s.stale} stale
+        {' '}
+        · {s.needs_changes} need changes · {s.not_reviewed} not reviewed · {s.stale} stale
       </span>
     </p>
   );

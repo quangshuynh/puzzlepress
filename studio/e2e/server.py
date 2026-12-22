@@ -55,6 +55,10 @@ with tempfile.TemporaryDirectory(prefix="puzzlepress-browser-") as directory:
         ),
         encoding="utf-8",
     )
+    # Another grid for one puzzle, and for every puzzle without an approval.
+    target = books / "redraw-demo"
+    target.mkdir()
+    shutil.copyfile(ROOT / "books/garden-demo/book.yaml", target / "book.yaml")
     target = books / "composer-demo"
     target.mkdir()
     shutil.copyfile(ROOT / "books/composition-demo/book.yaml", target / "book.yaml")

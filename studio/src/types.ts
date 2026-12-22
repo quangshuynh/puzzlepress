@@ -12,6 +12,8 @@ export interface Definition {
   bank: string;
   target_ids: string[];
   difficulty: string;
+  /** Another number draws another grid for the same words; absent means 0. */
+  variant?: number;
 }
 export interface Profile {
   id: string;
@@ -71,6 +73,8 @@ export interface Project {
     content: { items: string[] };
     output: { directory: string };
     word_search?: {
+      /** The rules every grid follows; absent means 1. */
+      generation_version?: number;
       banks: { id: string; entries: { id: string; display: string }[] }[];
       profiles: Profile[];
       puzzles: Definition[];
@@ -258,6 +262,19 @@ export interface Generation {
   };
   verification: Record<string, { valid: boolean; issues: Issue[] } | null>;
   solution_cells: Record<string, Record<string, Cell[]>>;
+}
+/** One puzzle as Python draws it for a variant, with its own checks. */
+export interface DrawnGrid {
+  variant: number;
+  result: PuzzleResult;
+  verification: { valid: boolean; issues: Issue[] } | null;
+  solution_cells: Record<string, Cell[]>;
+  findings: Finding[];
+}
+export interface GridComparison {
+  puzzle: string;
+  current: DrawnGrid;
+  candidate: DrawnGrid;
 }
 export interface PlanPuzzle {
   id: string;
@@ -1336,6 +1353,8 @@ export interface PuzzleReviewState {
   identity: string;
   state: ReviewState;
   recorded: RecordedReview | null;
+  /** What made a review stale. */
+  changed?: ('content' | 'grid')[];
 }
 export interface ReviewSummary {
   total: number;
