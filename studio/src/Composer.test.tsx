@@ -66,6 +66,36 @@ test('opens the saved book plan with sections, numbering, blanks and statistics'
   expect(screen.getByRole('link', { name: 'Book', current: 'page' })).toBeVisible();
 });
 
+test('a section takes several pages of text, each with a name of its own', async () => {
+  const calls = setup();
+  const user = userEvent.setup();
+  await status('Publication plan ready. Source has not changed.');
+  await user.click(screen.getByRole('button', { name: 'Add text page' }));
+  await user.click(screen.getByRole('button', { name: 'Add another text page' }));
+  // The second one gets no heading, so that a contents page never lists two alike.
+  expect(screen.getByLabelText('Text page 1 heading')).toHaveValue('About');
+  expect(screen.getByLabelText('Text page 2 heading')).toHaveValue('');
+  await user.type(screen.getByLabelText('Text page 2 heading'), 'Glossary');
+  await user.click(screen.getByRole('button', { name: 'Move Text page 2 up' }));
+  await user.click(screen.getByRole('button', { name: 'Add another page of instructions' }));
+  expect(screen.queryByRole('button', { name: 'Add notes page' })).not.toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Preview plan' }));
+  expect(await screen.findByRole('heading', { name: 'Unsaved draft plan' })).toBeVisible();
+  const draft = planCalls(calls).at(-1)!.body.source as typeof composed.source;
+  expect(draft.composition.back_matter.map((page) => page.title)).toEqual([
+    'Notes',
+    'Glossary',
+    'About',
+  ]);
+  expect(draft.composition.front_matter.map((page) => page.kind)).toEqual([
+    'title_page',
+    'copyright_page',
+    'instructions',
+    'instructions',
+  ]);
+});
+
 test('edits matter, policies and keyboard order, then previews and saves the draft', async () => {
   const calls = setup();
   const user = userEvent.setup();
@@ -96,8 +126,8 @@ test('edits matter, policies and keyboard order, then previews and saves the dra
   await user.click(screen.getByRole('radio', { name: /^Continuous/ }));
   await user.click(screen.getByRole('checkbox', { name: 'Front matter pages' }));
   await user.click(screen.getByRole('button', { name: 'Remove Notes page' }));
-  await user.click(screen.getByRole('button', { name: 'Add about page' }));
-  expect(screen.getByLabelText('About page text')).toHaveValue('');
+  await user.click(screen.getByRole('button', { name: 'Add text page' }));
+  expect(screen.getByLabelText('Text page text')).toHaveValue('');
 
   await user.click(screen.getByRole('button', { name: 'Preview plan' }));
   expect(await screen.findByRole('heading', { name: 'Unsaved draft plan' })).toBeVisible();

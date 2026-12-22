@@ -555,6 +555,44 @@ def test_roman_numbers():
     assert page.side is Side.VERSO
 
 
+def test_a_section_may_hold_several_pages_of_text(garden):
+    text = {"text": "Words."}
+    composition = {
+        **MINIMAL,
+        "front_matter": [
+            {"kind": "title_page"},
+            {"kind": "contents", "title": "Contents"},
+            {"kind": "instructions", "title": "How to Play", **text},
+            {"kind": "instructions", "title": "A Short History", **text},
+        ],
+        "back_matter": [
+            {"kind": "about", "title": "Glossary", **text},
+            {"kind": "about", "title": "Colophon", **text},
+        ],
+    }
+    result = plan(project_with(garden, composition))
+    pages = [p.matter.title for p in result.pages if p.matter and p.matter.text]
+    assert pages == ["How to Play", "A Short History", "Glossary", "Colophon"]
+    listed = next(p.contents for p in result.pages if p.contents)
+    assert [entry.title for entry in listed][-2:] == ["Glossary", "Colophon"]
+
+
+@pytest.mark.parametrize("kind", ["title_page", "copyright_page", "contents", "notes"])
+def test_other_pages_appear_once(garden, kind):
+    section = "back_matter" if kind == "notes" else "front_matter"
+    fields = {"copyright_page": {"text": "x"}, "contents": {"title": "C"}, "notes": {"title": "N"}}
+    pages = [{"kind": kind, **fields.get(kind, {})}] * 2
+    found = issues(composed(garden, {**MINIMAL, section: pages}))
+    assert (f"composition.{section}.1.kind", "duplicate_kind") in found
+
+
+def test_a_section_holds_a_bounded_number_of_pages(garden):
+    pages = [{"kind": "about", "title": f"Page {n}", "text": "x"} for n in range(9)]
+    assert not issues(composed(garden, {**MINIMAL, "back_matter": pages[:8]}))
+    found = issues(composed(garden, {**MINIMAL, "back_matter": pages}))
+    assert found == {("composition.back_matter", "count")}
+
+
 def test_matter_issue_paths_use_source_positions(garden):
     composition = {
         "front_matter": [{"kind": "bogus"}, {"kind": "title_page"}, {"kind": "title_page"}],

@@ -26,6 +26,10 @@ FRONT_MATTER_KINDS = (
     MatterKind.INSTRUCTIONS,
 )
 BACK_MATTER_KINDS = (MatterKind.ABOUT, MatterKind.NOTES)
+# Pages of the author's own text: a section may hold several, such as a glossary and a
+# note about the author. Every other kind appears once.
+TEXT_KINDS = (MatterKind.INSTRUCTIONS, MatterKind.ABOUT)
+MAX_MATTER_PAGES = 8  # In the front matter, and again in the back matter.
 # Fields each kind accepts, in addition to `kind`; all listed fields are required.
 MATTER_FIELDS: dict[MatterKind, tuple[str, ...]] = {
     MatterKind.TITLE_PAGE: (),

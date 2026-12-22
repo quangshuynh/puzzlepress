@@ -60,8 +60,10 @@ composition:
 | `about` | back | `title`, `text` |
 | `notes` | back | `title` (a page reserved for reader notes) |
 
-Each kind appears at most once and only in its section. A title page must be
-first. Titles are single-line text of 1..200 characters. Body text is 1..2,000
+Each kind belongs to its section. Pages of text (`instructions`, `about`) may appear
+several times, for a short history before the rules or a glossary and a colophon at the
+end; every other kind appears at most once. A section holds up to 8 pages. A title page
+must be first. Titles are single-line text of 1..200 characters. Body text is 1..2,000
 characters of plain text; line breaks are kept, other control characters are
 rejected, edges are trimmed. There is no rich text or markup.
 

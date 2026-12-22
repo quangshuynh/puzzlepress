@@ -10,8 +10,10 @@ from .composition import (
     MATTER_FIELDS,
     MAX_DIVIDER_QUOTE,
     MAX_DIVIDER_TEXT,
+    MAX_MATTER_PAGES,
     NO_SOLUTIONS,
     SOLUTIONS_PER_PAGE,
+    TEXT_KINDS,
     ArtworkPolicy,
     Composition,
     DividerPolicy,
@@ -211,7 +213,7 @@ def _matter(
 ) -> list[MatterItem]:
     items: list[MatterItem] = []
     seen: set[MatterKind] = set()
-    for i, entry in enumerate(reader.sequence(raw, path, len(kinds), 0)):
+    for i, entry in enumerate(reader.sequence(raw, path, MAX_MATTER_PAGES, 0, "pages")):
         item_path = f"{path}.{i}"
         if not isinstance(entry, dict):
             reader.mapping(entry, item_path, set())
@@ -228,7 +230,7 @@ def _matter(
         kind = MatterKind(raw_kind)
         fields = MATTER_FIELDS[kind]
         data = reader.mapping(entry, item_path, {"kind", *fields})
-        if kind in seen:
+        if kind in seen and kind not in TEXT_KINDS:
             reader.issue(f"{item_path}.kind", "duplicate_kind", f"Only one {kind.value} page.")
         seen.add(kind)
         if kind is MatterKind.TITLE_PAGE and i:

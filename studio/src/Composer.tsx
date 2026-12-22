@@ -176,6 +176,20 @@ function RunningHeads({
   );
 }
 
+/** Pages of the author's own text: a section may hold several of them. */
+const AGAIN: Record<string, string> = {
+  instructions: 'Add another page of instructions',
+  about: 'Add another text page',
+};
+
+/** Tells two pages of one kind apart: "Text page 2". */
+function matterName(items: MatterItem[], at: number): string {
+  const { kind } = items[at];
+  const alike = items.filter((item) => item.kind === kind).length > 1;
+  const number = items.slice(0, at + 1).filter((item) => item.kind === kind).length;
+  return alike ? `${pageName(kind)} ${number}` : pageName(kind);
+}
+
 /** The list with a new page where such a page usually stands: the title page first,
  * a contents page after the title and copyright pages, anything else last. */
 function withPage(items: MatterItem[], page: MatterItem): MatterItem[] {
@@ -214,7 +228,11 @@ export function MatterList({
   /** Where the book details are edited, when not here (coloring books: Settings). */
   settings?: string;
 }) {
-  const missing = kinds.filter((kind) => !items.some((item) => item.kind === kind));
+  const has = (kind: string) => items.some((item) => item.kind === kind);
+  const offered = kinds.filter((kind) => !has(kind) || kind in AGAIN);
+  // Another page of a kind starts without a heading, so that no two are alike.
+  const add = (kind: string) =>
+    onChange(withPage(items, has(kind) ? { ...make(kind), title: '', text: '' } : make(kind)));
   return (
     <>
       <FieldErrors id={path} issues={issues.filter((i) => i.path === path)} />
@@ -222,7 +240,7 @@ export function MatterList({
       <ol className="matter-list">
         {items.map((item, i) => {
           const at = `${path}.${i}`;
-          const name = pageName(item.kind);
+          const name = matterName(items, i);
           const update = (patch: Partial<MatterItem>) =>
             onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
           const book = (key: 'subtitle' | 'author' | 'imprint', label: string) => (
@@ -321,11 +339,11 @@ export function MatterList({
           );
         })}
       </ol>
-      {missing.length > 0 && (
+      {offered.length > 0 && (
         <div className="editor-actions">
-          {missing.map((kind) => (
-            <button type="button" key={kind} onClick={() => onChange(withPage(items, make(kind)))}>
-              Add {pageName(kind).toLowerCase()}
+          {offered.map((kind) => (
+            <button type="button" key={kind} onClick={() => add(kind)}>
+              {has(kind) ? AGAIN[kind] : `Add ${pageName(kind).toLowerCase()}`}
             </button>
           ))}
         </div>

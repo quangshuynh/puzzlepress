@@ -4,7 +4,7 @@ const PAGE_NAMES: Record<string, string> = {
   copyright_page: 'Copyright page',
   contents: 'Contents page',
   instructions: 'Instructions',
-  about: 'About page',
+  about: 'Text page',
   notes: 'Notes page',
   divider: 'Divider',
   puzzle: 'Puzzle',
