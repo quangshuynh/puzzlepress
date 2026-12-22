@@ -5,6 +5,8 @@ import { App } from './App';
 import projectData from './fixtures/project.json';
 import generated from './fixtures/generation.json';
 
+const GRID = { name: /rows and \d+ columns/ };
+
 // Book details (title, language) are edited in Settings; the editor links there.
 function setup(fail?: string, page = 'edit', project = projectData) {
   let saved = structuredClone(project);
@@ -112,7 +114,7 @@ test('loads, edits, validates, previews and saves authoritative returned state',
   ).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Preview draft' }));
   expect(await screen.findByText('Unsaved draft preview')).toBeVisible();
-  expect(screen.getByRole('table')).toBeVisible();
+  expect(screen.getByRole('table', GRID)).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Whole-book quality' }));
   expect(screen.getByText('No target words are shared between definitions.')).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -250,10 +252,11 @@ test('word editing, target ordering, puzzle management and shared profile select
   await user.click(screen.getByRole('button', { name: 'Add word' }));
   const count = projectData.source.word_search.banks[0].entries.length + 1;
   fireEvent.change(screen.getByLabelText(`Word ${count}`), { target: { value: 'BUD' } });
-  await user.selectOptions(screen.getByLabelText(/Add a target from/), 'word-1');
+  await user.click(screen.getByText('Choose words from garden'));
+  await user.click(screen.getByRole('checkbox', { name: 'BUD' }));
   await user.click(screen.getByRole('button', { name: 'Add puzzle' }));
   expect(screen.getByLabelText('Puzzle ID')).toHaveValue('puzzle-1');
-  await user.click(screen.getByRole('button', { name: 'Move puzzle 3 up' }));
+  await user.click(screen.getByRole('button', { name: 'Move puzzle 2 down' }));
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   await user.click(screen.getByRole('button', { name: 'Remove puzzle' }));
   await user.click(screen.getByRole('button', { name: 'Validate draft' }));
@@ -299,9 +302,9 @@ test('structured validation is associated with the input and edits invalidate ol
   fireEvent.change(title, { target: { value: 'Repaired' } });
   expect(title).not.toHaveAttribute('aria-invalid');
   await user.click(screen.getByRole('button', { name: 'Preview draft' }));
-  await screen.findByRole('table');
+  await screen.findByRole('table', GRID);
   fireEvent.change(title, { target: { value: 'Newer draft' } });
-  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByRole('table', GRID)).not.toBeInTheDocument();
 });
 
 test('draft survives project tabs, blocks leaving and warns on browser unload', async () => {

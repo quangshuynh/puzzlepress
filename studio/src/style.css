@@ -3502,6 +3502,146 @@ summary:hover {
   }
 }
 
+/* The book's puzzles by theme and level: every number lists the puzzles it counts. */
+.book-mix {
+  margin: 8px 0;
+}
+.book-mix > summary {
+  padding: 8px 0;
+  font-size: 13px;
+}
+.mix-scroll {
+  overflow-x: auto;
+}
+.mix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.mix-table th,
+.mix-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.mix-table th {
+  font-weight: 600;
+}
+.mix-table tr > :first-child {
+  min-width: 112px;
+  padding-left: 0;
+  text-align: left;
+}
+.mix-table thead th {
+  vertical-align: bottom;
+}
+/* In line with the numbers, which are buttons with a border and padding of their own. */
+.mix-table thead th:not(:first-child) {
+  padding-right: 15px;
+}
+.mix-table thead small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.mix-table tbody th {
+  font-weight: 500;
+}
+.editor .mix-table button {
+  min-width: 36px;
+  min-height: 32px;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+.editor .mix-table td:not(.mix-order) button {
+  border-color: transparent;
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+.editor .mix-table td:not(.mix-order) button:hover {
+  border-color: var(--green);
+}
+.mix-table td > .muted {
+  padding-right: 9px;
+}
+.mix-order {
+  white-space: nowrap;
+}
+.mix-order button + button {
+  margin-left: 4px;
+}
+.mix-advice {
+  margin-top: 12px;
+}
+.mix-advice p {
+  margin: 0 0 8px;
+}
+
+/* One change to all the puzzles the navigator lists. */
+.change-listed {
+  margin-top: 4px;
+}
+.change-listed summary {
+  padding: 4px 0;
+}
+.change-listed label {
+  display: block;
+  margin: 4px 0 2px;
+  font-size: 12px;
+}
+.editor .change-listed input,
+.editor .change-listed select {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.change-listed button {
+  margin-top: 8px;
+}
+.navigator-status:empty {
+  display: none;
+}
+
+.word-picker summary,
+.editor-settings .add-words summary {
+  padding: 8px 0;
+  font-size: 13px;
+  font-weight: 550;
+}
+.word-picker fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 14px;
+  max-height: 300px;
+  margin: 0 0 12px;
+  padding: 0 0 4px;
+  border: 0;
+  overflow-y: auto;
+}
+.word-picker label {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+.word-picker input {
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--green);
+}
+.word-picker small {
+  grid-column: 2;
+  color: var(--muted);
+  line-height: 1.2;
+}
+
 /* Puzzles: a filterable navigator, one puzzle's fields and its preview side by side. */
 .editor-layout {
   margin-top: 4px;

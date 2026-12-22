@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { request } from './api';
 import type { Draft } from './draft';
-import { Field, SelectField, type Content, type Source } from './editor-fields';
+import { counted, Field, SelectField, type Content, type Source } from './editor-fields';
 import { LetterGrid } from './Puzzles';
 import type { Definition, DrawnGrid, GridComparison } from './types';
 import { Findings, Issues, Status } from './ui';
@@ -196,8 +196,6 @@ const RULES: [string, string][] = [
   ['1', 'Version 1: the original rules'],
   ['2', 'Version 2: one place per word, directions spread evenly'],
 ];
-
-const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 // What every grid depends on: the shared seed, the grid rules and redrawing in bulk.
 export function WholeBookGrids({

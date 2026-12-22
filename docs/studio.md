@@ -119,12 +119,26 @@ is no autosave. Conflicts and failures keep the draft (see below).
    selected puzzle's fields are rendered, so a 60- or 100-puzzle book stays fast.
    Puzzles with validation issues or preview findings carry a marker, and the
    selected puzzle's findings from the last preview appear above its fields. Edit a
-   puzzle's title, ID or theme, select its bank and difficulty profile, and add,
-   remove or reorder its words. Saving keeps the puzzle you had open.
-3. **Word banks** shows the bank the open puzzle uses; another bank can be picked
-   there. Edit entry IDs and display text, add entries or deliberately remove them.
-   Bank changes affect every puzzle that uses the bank. Renaming or removing entry
-   IDs does not silently repair references; validation names the ones to fix.
+   puzzle's title, ID or theme, and select its bank and difficulty profile. Saving
+   keeps the puzzle you had open. **Change the N listed** gives every puzzle the
+   filters leave a new theme, a new level or both.
+
+   **Themes and levels** counts the puzzles of each theme at each level; a number
+   lists the puzzles it counts. Themes move up and down as a whole. Where a theme's
+   puzzles stand apart, or its levels are out of order, one button puts them
+   together or in order. Reordering changes page numbers, never a grid.
+3. **Choose words from** lists the puzzle's bank with a tick for each word it hides
+   and the other puzzles that use it; **Add N unused words** fills the puzzle to the
+   usual count of its level with words no puzzle has yet. After a change of bank the
+   selection stays, and one button removes the words the new bank lacks.
+
+   **Word banks** shows the bank the open puzzle uses; another bank can be picked
+   there. **Add several words** takes a pasted list, one word per line, makes an ID
+   for each and names the words the bank already has. **New bank** adds one, a new
+   **Bank name** takes its puzzles along, and a bank no puzzle uses can be removed.
+   Edit entry IDs and display text, add entries or deliberately remove them. Bank
+   changes affect every puzzle that uses the bank. Renaming or removing entry IDs
+   does not silently repair references; validation names the ones to fix.
 4. **Try another grid** draws the open puzzle again with the same words. The grid in
    the book and the new one appear side by side, each verified by Python and with
    its own findings and the number of words per direction; **Show words** marks the
@@ -132,12 +146,14 @@ is no autosave. Conflicts and failures keep the draft (see below).
    (no other puzzle changes), **Try another** draws the next one and **Keep the
    current grid** changes nothing.
 5. Add, remove or reorder puzzle definitions (**Move up**, **Move down** and
-   **Remove puzzle** act on the selected puzzle). New IDs are the first unused
-   `puzzle-N`; entries use `word-N`. No randomness or clock data is introduced.
+   **Remove puzzle** act on the selected puzzle). **Add puzzle** puts one after the
+   open puzzle, with the same theme, bank and level. New IDs are the first unused
+   `puzzle-N`; single entries use `word-N`. No randomness or clock data is introduced.
    Changing a puzzle ID changes its derived seed; reordering puzzles preserves
    their individual seeds and grids.
-6. Expand **Profile settings** to edit the selected shared profile's dimensions,
-   directions and work limits. Names are authored settings, not calibrated scores.
+6. Expand **Profile settings** to edit the selected shared profile's name,
+   dimensions, directions and work limits, or to start a new profile as a copy of it.
+   Names are authored settings, not calibrated scores.
    Quality policy exposes maximum reuse and the prohibited-word list. Similarity
    thresholds and other unexposed schema values are retained in the draft.
 7. **Grids for the whole book**, at the end of the form, holds what every grid
@@ -628,6 +644,8 @@ px) are in [images/authoring](images/authoring/) from `e2e/authoring.spec.ts`.
 
 Actual captures from disposable projects:
 [editor](images/studio/editor.png), [word editing](images/studio/word-editing.png),
+[choosing words](images/studio/word-picker.png),
+[themes and levels](images/studio/themes-and-levels.png), [another grid](images/studio/redraw.png),
 [draft solution](images/studio/draft-preview.png), [quality](images/studio/editor-quality.png),
 [validation](images/studio/editor-validation.png), [conflict](images/studio/editor-conflict.png),
 and [1440](images/studio/editor-1440.png), [1024](images/studio/editor-1024.png),

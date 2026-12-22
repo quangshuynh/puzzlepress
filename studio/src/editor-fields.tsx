@@ -4,6 +4,9 @@ import type { Issue, Project } from './types';
 export type Source = NonNullable<Project['source']>;
 export type Content = NonNullable<Source['word_search']>;
 
+/** "1 puzzle", "2 puzzles". */
+export const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
 export function matchIssues(issues: Issue[], path: string) {
   return issues.filter((i) => i.path === path || i.path.startsWith(path + '.'));
 }
