@@ -9,7 +9,7 @@ import hashlib
 import json
 import math
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ..batch import BatchReport, puzzle_digest
 from ..cover_config import Crop
@@ -53,6 +53,7 @@ from .geometry import (
 from .images import NO_PHOTOS, InteriorPhotos, place_photo
 from .issues import InteriorError, LayoutIssue
 from .model import (
+    EPSILON,
     Anchor,
     Box,
     Element,
@@ -65,6 +66,7 @@ from .model import (
     Polygon,
     Rule,
     SolutionMark,
+    TextLine,
 )
 from .spec import KDP, FolioPlacement, PrintSpecification, to_inches, validate_print_spec
 from .text import text_line, wrap_text
@@ -108,6 +110,7 @@ BANNER_PAD_Y = 7.0
 BANNER_RADIUS = 6.0
 BANNER_RULE = 2.0  # The heavy rule of a `rule` banner.
 OUTLINE_STROKE = 1.25
+FOLIO_RULE = 24.0  # The short rule above a page number.
 PAGE_FRAME_PAD = 14.0  # Content keeps this far inside a page frame's stroke.
 PAGE_FRAME_RADIUS = 10.0
 MOTIF_HEIGHT = {
@@ -458,6 +461,7 @@ def layout_interior(
             ),
         )
     density = solution_template(largest) if largest else 1
+    padded = _frame_crosses_dividers(plan, spec, design, photos)
     unreadable = _unreadable_solutions(plan, puzzles, spec, design, density) if largest else None
     # Spreads put each word list on its own page, facing a grid-only page.
     spread = {p.puzzle.id for p in plan.pages if p.kind is PageKind.PUZZLE_WORDS and p.puzzle}
@@ -474,7 +478,7 @@ def layout_interior(
             page, puzzles, plan, density, unreadable is not None
         ),
         PageKind.BLANK: lambda page: None,
-        PageKind.DIVIDER: _divider_page,
+        PageKind.DIVIDER: lambda page: _divider_page(page, padded),
     }
     pages: list[PhysicalPage] = []
     issues: list[LayoutIssue] = [] if unreadable is None else [unreadable]
@@ -687,8 +691,11 @@ def _folio(page: _Page) -> None:
     text = page.elements[-1].bounds
     if style == FolioStyle.RULE.value:
         y = text.top + 4.0
-        middle = text.x + text.width / 2
-        _rule(page, "folio_rule", middle - 12, middle + 12, y, _stroke_gray(look.accent_gray))
+        start = text.x + text.width / 2 - FOLIO_RULE / 2
+        if placement is not FolioPlacement.CENTER:
+            # Centred on a short number at the outer edge, the rule would leave the live area.
+            start = content.right - FOLIO_RULE if page.frame.recto else content.x
+        _rule(page, "folio_rule", start, start + FOLIO_RULE, y, _stroke_gray(look.accent_gray))
         return
     box = Box(
         text.x - 4.0,
@@ -1574,16 +1581,32 @@ def _panel(
     fill = None if tint <= 0 else 1 - tint / 100
     panel = Panel(role, box, fill, 0.0 if stroke else None, FRAME_STROKE if stroke else 0.0)
     page.elements.append(panel)
-    trim = page.frame.trim
+    _note_heavy_ink(page, panel, tint)
+    return panel
+
+
+def _note_heavy_ink(page: _Page, panel: Panel, tint: int) -> None:
+    trim, box = page.frame.trim, panel.box
     share = box.width * box.height / (trim.width * trim.height)
     if tint >= HEAVY_TINT and share >= HEAVY_SHARE:
         page.warn(
             "heavy_ink_coverage",
             f"A {tint}% black block covers {share:.0%} of the page; heavy ink can show "
             "through thin paper and darken facing pages.",
-            role,
+            panel.role,
         )
-    return panel
+
+
+def _grown(page: _Page, panel: Panel, bottom: float, tint: int) -> Panel:
+    """The block made taller, down to `bottom`, for text its usual height cannot hold."""
+    box = Box(panel.box.x, bottom, panel.box.width, panel.box.top - bottom)
+    taller = replace(panel, box=box)
+    page.elements[page.elements.index(panel)] = taller
+    page.warnings[:] = [
+        w for w in page.warnings if (w.code, w.region) != ("heavy_ink_coverage", panel.role)
+    ]
+    _note_heavy_ink(page, taller, tint)
+    return taller
 
 
 def _image(page: _Page, role: str, box: Box, sha256: str, crop: Crop) -> None:
@@ -1732,12 +1755,14 @@ def _styled_title_page(page: _Page, layout: TitleLayout) -> None:
         )
     if panel is not None and panel.fill_gray is not None and layout is TitleLayout.COLOR_BLOCK:
         if bottom < panel.box.y + PANEL_PAD - 1e-6:
-            page.issue(
-                "text_overflow",
-                "The title and subtitle do not fit the tinted block.",
-                region="title_block",
-            )
-            return
+            if bottom - PANEL_PAD < body.y:
+                page.issue(
+                    "text_overflow",
+                    "The title and subtitle do not fit the tinted block.",
+                    region="title_block",
+                )
+                return
+            bottom = _grown(page, panel, bottom - PANEL_PAD, d.title_tint).box.y
         text_gray = 0.0  # The author and imprint sit on paper below the block.
     floor = _imprint_floor(
         page, anchor, floor_measure, text_gray if layout is TitleLayout.FRAMED else 0.0
@@ -1777,8 +1802,33 @@ def _styled_title_page(page: _Page, layout: TitleLayout) -> None:
     page.require_within("title_page", bottom, floor, body.top - floor)
 
 
-def _divider_page(page: _Page) -> None:
-    """A theme divider: its title, the author's description and quote, if any."""
+def _frame_crosses_dividers(
+    plan: PublicationPlan, spec: PrintSpecification, design: InteriorDesign, photos: InteriorPhotos
+) -> bool:
+    """Whether the frame of a framed divider would run through its text at the usual measure.
+
+    One answer for the whole book, so that all its dividers look alike.
+    """
+    if design.divider_layout != DividerLayout.FRAMED.value:
+        return False
+    for entry in plan.pages:
+        if entry.divider is None:
+            continue
+        page = _Page(spec, entry, entry.index, page_frame(spec, entry.index), design, photos)
+        _divider_page(page, padded=False)
+        (frame,) = (e for e in page.elements if isinstance(e, Panel))
+        inner = frame.box.expanded(-FRAME_STROKE / 2)
+        lines = [e.bounds for e in page.elements if isinstance(e, TextLine)]
+        if any(b.x < inner.x - EPSILON or b.right > inner.right + EPSILON for b in lines):
+            return True
+    return False
+
+
+def _divider_page(page: _Page, padded: bool = False) -> None:
+    """A theme divider: its title, the author's description and quote, if any.
+
+    `padded` keeps text well inside a frame that the usual measure would cross.
+    """
     divider = page.plan_page.divider
     assert divider is not None
     t, d, body = page.spec.typography, page.design, page.body
@@ -1813,6 +1863,9 @@ def _divider_page(page: _Page) -> None:
         )
         panel = _panel(page, "divider_frame", frame, d.divider_tint, stroke=True)
         text_gray = _text_gray(panel.fill_gray)
+        if padded:
+            width = min(measure.width, frame.width - 2 * PANEL_PAD)
+            measure = Box(page.center_x - width / 2, measure.y, width, measure.height)
     bottom = page.block(
         "divider_title",
         divider.title,
@@ -1844,12 +1897,7 @@ def _divider_page(page: _Page) -> None:
     if layout is DividerLayout.BAND:
         assert panel is not None
         if bottom < panel.box.y + 12:
-            page.issue(
-                "text_overflow",
-                "The divider title does not fit its band.",
-                region="divider_band",
-            )
-            return
+            panel = _grown(page, panel, bottom - 12, d.divider_tint or 85)
         bottom = panel.box.y - 30
         text_gray = 0.0
     floor = body.y + (FRAME_INSET + PANEL_PAD if layout is DividerLayout.FRAMED else 0.0)

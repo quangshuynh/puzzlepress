@@ -14,6 +14,7 @@ from .engine import page_count_checks
 from .geometry import page_frame
 from .issues import LayoutIssue
 from .model import (
+    EPSILON,
     Box,
     Element,
     ImageBlock,
@@ -26,9 +27,6 @@ from .model import (
     TextLine,
 )
 from .spec import KDP
-
-# Containment tolerance in points (far below any visible distance).
-EPSILON = 0.01
 
 
 def validate_layout(

@@ -61,10 +61,19 @@ from .engine import (
 )
 from .geometry import page_frame
 from .issues import InteriorError, LayoutIssue
-from .model import Box, ImageBlock, ImageEncoding, InteriorLayout, PageFrame, Panel, PhysicalPage
+from .model import (
+    EPSILON,
+    Box,
+    ImageBlock,
+    ImageEncoding,
+    InteriorLayout,
+    PageFrame,
+    Panel,
+    PhysicalPage,
+)
 from .render import LosslessImage
 from .spec import PrintSpecification, validate_print_spec
-from .validation import EPSILON, validate_layout
+from .validation import validate_layout
 
 # 1: contain-fit, centred art in the body above the folio band; thin (1 pt) and
 # double (1.5 + 0.75 pt) borders; deflate level coloring.content.DEFLATE_LEVEL.
