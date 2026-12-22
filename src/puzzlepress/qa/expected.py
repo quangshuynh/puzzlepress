@@ -66,6 +66,7 @@ class ExpectedPage:
     reason: str = ""  # Why a blank page is there: "so that ..." or "as ...".
     lists: tuple[tuple[str, int], ...] = ()  # A contents page's parts, with the PDF page of each.
     head: str | None = None  # The running head at the top of the page.
+    explains: bool = False  # Whether it tells the reader how to play.
 
 
 @dataclass(frozen=True)
@@ -111,6 +112,7 @@ class _Unit:
     begins: str | None = None  # The part of the book that starts here, as a reader knows it.
     contents: bool = False  # Lists the parts that begin after it.
     within: str | None = None  # The part its running head can name; None: it never has one.
+    explains: bool = False
 
 
 def search_form(word: str) -> str:
@@ -176,7 +178,8 @@ def _matter(item: MatterItem, project: Project, part: _Part) -> _Unit:
     if item.kind is MatterKind.CONTENTS:
         return _Unit(part, Kind.MATTER, "the contents page", texts, contents=True)
     name = "the copyright page" if item.title is None else f"“{item.title}”"
-    return _Unit(part, Kind.MATTER, name, texts, begins=item.title)
+    explains = item.kind is MatterKind.INSTRUCTIONS
+    return _Unit(part, Kind.MATTER, name, texts, begins=item.title, explains=explains)
 
 
 def _puzzle_units(
@@ -356,6 +359,7 @@ def _paginate(
             unit.reason,
             tuple(part for part in parts if part[1] > number) if unit.contents else (),
             head(number, unit),
+            unit.explains,
         )
         for number, unit in enumerate(placed, start=1)
     )

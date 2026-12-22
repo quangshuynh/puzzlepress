@@ -28,7 +28,7 @@ look: a `book.yaml` field, physical interior pages (Studio links to
 
 | Category | Code | Priority | What |
 | --- | --- | --- | --- |
-| Listing | `claim_mismatch` | high | The title, subtitle, `book.description`, KDP description or cover text states a number of levels, parts (dividers) or puzzles the book does not have. Partial counts ("the last two parts") and "one" are not counts. |
+| Listing | `claim_mismatch` | high | The title, subtitle, `book.description`, KDP description or cover text states a number of levels, parts (dividers) or puzzles the book does not have. Partial counts ("the last two parts") and "one" are not counts, and a text with the right total may also count a level or a theme. |
 | Listing | `theme_count_differs` | medium | A stated number of themes matches neither the distinct puzzle theme labels nor their bases ("Engines · Warm-up" counts as "Engines"). |
 | Listing | `keyword_slots_unused` | medium | Fewer than KDP's seven keywords. |
 | Listing | `keyword_repeats_metadata` | medium / low | Every (medium) or at least half (low) of a keyword's words already appear in the title, subtitle, contributors or categories; KDP asks keywords to avoid them. |

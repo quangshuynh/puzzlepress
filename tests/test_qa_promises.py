@@ -1,6 +1,7 @@
 """What a book's own pages promise, held against what they print."""
 
 import pytest
+from helpers import demo_variant
 from qa_helpers import changed, interior, problems, quality, small_book, small_interior
 
 from puzzlepress.publishing.text import puzzle_claims
@@ -41,6 +42,93 @@ def notes(text, **changes):
 )
 def test_promises_the_book_keeps_pass(text):
     assert notes(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Gentle: one puzzle in each part. Words read across and down.",
+        "First the gentle grids. Their words read across and down, and each puzzle has 3 words.",
+        "The 10 x 8 grids are for beginners. Words read across and down.",
+        "Look for the varied grids. Words run in 6 directions.",
+    ],
+)
+def test_a_paragraph_about_some_puzzles_is_held_against_those(text):
+    assert notes(text) == []
+
+
+def test_each_level_may_have_its_own_paragraph():
+    def mutate(data):
+        content = data["word_search"]
+        for puzzle in content["puzzles"]:
+            if puzzle["difficulty"] == "varied":
+                unused = [e["id"] for e in content["banks"][0]["entries"]]
+                puzzle["target_ids"].append(
+                    next(word for word in unused if word not in puzzle["target_ids"])
+                )
+        data["composition"]["front_matter"][2]["text"] = (
+            "Gentle: one in each part. Each puzzle has 3 words, across or down.\n\n"
+            "Varied: one in each part. Each puzzle has 4 words, backwards too.\n\n"
+            "Each puzzle has 5 words."
+        )
+
+    project = changed(small_book(), mutate)
+    assert problems(quality(interior(project), project), "promises") == [
+        (3, "“5 words”, but puzzle 1 has 3.")
+    ]
+
+
+def test_a_claim_no_reading_makes_true_is_still_a_warning():
+    assert notes("The 10 x 8 grids come first. Words run in all eight directions.") == [
+        (
+            3,
+            "“all eight directions”, but the words here run in only 6: right, left, down, up, "
+            "down-right and up-left.",
+        )
+    ]
+    # Another paragraph is about something else.
+    assert notes("The 10 x 8 grids come first.\nWords read across and down.") == [
+        (
+            3,
+            "“across and down”, but some words also run diagonally and backwards. "
+            "Puzzle 2 has one.",
+        )
+    ]
+
+
+def test_the_puzzles_of_one_level_in_one_part_may_be_counted():
+    def mutate(data):
+        for number, puzzle in enumerate(data["word_search"]["puzzles"]):
+            puzzle["theme"] = "Shore" if number < 6 else "Harbour"
+        data["composition"]["front_matter"][2]["text"] = (
+            "Every part opens gently: three puzzles are 10 x 8. Five puzzles are not."
+        )
+
+    project = demo_variant(mutate, puzzles=12)
+    assert problems(quality(interior(project), project), "promises") == [
+        (3, "“Five puzzles”, but the book has 12 puzzles.")
+    ]
+
+
+@pytest.mark.parametrize(
+    ("text", "found"),
+    [
+        ("A compositor reads type upside down and from left to right.", []),
+        (
+            "In this part words run across and down.",
+            [
+                (
+                    5,
+                    "“across and down”, but some words also run diagonally and backwards. "
+                    "Puzzle 2 has one.",
+                )
+            ],
+        ),
+    ],
+)
+def test_an_introduction_promises_directions_only_for_words_to_find(text, found):
+    project = small_book(composition__puzzles__dividers__themes__0__text=text)
+    assert problems(quality(interior(project), project), "promises") == found
 
 
 def test_a_wrong_page_for_the_answers_is_an_error():

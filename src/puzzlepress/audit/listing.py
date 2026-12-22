@@ -88,10 +88,12 @@ def _claims(project: Project, facts: BookFacts) -> list[Recommendation]:
                     )
         # The publishing ruleset already checks counts in the KDP description.
         if path != "publishing.description":
-            if facts.puzzles is not None:
-                for phrase, number in text.whole_claims(value, text.puzzle_claims(value)):
-                    if number != facts.puzzles:
-                        mismatches.append(f"'{phrase}' but the book has {facts.puzzles} puzzles")
+            if facts.puzzles is not None and project.word_search is not None:
+                pairs = [(p.difficulty, p.theme) for p in project.word_search.puzzles]
+                mismatches += [
+                    f"'{phrase}' but the book has {facts.puzzles} puzzles"
+                    for phrase, _ in text.miscounts(value, facts.puzzles, pairs)
+                ]
             if facts.drawings is not None:
                 for phrase, number in text.whole_claims(value, text.drawing_claims(value)):
                     if number != facts.drawings:

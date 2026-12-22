@@ -7,6 +7,8 @@ invisible characters) feed errors. Nothing here rewrites the author's text.
 """
 
 import re
+from collections import Counter
+from collections.abc import Iterable
 
 PLACEHOLDERS = {"unknown", "n/a", "na", "blank", "none", "null", "not applicable"}
 TAG = re.compile(r"<\s*/?\s*[A-Za-z][^<>]*>")
@@ -229,6 +231,27 @@ def whole_claims(text: str, claims: list[tuple[str, int]]) -> list[tuple[str, in
             continue
         kept.append((phrase, number))
     return kept
+
+
+def part_counts(parts: Iterable[tuple[str, str]]) -> frozenset[int]:
+    """How many puzzles one level, one theme, or one level of a theme has. `parts` names the
+    level and the theme of every puzzle."""
+    pairs = tuple(parts)
+    levels, themes = Counter(level for level, _ in pairs), Counter(theme for _, theme in pairs)
+    return frozenset([*levels.values(), *themes.values(), *Counter(pairs).values()])
+
+
+def miscounts(text: str, total: int, parts: Iterable[tuple[str, str]]) -> list[tuple[str, int]]:
+    """The puzzle counts in `text` that are not true of the book.
+
+    A text that gives the right total may count parts of the book as well ("48 puzzles, with
+    three easy puzzles in every part").
+    """
+    claims = whole_claims(text, puzzle_claims(text))
+    true = {total}
+    if any(number == total for _, number in claims):
+        true |= part_counts(parts)
+    return [(phrase, number) for phrase, number in claims if number not in true]
 
 
 def count_claims(text: str, nouns: str) -> list[tuple[str, int]]:

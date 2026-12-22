@@ -49,7 +49,7 @@ and names the Studio page and `book.yaml` field where there is one.
 | | Page references | Puzzle-to-answer, answer-to-puzzle and contents-page numbers that lead elsewhere |
 | | Printed text | Titles, text and running heads that are missing, and text nobody wrote |
 | | Finished text | The starter puzzle's "replace before publishing"; placeholder text and notes to oneself (warning) |
-| | Promises in the text | Page numbers the text gets wrong; puzzle counts, grid sizes, word counts, directions, answers per page and "large print" that the book does not keep (warnings) |
+| | Promises in the text | Page numbers the text gets wrong; puzzle counts, grid sizes, word counts, directions, answers per page and "large print" that the book does not keep (warnings). A paragraph about one level or grid size is held against those puzzles |
 | Puzzles | Puzzles and answers | A puzzle or answer that is not printed |
 | | Word lists | Words missing from a printed list |
 | | Letter grids | Wrong size, missing letters, characters other than A to Z |

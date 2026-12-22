@@ -498,17 +498,19 @@ def _description(c: Collector, project: Project, config: PublishingConfig) -> No
         _drawing_claims(c, project, body, field)
         return
     words = project.word_search
-    puzzles = len(words.puzzles) if words else 0
-    for phrase, claimed in text.puzzle_claims(body):
-        if claimed != puzzles:
-            c.fail(
-                "description_claims",
-                f"'{phrase}' claims {claimed} puzzles; the book contains {puzzles}.",
-                field=field,
-                actual=claimed,
-                required=puzzles,
-                action="Correct the count; PuzzlePress never edits your description.",
-            )
+    parts = [(p.difficulty, p.theme) for p in words.puzzles] if words else []
+    puzzles = len(parts)
+    for phrase, claimed in text.miscounts(body, puzzles, parts):
+        c.fail(
+            "description_claims",
+            f"'{phrase}' claims {claimed} puzzles; the book contains {puzzles}.",
+            field=field,
+            actual=claimed,
+            required=puzzles,
+            action="Say how many puzzles the whole book has as well."
+            if claimed in text.part_counts(parts)
+            else "Correct the count; PuzzlePress never edits your description.",
+        )
     composition = project.composition
     omitted = composition is not None and composition.solutions.placement.value == "omit"
     mentioned = text.first(text.SOLUTIONS, body)

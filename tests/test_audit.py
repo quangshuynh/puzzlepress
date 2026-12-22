@@ -126,6 +126,22 @@ def test_partial_and_singular_counts_are_not_claims(description: str):
     assert "claim_mismatch" not in codes(listing_recommendations(project, FACTS, None))
 
 
+def test_a_text_with_the_right_total_may_count_its_parts_too():
+    def described(description: str) -> list[str]:
+        def mutate(data: dict) -> None:
+            data["book"]["description"] = description
+            for number, puzzle in enumerate(data["word_search"]["puzzles"]):
+                puzzle["theme"] = "Shore" if number < 6 else "Harbour"
+
+        facts = BookFacts(12, (2,), 2, None, None)
+        found = listing_recommendations(demo_variant(mutate, puzzles=12), facts, None)
+        return [r.evidence for r in found if r.code == "claim_mismatch"]
+
+    assert described("Twelve puzzles, with three gentle puzzles in every part.") == []
+    (evidence,) = described("Three gentle puzzles.")
+    assert "'Three gentle puzzles' but the book has 12 puzzles" in evidence
+
+
 def test_theme_counts_accept_level_suffixed_labels_and_only_question_otherwise():
     assert theme_base("Engines & Powertrains · Warm-up") == "engines & powertrains"
     assert theme_base("Pioneers — Challenge") == "pioneers"

@@ -111,7 +111,7 @@ required values, the action a person must take and the Studio area that fixes it
 | `description_markup` | error | Plain text: no angle brackets or HTML (PuzzlePress rule; KDP accepts a small HTML subset) |
 | `description_prohibited` | error | No URLs, emails, phone numbers, prices, review requests, emoji or invisible characters |
 | `description_review` | warning | Possible reviews or testimonials, promotional or time-sensitive wording, keyword stuffing |
-| `description_claims` | error | Puzzle counts in the description equal the book's puzzles; no mention of solutions the book omits |
+| `description_claims` | error | Puzzle counts in the description equal the book's puzzles; once it gives that total it may also count a level, a theme or a level of a theme. No mention of solutions the book omits |
 | `keywords_count` | error | At most 7 |
 | `keywords_format` | error | No quotation marks, HTML, Amazon program names or exact duplicates |
 | `keywords_review` | warning | Spacing/plural variants, subjective or time-sensitive words, generic words, repeats of title, contributors or categories |
