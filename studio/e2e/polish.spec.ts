@@ -256,7 +256,7 @@ test('rebuild: the stale banner explains, plans and reports confirmed results', 
   await page.goto(`/books/${KEY}/print`);
   const banner = page.locator('.stale-banner');
   await expect(banner.getByText('This interior is out of date.')).toBeVisible();
-  await expect(banner.getByText(/interior style was added/)).toBeVisible();
+  await expect(banner.getByText('The interior design changed.')).toBeVisible();
   // The plan comes from GET /production, which reruns interior and cover preflight
   // in Python: wait for that response (like /rebuild below) instead of racing it
   // against the default assertion timeout on slower machines.
