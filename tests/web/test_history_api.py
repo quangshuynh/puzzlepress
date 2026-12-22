@@ -25,7 +25,8 @@ def studio(tmp_path):
     book = books / "words" / "book.yaml"
     book.write_text(dump_project(load(data)), encoding="utf-8")
     composed_coloring_book(books / "colors", 2)
-    return TestClient(create_app(books, tmp_path / "frontend")), books
+    with TestClient(create_app(books, tmp_path / "frontend")) as client:
+        yield client, books
 
 
 def load(data):

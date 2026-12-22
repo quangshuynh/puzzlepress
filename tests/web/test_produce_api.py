@@ -12,7 +12,8 @@ import shutil
 import sys
 import time
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack
 from pathlib import Path
 
 import pytest
@@ -41,16 +42,25 @@ def library(tmp_path: Path) -> Path:
     return books
 
 
-def app(library: Path, tmp_path: Path) -> TestClient:
+@pytest.fixture
+def studio(tmp_path: Path) -> Iterator[Callable[..., TestClient]]:
+    """Opens Studio on a library. A client keeps one event loop for all its requests: these
+    tests ask often, and a loop per request, with two sockets each, can leave a busy
+    computer without any."""
     frontend = tmp_path / "frontend"
     frontend.mkdir(exist_ok=True)
     (frontend / "index.html").write_text("<!doctype html>", encoding="utf-8")
-    return TestClient(create_app(library, frontend))
+    with ExitStack() as clients:
+
+        def open_studio(library: Path, *options: Callable[..., object]) -> TestClient:
+            return clients.enter_context(TestClient(create_app(library, frontend, *options)))
+
+        yield open_studio
 
 
 @pytest.fixture
-def client(library: Path, tmp_path: Path) -> TestClient:
-    return app(library, tmp_path)
+def client(library: Path, studio: Callable[..., TestClient]) -> TestClient:
+    return studio(library)
 
 
 def harness(monkeypatch: pytest.MonkeyPatch, *options: str) -> None:
@@ -202,12 +212,14 @@ def test_word_search_jobs_produce_the_cli_files(client: TestClient) -> None:
     assert client.get("/api/projects/words/produce/package.zip").status_code == 404
 
 
-def test_the_package_zip_holds_the_verified_package(tmp_path: Path) -> None:
+def test_the_package_zip_holds_the_verified_package(
+    tmp_path: Path, studio: Callable[..., TestClient]
+) -> None:
     from tests.coloring_production import write_book
 
     books = tmp_path / "ready"
     write_book(books)  # SYNTHETIC decisions, in books/book.
-    ready = app(books, tmp_path)
+    ready = studio(books)
     start(ready, "book")
     status = finish(ready, "book", 300)
     assert status["run"]["state"] == "completed" and status["run"]["outcome"] == "ready"
@@ -309,10 +321,12 @@ def test_one_writer_per_release_and_independent_books(
 
 
 def test_jobs_beyond_the_worker_limit_wait_their_turn(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(producing, "default_workers", lambda: 1)
-    client = app(library, tmp_path)
+    client = studio(library)
     harness(monkeypatch, "--slow", "interior", "3")
     start(client, "colors")
     queued = start(client, "words")["run"]
@@ -322,10 +336,12 @@ def test_jobs_beyond_the_worker_limit_wait_their_turn(
 
 
 def test_a_queued_job_can_be_cancelled_before_it_starts(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(producing, "default_workers", lambda: 1)
-    client = app(library, tmp_path)
+    client = studio(library)
     harness(monkeypatch, "--slow", "interior", "3")
     start(client, "colors")
     start(client, "words")
@@ -418,14 +434,16 @@ def test_a_source_saved_after_the_request_is_refused_by_the_worker(
 
 
 def test_jobs_survive_a_studio_restart(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    first = app(library, tmp_path)
+    first = studio(library)
     harness(monkeypatch, "--slow", "duplicates", "30")
     job = start(first, "colors")["run"]["job_id"]
     at_step(first, "colors", "duplicates")
     # A new Studio process: no memory of the job, only its record and the lock.
-    second = app(library, tmp_path)
+    second = studio(library)
     seen = second.get("/api/projects/colors/produce").json()["run"]
     assert seen["job_id"] == job and seen["state"] == "running" and seen["step"] == "duplicates"
     refused = second.post(
@@ -437,11 +455,13 @@ def test_jobs_survive_a_studio_restart(
 
 
 def test_a_job_whose_worker_is_gone_is_interrupted_after_a_restart(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from puzzlepress.project import load_project
 
-    client = app(library, tmp_path)
+    client = studio(library)
     release = release_folder(library / "colors")
     spec = jobs.JobSpec(
         jobs.new_job_id(),
@@ -614,12 +634,14 @@ def test_two_workers_racing_for_one_release_never_both_write(library: Path) -> N
 
 
 def test_a_second_studio_waits_for_a_job_another_one_is_starting(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    first = app(library, tmp_path)
+    first = studio(library)
     harness(monkeypatch, "--hold", "4")  # The worker takes 4 s to report anything.
     start(first, "colors")
-    second = app(library, tmp_path)
+    second = studio(library)
     seen = second.get("/api/projects/colors/produce/job").json()["run"]
     assert seen["state"] == "queued"  # Not called interrupted while it may be starting.
     refused = second.post(
@@ -630,11 +652,13 @@ def test_a_second_studio_waits_for_a_job_another_one_is_starting(
 
 
 def test_a_starting_job_whose_worker_never_came_is_interrupted_after_the_grace(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from puzzlepress.project import load_project
 
-    client = app(library, tmp_path)
+    client = studio(library)
     book = library / "colors"
     spec = jobs.JobSpec(
         jobs.new_job_id(),
@@ -655,15 +679,14 @@ def test_a_starting_job_whose_worker_never_came_is_interrupted_after_the_grace(
 
 
 def test_the_memory_cap_fails_the_job_and_keeps_the_release(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def capped(service: object) -> producing.ProducingService:
         return producing.ProducingService(service, memory_limit_mb=1024)  # type: ignore[arg-type]
 
-    frontend = tmp_path / "frontend"
-    frontend.mkdir(exist_ok=True)
-    (frontend / "index.html").write_text("<!doctype html>", encoding="utf-8")
-    client = TestClient(create_app(library, frontend, capped))
+    client = studio(library, capped)
     start(client, "colors")
     before = finish(client, "colors")["release"]
     harness(monkeypatch, "--allocate", "duplicates", "2048")
