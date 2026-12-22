@@ -62,7 +62,7 @@ class ExpectedPage:
     numbered: bool  # Whether the page prints that number.
     texts: tuple[str, ...] = ()  # Authored text the page must print.
     puzzles: tuple[int, ...] = ()  # Ordinals of the puzzles or answers it holds.
-    reason: str = ""  # Why a blank page is there.
+    reason: str = ""  # Why a blank page is there: "so that ..." or "as ...".
 
 
 @dataclass(frozen=True)
@@ -296,7 +296,7 @@ def _paginate(units: Sequence[_Unit], composition: Composition) -> tuple[Expecte
                 blank(placed[-1].part if side.closes and placed else unit.part, side.reason)
         placed.append(unit)
         if unit.blank_back:
-            blank(unit.part, "the blank back of a single-sided page")
+            blank(unit.part, "as the back of a single-sided page")
 
     policy = composition.page_numbers
     shown = {

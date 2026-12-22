@@ -10,6 +10,7 @@ from reportlab.pdfgen.canvas import Canvas
 
 from puzzlepress import validate_project
 from puzzlepress.interior import build_interior, print_profile
+from puzzlepress.interior.coloring import encode_art
 from puzzlepress.interior.fonts import font_name
 from puzzlepress.interior.model import Face
 from puzzlepress.interior.render import render_pdf
@@ -17,7 +18,6 @@ from puzzlepress.qa.book import inspect_book
 from puzzlepress.qa.grids import read_page
 from puzzlepress.qa.reader import open_book
 
-LETTER = (612.0, 792.0)
 PAGES = 13  # Of `small_book`.
 
 
@@ -120,12 +120,14 @@ def changed(project, mutate):
     return validate_project(data).require_project()
 
 
-def redrawn(project, edit, profile="paperback-8.5x11"):
+def redrawn(project, edit, profile="paperback-8.5x11", source_directory=None):
     """The interior drawn from an altered layout.
 
     `edit(page, element)` returns the element to draw instead, or None to leave it out.
     """
-    layout = build_interior(project, print_profile(profile)).layout
+    build = build_interior(project, print_profile(profile), source_directory)
+    layout = build.layout
+    images = encode_art(layout, build.report) if project.coloring is not None else None
     pages = tuple(
         replace(
             page,
@@ -135,7 +137,7 @@ def redrawn(project, edit, profile="paperback-8.5x11"):
         )
         for page in layout.pages
     )
-    return render_pdf(replace(layout, pages=pages))
+    return render_pdf(replace(layout, pages=pages), images)
 
 
 def quality(pdf, project=None, profile="paperback-8.5x11"):

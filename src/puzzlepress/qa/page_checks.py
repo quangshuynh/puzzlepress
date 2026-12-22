@@ -51,10 +51,10 @@ def page_order(e: Evidence) -> Finding:
         if page.printed.cells:
             message += f" It starts {quoted(page.printed.cells[0].text)}."
         problems.append(Problem(message, REBUILD, page=page.printed.number))
-    return Finding(
-        f"All {counted(len(e.book.pages), 'page')} are there, in the order the source gives.",
-        sorted(problems, key=lambda problem: problem.page or 0),
-    )
+    summary = f"All {counted(len(e.book.pages), 'page')} are there, in the order the source gives."
+    if any(page.kind is Kind.DRAWING for page in e.book.pages):
+        summary += " Which drawing prints on which page is compared by the interior preflight."
+    return Finding(summary, sorted(problems, key=lambda problem: problem.page or 0))
 
 
 def _blank(page: PageReading) -> bool:

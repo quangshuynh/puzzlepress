@@ -202,13 +202,10 @@ def _touches(shape: Shape, ink: Rect) -> bool:
     shared = shape.painted.overlap(ink)
     if shared is None or shape.outline.holds(ink, TOUCH):
         return False
-    thin = min(shape.painted.width, shape.painted.height) <= THIN
-    # A line is thinner than the usual allowance, so only its length has to reach in.
-    return max(shared) > 0 and (
-        max(shared.width, shared.height) > TOUCH
-        if thin
-        else min(shared.width, shared.height) > TOUCH
-    )
+    if min(shape.painted.width, shape.painted.height) <= THIN:
+        # A line is thinner than the usual allowance, so only its length has to reach in.
+        return max(shared.width, shared.height) > TOUCH
+    return min(shared.width, shared.height) > TOUCH
 
 
 # ---------------------------------------------------------------- sizes and tones
@@ -309,6 +306,8 @@ def shading(e: Evidence) -> Finding:
 
 
 def pictures(e: Evidence) -> Finding:
+    """Coarse pictures print as the author supplied them; whether KDP takes them is for
+    the interior preflight to decide, which blocks publishing."""
     problems: list[Problem] = []
     coarsest = float("inf")
     for reading in e.pages:
@@ -320,7 +319,9 @@ def pictures(e: Evidence) -> Finding:
                     f"least {KDP.min_image_dpi:g}."
                 )
                 remedy = "Use a larger original, or print the picture smaller."
-                problems.append(Problem(message, remedy, page=reading.printed.number))
+                problems.append(
+                    Problem(message, remedy, Severity.WARNING, page=reading.printed.number)
+                )
     if coarsest == float("inf"):
         return Finding.not_applicable("The book prints no pictures.")
     return Finding(f"The coarsest picture prints at {coarsest:.0f} dots per inch.", problems)

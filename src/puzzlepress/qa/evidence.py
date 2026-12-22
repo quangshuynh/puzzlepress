@@ -5,7 +5,7 @@ from functools import cached_property
 
 from ..interior.spec import KDP, PrintSpecification
 from ..models import Project
-from .expected import ExpectedBook, ExpectedPage, ExpectedPuzzle, Kind, expected_book
+from .expected import ExpectedBook, ExpectedPuzzle, Kind, expected_book
 from .grids import PrintedGrid, read_page
 from .ink import DPI, PageInk, inspect_ink
 from .pages import Answer, BookReading, PageReading, read_book
@@ -60,9 +60,6 @@ class Evidence:
         if page.number is not None:
             return page.number.text
         return page.expected.label if page.expected else str(page.printed.number)
-
-    def label_of(self, page: ExpectedPage) -> str:
-        return page.label
 
     def is_right_hand(self, number: int) -> bool:
         return number % 2 == 1

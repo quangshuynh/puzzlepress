@@ -220,13 +220,16 @@ def test_very_light_shading_is_a_warning():
     )
 
 
-def test_a_coarse_picture_is_named():
+def test_a_coarse_picture_is_a_warning_because_the_author_chose_it():
     picture = Image.new("L", (100, 100), 128)
 
     def place(canvas):
         canvas.drawImage(ImageReader(picture), 200, 200, 144, 144)
 
-    assert over(4, place, "pictures") == [
+    report = quality(overprinted(small_interior(), 4, place))
+    (problem,) = report.check("pictures").problems
+    assert problem.severity is Severity.WARNING
+    assert [(problem.page, problem.message)] == [
         (4, "A picture prints at 50 dots per inch. KDP asks for at least 300.")
     ]
 

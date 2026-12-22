@@ -178,7 +178,11 @@ def _read(
         empty = not (page.cells or page.grids or page.shapes or page.page.pictures)
         return PageReading(page, unit, float(empty))
     if unit.kind is Kind.DRAWING:
-        return PageReading(page, unit, float(len(page.page.pictures) == 1))
+        text = _Text(page.cells)
+        number = _page_number(text, unit)
+        alone = len(page.page.pictures) == 1 and not page.grids
+        fit = (alone + (not text.left)) / 2 if alone else 0.0
+        return PageReading(page, unit, fit, number, stray=tuple(text.left))
 
     votes = [_share(text, printed) for text in unit.texts]
     puzzles = [book.puzzles[ordinal - 1] for ordinal in unit.puzzles]

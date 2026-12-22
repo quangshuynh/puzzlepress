@@ -8,6 +8,7 @@ grid of the wrong size is seen as printed.
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import pairwise
 from statistics import median
 
 from .reader import Page, Rect, Shape
@@ -210,7 +211,7 @@ def _pitch(cells: Sequence[Cell]) -> float | None:
         after - before
         for axis, other in ((0, 1), (1, 0))
         for line in _lines(centers, other)
-        for before, after in zip(line_of(line, axis), line_of(line, axis)[1:], strict=False)
+        for before, after in pairwise(sorted(point[axis] for point in line))
         if after - before >= least
     ]
     if not steps:
@@ -218,10 +219,6 @@ def _pitch(cells: Sequence[Cell]) -> float | None:
     common, _ = Counter(round(step, 1) for step in sorted(steps)).most_common(1)[0]
     near = [step for step in steps if abs(step - common) <= 0.1]
     return sum(near) / len(near)
-
-
-def line_of(points: list[tuple[float, float]], axis: int) -> list[float]:
-    return sorted(point[axis] for point in points)
 
 
 def _lines(points: Sequence[tuple[float, float]], axis: int) -> list[list[tuple[float, float]]]:
