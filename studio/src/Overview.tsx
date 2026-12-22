@@ -166,7 +166,10 @@ export function Overview({ project }: { project: Project }) {
         </Empty>
       )}
       <Details title="Source identity & developer details">
-        <p>Build identity includes engine version and all output-affecting authored inputs.</p>
+        <p>
+          The build identity covers the engine version, the content and the print settings. The
+          interior design, the cover and the publishing details have identities of their own.
+        </p>
         <code className="identity">{project.identity}</code>
         <pre>{JSON.stringify(source, null, 2)}</pre>
       </Details>

@@ -291,3 +291,43 @@ test('pure helpers: spreads, labels and measures', () => {
     'Measured 11 pages',
   );
 });
+
+const letter = { width: 612, height: 792 };
+const novel = { width: 432, height: 648 };
+const profiles = [
+  { id: 'paperback-8.5x11', description: 'large', paper: 'white', trim: letter },
+  { id: 'paperback-6x9-cream', description: 'small', paper: 'cream', trim: novel },
+];
+
+test('a build asks for trim and paper, and says what each changes', async () => {
+  const calls = setup({ ...missing, profiles, profile: 'paperback-8.5x11' });
+  const user = userEvent.setup();
+  const choice = await screen.findByLabelText('Trim and paper');
+  expect(
+    within(choice)
+      .getAllByRole('option')
+      .map((o) => o.textContent),
+  ).toEqual(['8.5 × 11 in, white paper', '6 × 9 in, cream paper']);
+  expect(choice).toHaveAccessibleDescription(/Trim is the page size.*spine width.*Settings/);
+  await user.selectOptions(choice, 'paperback-6x9-cream');
+  await user.click(screen.getByRole('button', { name: 'Build interior' }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith('/interior/build'))).toBe(true));
+  const build = calls.find((c) => c.url.endsWith('/interior/build'))!;
+  expect(build.body).toMatchObject({ profile: 'paperback-6x9-cream' });
+});
+
+test('the trim and paper a book chose in Settings are shown in full', async () => {
+  setup({ ...missing, profiles, authored_profile: 'paperback-6x9-cream' });
+  expect(await screen.findByText('6 × 9 in, cream paper')).toBeVisible();
+  expect(screen.queryByLabelText('Trim and paper')).toBeNull();
+});
+
+test('page thumbnails have the shape of the built page', async () => {
+  const small = structuredClone(current) as unknown as InteriorStatus;
+  for (const page of small.preview!.geometry!) page.trim = { x: 0, y: 0, ...novel };
+  setup(small);
+  await screen.findByLabelText('Preflight status');
+  const thumb = document.querySelector('.print-thumbs img')!;
+  const size = [thumb.getAttribute('width'), thumb.getAttribute('height')].map(Number);
+  expect(size[0] / size[1]).toBeCloseTo(6 / 9, 2);
+});

@@ -13,6 +13,7 @@ import type {
   Project,
   PtBox,
 } from './types';
+import { profileLabel } from './print-profiles';
 import { ErrorState, Loading, Status } from './ui';
 
 // Proofing surface for the built interior. Pages are rasters of interior.pdf;
@@ -138,14 +139,7 @@ function Sheet({
   const preview = status.preview!;
   const page = preview.pages[number - 1];
   const geometry: PageGeometry | undefined = preview.geometry?.[number - 1];
-  const profile = status.report?.profile;
-  // The rendered page is the media box (the trim plus bleed on a full-bleed interior).
-  const trim =
-    geometry?.media ??
-    geometry?.trim ??
-    (profile
-      ? { x: 0, y: 0, width: profile.trim.width_in * 72, height: profile.trim.height_in * 72 }
-      : { x: 0, y: 0, width: 612, height: 792 });
+  const trim = pageSize(status, number);
   const bleeds =
     !!geometry?.media &&
     (geometry.media.width !== geometry.trim.width ||
@@ -214,6 +208,20 @@ function Sheet({
   );
 }
 
+/** The rendered page in points: the built PDF's media box (the trim plus any bleed), else its
+ * profile's trim. */
+function pageSize(status: InteriorStatus, number = 1): { width: number; height: number } {
+  const page = status.preview?.geometry?.[number - 1];
+  const trim = status.report?.profile?.trim;
+  return (
+    page?.media ??
+    page?.trim ??
+    (trim
+      ? { width: trim.width_in * 72, height: trim.height_in * 72 }
+      : { width: 612, height: 792 })
+  );
+}
+
 function Thumbnails({
   status,
   current,
@@ -226,6 +234,7 @@ function Thumbnails({
   onSelect: (page: number) => void;
 }) {
   const preview = status.preview!;
+  const trim = pageSize(status);
   const active = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     active.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -251,7 +260,7 @@ function Thumbnails({
                   src={`/api/projects/${encodeURIComponent(status.key)}/interior/pages/${n}?size=thumb&pdf=${preview.pdf_sha256}`}
                   alt=""
                   loading="lazy"
-                  width={77}
+                  width={Math.round((trim.width / trim.height) * 100)}
                   height={100}
                 />
                 <span className="thumb-label">
@@ -569,23 +578,14 @@ function Viewer({ status }: { status: InteriorStatus }) {
   }, [page, spread, total, status.key, preview.pdf_sha256]);
   const columns = spread ? 2 : 1;
   const gap = spread ? 2 : 0;
-  // The built PDF's own trim (points): pages are sized from it, never from 8.5 x 11.
-  const pageTrim =
-    preview.geometry?.[0]?.media ??
-    preview.geometry?.[0]?.trim ??
-    (report.profile
-      ? { width: report.profile.trim.width_in * 72, height: report.profile.trim.height_in * 72 }
-      : { width: 612, height: 792 });
+  const trim = pageSize(status);
   // Fit inside the canvas: its 16px padding, the page outline, and (by height) the
   // canvas's viewport-relative maximum less the caption under each page.
   const viewport = typeof window === 'undefined' ? 900 : window.innerHeight;
   const fitWidth = Math.max(
     160,
     Math.floor(
-      Math.min(
-        (stageWidth - 34 - gap) / columns,
-        (viewport - 240) * (pageTrim.width / pageTrim.height),
-      ),
+      Math.min((stageWidth - 34 - gap) / columns, (viewport - 240) * (trim.width / trim.height)),
     ),
   );
   const widthFit = Math.max(160, Math.floor((stageWidth - 34 - gap) / columns));
@@ -594,9 +594,9 @@ function Viewer({ status }: { status: InteriorStatus }) {
       ? fitWidth
       : zoom === 'width'
         ? widthFit
-        : pageTrim.width * CSS_PX_PER_PT * (zoom / 100);
+        : trim.width * CSS_PX_PER_PT * (zoom / 100);
   // From a fitted view, zoom steps from the size it shows.
-  const percent = (width / (pageTrim.width * CSS_PX_PER_PT)) * 100;
+  const percent = (width / (trim.width * CSS_PX_PER_PT)) * 100;
   const zoomIndex = typeof zoom === 'number' ? ZOOMS.indexOf(zoom) : -1;
   const zoomBy = (direction: 1 | -1) => {
     if (typeof zoom === 'number') {
@@ -926,6 +926,7 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
     }
   };
   const coloring = project.engine?.kind === 'coloring';
+  const authored = status?.profiles?.find((p) => p.id === status.authored_profile);
   if (!project.source?.composition)
     return (
       <section className="notice">
@@ -959,19 +960,15 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
         <div className="editor-actions">
           {status.authored_profile ? (
             <p className="small print-profile">
-              Paper:{' '}
-              <strong>
-                {status.profiles?.find((p) => p.id === status.authored_profile)?.paper === 'cream'
-                  ? 'Cream'
-                  : 'White'}
-              </strong>
-              , from this book&apos;s{' '}
+              Trim and paper:{' '}
+              <strong>{authored ? profileLabel(authored) : status.authored_profile}</strong>, from
+              this book&apos;s{' '}
               <a href={`/books/${encodeURIComponent(status.key)}/settings`}>Settings</a>
             </p>
           ) : (
             status.profiles && (
               <div className="editor-field print-profile">
-                <label htmlFor="print-profile">Paper</label>
+                <label htmlFor="print-profile">Trim and paper</label>
                 <select
                   id="print-profile"
                   value={profile ?? status.profile}
@@ -981,12 +978,13 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
                 >
                   {status.profiles.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.description}
+                      {profileLabel(p)}
                     </option>
                   ))}
                 </select>
                 <span className="sr-only" id="print-profile-hint">
-                  Paper sets the cover's spine width. Pages are laid out identically.
+                  Trim is the page size, so changing it lays every page out again. Paper sets the
+                  cover&apos;s spine width. Choose it in Settings to keep it with the book.
                 </span>
               </div>
             )
@@ -1060,7 +1058,7 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
           {STATE_NOTES[status.state] && (
             <p className={`print-state ${status.state}`}>{STATE_NOTES[status.state]}</p>
           )}
-          {coloring && status.preview && (
+          {status.preview && (
             <p className="small">
               <a
                 className="button small-button"

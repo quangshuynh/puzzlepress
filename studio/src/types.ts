@@ -115,14 +115,16 @@ export interface ProjectTypes {
     default_template: string;
     templates: { id: string; label: string; description: string }[];
   }[];
-  profiles: {
-    id: string;
-    description: string;
-    paper: string;
-    trim: { width: number; height: number };
-    /** Full bleed: coloring books only (Python refuses it for word search). */
-    bleed?: boolean;
-  }[];
+  profiles: PrintChoice[];
+}
+/** A print profile an author can choose: trim (points) and paper together. */
+export interface PrintChoice {
+  id: string;
+  description: string;
+  paper: string;
+  trim: { width: number; height: number };
+  /** Full bleed: coloring books only (Python refuses it for word search). */
+  bleed?: boolean;
 }
 /** The authored coloring section, as Python normalized it. */
 export interface ColoringSource {
@@ -433,7 +435,7 @@ export interface InteriorStatus {
   key: string;
   revision: string;
   ruleset: number;
-  profiles?: { id: string; description: string; paper: string }[];
+  profiles?: PrintChoice[];
   profile?: string;
   /** The book's own print profile (Settings), when it chose one. */
   authored_profile?: string;
@@ -1303,6 +1305,8 @@ export interface InteriorDraft {
   diagnostics?: BuildDiagnostic[];
   pdf_sha256?: string;
   page_count?: number;
+  /** The page size these samples were laid out for (points). */
+  trim?: { width: number; height: number };
   pages?: {
     index: number;
     physical_page: number;

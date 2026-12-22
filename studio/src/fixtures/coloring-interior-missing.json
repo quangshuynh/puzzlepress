@@ -7,96 +7,160 @@
       "id": "paperback-8.5x11",
       "description": "8.5 x 11 in paperback interior, black ink on white paper, no bleed",
       "paper": "white",
+      "trim": {
+        "width": 612.0,
+        "height": 792
+      },
       "bleed": false
     },
     {
       "id": "paperback-8.5x11-cream",
       "description": "8.5 x 11 in paperback interior, black ink on cream paper, no bleed",
       "paper": "cream",
+      "trim": {
+        "width": 612.0,
+        "height": 792
+      },
       "bleed": false
     },
     {
       "id": "paperback-6x9",
       "description": "6 x 9 in paperback interior, black ink on white paper, no bleed",
       "paper": "white",
+      "trim": {
+        "width": 432,
+        "height": 648
+      },
       "bleed": false
     },
     {
       "id": "paperback-6x9-cream",
       "description": "6 x 9 in paperback interior, black ink on cream paper, no bleed",
       "paper": "cream",
+      "trim": {
+        "width": 432,
+        "height": 648
+      },
       "bleed": false
     },
     {
       "id": "paperback-8x10",
       "description": "8 x 10 in paperback interior, black ink on white paper, no bleed",
       "paper": "white",
+      "trim": {
+        "width": 576,
+        "height": 720
+      },
       "bleed": false
     },
     {
       "id": "paperback-8x10-cream",
       "description": "8 x 10 in paperback interior, black ink on cream paper, no bleed",
       "paper": "cream",
+      "trim": {
+        "width": 576,
+        "height": 720
+      },
       "bleed": false
     },
     {
       "id": "paperback-8.5x8.5",
       "description": "8.5 x 8.5 in paperback interior, black ink on white paper, no bleed",
       "paper": "white",
+      "trim": {
+        "width": 612.0,
+        "height": 612.0
+      },
       "bleed": false
     },
     {
       "id": "paperback-8.5x8.5-cream",
       "description": "8.5 x 8.5 in paperback interior, black ink on cream paper, no bleed",
       "paper": "cream",
+      "trim": {
+        "width": 612.0,
+        "height": 612.0
+      },
       "bleed": false
     },
     {
       "id": "paperback-8.5x11-bleed",
       "description": "8.5 x 11 in paperback interior, black ink on white paper, full bleed",
       "paper": "white",
+      "trim": {
+        "width": 612.0,
+        "height": 792
+      },
       "bleed": true
     },
     {
       "id": "paperback-8.5x11-cream-bleed",
       "description": "8.5 x 11 in paperback interior, black ink on cream paper, full bleed",
       "paper": "cream",
+      "trim": {
+        "width": 612.0,
+        "height": 792
+      },
       "bleed": true
     },
     {
       "id": "paperback-6x9-bleed",
       "description": "6 x 9 in paperback interior, black ink on white paper, full bleed",
       "paper": "white",
+      "trim": {
+        "width": 432,
+        "height": 648
+      },
       "bleed": true
     },
     {
       "id": "paperback-6x9-cream-bleed",
       "description": "6 x 9 in paperback interior, black ink on cream paper, full bleed",
       "paper": "cream",
+      "trim": {
+        "width": 432,
+        "height": 648
+      },
       "bleed": true
     },
     {
       "id": "paperback-8x10-bleed",
       "description": "8 x 10 in paperback interior, black ink on white paper, full bleed",
       "paper": "white",
+      "trim": {
+        "width": 576,
+        "height": 720
+      },
       "bleed": true
     },
     {
       "id": "paperback-8x10-cream-bleed",
       "description": "8 x 10 in paperback interior, black ink on cream paper, full bleed",
       "paper": "cream",
+      "trim": {
+        "width": 576,
+        "height": 720
+      },
       "bleed": true
     },
     {
       "id": "paperback-8.5x8.5-bleed",
       "description": "8.5 x 8.5 in paperback interior, black ink on white paper, full bleed",
       "paper": "white",
+      "trim": {
+        "width": 612.0,
+        "height": 612.0
+      },
       "bleed": true
     },
     {
       "id": "paperback-8.5x8.5-cream-bleed",
       "description": "8.5 x 8.5 in paperback interior, black ink on cream paper, full bleed",
       "paper": "cream",
+      "trim": {
+        "width": 612.0,
+        "height": 612.0
+      },
       "bleed": true
     }
   ],

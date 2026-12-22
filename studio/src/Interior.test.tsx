@@ -92,6 +92,7 @@ function draftResponse(source: Source) {
   return {
     success: true,
     pdf_sha256: 'a'.repeat(64),
+    trim: { width: 432, height: 648 },
     page_count: source.interior ? 20 : 19,
     pages: [
       page(1, 'title_page', ['title']),
@@ -210,4 +211,29 @@ test('page layout edits only the draft and a failed save keeps it', async () => 
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   expect(await screen.findByRole('heading', { name: 'Saved source has changed' })).toBeVisible();
   expect(screen.getByRole('radio', { name: /Bold Header/ })).toBeChecked();
+});
+
+test('sample pages have the size Python laid them out for', async () => {
+  setup();
+  const images = await screen.findAllByRole('img', { name: /^Draft / });
+  for (const image of images) {
+    expect(image).toHaveAttribute('width', '432');
+    expect(image).toHaveAttribute('height', '648');
+  }
+});
+
+test('a word-search interior can be downloaded from Print proof', async () => {
+  // Guards the link both kinds of book share; ColoringPrint covers the coloring side.
+  const { default: built } = await import('./fixtures/interior.json');
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+    String(url).endsWith('/interior')
+      ? new Response(JSON.stringify(built))
+      : new Response(JSON.stringify(composed)),
+  );
+  history.replaceState(null, '', '/books/composition-demo/print');
+  render(<App />);
+  expect(await screen.findByRole('link', { name: 'Download interior.pdf' })).toHaveAttribute(
+    'href',
+    `/api/projects/composition-demo/interior/pdf?pdf=${built.preview.pdf_sha256}`,
+  );
 });

@@ -3,9 +3,10 @@
 from dataclasses import replace
 
 from puzzlepress.creation import NewProject, create_project, project_types, suggest_key
+from puzzlepress.interior.spec import PROFILES
 
 from .editing import _SAVE_LOCK
-from .service import StudioError, StudioService, project_detail
+from .service import StudioError, StudioService, print_choice, project_detail
 
 
 class CreationService:
@@ -13,20 +14,9 @@ class CreationService:
         self.service = service
 
     def types(self) -> dict[str, object]:
-        from puzzlepress.interior import PROFILES
-
         return {
             "types": project_types(),
-            "profiles": [
-                {
-                    "id": spec.profile_id,
-                    "description": spec.description,
-                    "paper": spec.paper.value,
-                    "trim": {"width": spec.trim.width, "height": spec.trim.height},
-                    "bleed": spec.bleed,
-                }
-                for spec in PROFILES.values()
-            ],
+            "profiles": [print_choice(spec) for spec in PROFILES.values()],
         }
 
     def create(self, request: NewProject) -> dict[str, object]:

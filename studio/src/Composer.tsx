@@ -654,7 +654,9 @@ export function Composer({ d }: { d: Draft }) {
                   value={composition.puzzles.start}
                   options={STARTS}
                   issues={issues}
-                  onChange={(start) => set({ ...composition, puzzles: { start } })}
+                  onChange={(start) =>
+                    set({ ...composition, puzzles: { ...composition.puzzles, start } })
+                  }
                 />
                 <ol className="outline-list" aria-label="Puzzle publication order">
                   {ws.puzzles.map((p, i) => (

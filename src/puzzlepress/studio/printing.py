@@ -48,7 +48,7 @@ from puzzlepress.qa.report import saved_report
 
 from .editing import DraftStore
 from .preview import SCALES, PageOutOfRange, PageRasterizer, PreviewUnavailable
-from .service import ProjectStore, StudioError, StudioService
+from .service import ProjectStore, StudioError, StudioService, print_choice
 
 DRAFT_BUDGET = 48 * 1024 * 1024
 
@@ -134,12 +134,7 @@ class PrintService:
             "revision": revision,
             "ruleset": ruleset,
             "profiles": [
-                {
-                    "id": spec.profile_id,
-                    "description": spec.description,
-                    "paper": spec.paper.value,
-                    "bleed": spec.bleed,
-                }
+                print_choice(spec)
                 for spec in PROFILES.values()
                 if not spec.bleed or project.coloring is not None
             ],
@@ -329,6 +324,7 @@ class PrintService:
             "success": True,
             "pdf_sha256": digest,
             "page_count": sample.page_count,
+            "trim": {"width": spec.trim.width, "height": spec.trim.height},
             "pages": [
                 {
                     "index": index + 1,

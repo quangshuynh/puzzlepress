@@ -219,6 +219,12 @@ def test_interior_draft_renders_sample_pages_without_writing(studio):
     styled = {**project, "interior": {"version": 1, "preset": "high_contrast"}}
     result = client.post("/api/projects/book/draft/interior", json={"source": styled}).json()
     assert result["success"] and result["design"]["preset"] == "high_contrast"
+    assert result["trim"] == {"width": 612.0, "height": 792.0}
+    small = {**styled, "print": {"profile": "paperback-6x9"}}
+    for level in small["word_search"]["profiles"]:
+        level.update(width=9, height=9)
+    drawn = client.post("/api/projects/book/draft/interior", json={"source": small}).json()
+    assert drawn["success"] and drawn["trim"] == {"width": 432.0, "height": 648.0}, drawn
     kinds = {p["kind"] for p in result["pages"]}
     assert {"title_page", "puzzle", "solutions"} <= kinds
     roles = {role for p in result["pages"] for role in p["roles"]}

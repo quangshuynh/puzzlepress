@@ -292,8 +292,8 @@ export function Interior({ d }: { d: Draft }) {
                     <img
                       src={`${base}/draft/interior/pages/${page.index}?size=page&pdf=${preview.pdf_sha256}`}
                       alt={`Draft ${LABELS[page.kind] ?? page.kind.replace('_', ' ')}, page ${page.physical_page}`}
-                      width={612}
-                      height={792}
+                      width={preview.trim?.width}
+                      height={preview.trim?.height}
                     />
                     <figcaption className="small muted">
                       {LABELS[page.kind] ?? page.kind} · page {page.physical_page}

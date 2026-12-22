@@ -36,7 +36,7 @@ are grouped in workflow order; every earlier URL is unchanged:
 
 | Group | Section | Route |
 | --- | --- | --- |
-|  | Overview (also the book title) | `/books/{key}` |
+|  | Overview | `/books/{key}` |
 | Create | Settings | `/books/{key}/settings` |
 | Create | Plan | `/books/{key}/planning` |
 | Create | Puzzles (the authoring editor, formerly Edit) | `/books/{key}/edit` |
@@ -46,6 +46,7 @@ are grouped in workflow order; every earlier URL is unchanged:
 | Review | Print proof | `/books/{key}/print` |
 | Review | Solutions (saved puzzles, grids and solutions) | `/books/{key}/puzzles`, `/books/{key}/puzzles/{id}` |
 | Review | Quality | `/books/{key}/quality` |
+| Review | Audit | `/books/{key}/audit` |
 | Publish | Publishing | `/books/{key}/publishing` |
 | Publish | Produce | `/books/{key}/produce` |
 
@@ -184,7 +185,7 @@ made in either tab are visible in the other. Composition rules are in
    saved until **Save changes**. No copyright text is supplied.
 2. **Front matter** and **Back matter** list one logical page per item. Add, remove
    and reorder items with buttons. The title page edits the book's subtitle, author
-   and imprint; the book title is at the top of Puzzles.
+   and imprint; the book title is in Settings.
 3. **Puzzles** sets whether the section starts on a recto page and reorders the
    project's single puzzle order with Up/Down. Focus follows the moved puzzle.
    Reordering also reorders Edit and reports, never a grid.
@@ -229,7 +230,8 @@ whole design to defaults** removes the section from the draft.
 Choose **Print** to build the saved source's interior, run preflight and proof the
 real PDF page by page: thumbnails, single pages, facing spreads, zoom, geometry
 overlays and findings linked to their pages (on a full-bleed interior the page images
-are the whole bleed page, with **Trim line** and **Bleed** overlays). Builds use the
+are the whole bleed page, with **Trim line** and **Bleed** overlays). A book that has not
+chosen its trim and paper in Settings chooses them here for each build. Builds use the
 saved revision only;
 unsaved drafts disable **Build interior**. Stale and mismatched interiors are
 labeled. A stale interior shows Python's reasons and the **Rebuild outdated

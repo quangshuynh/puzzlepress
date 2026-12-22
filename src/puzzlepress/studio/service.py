@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from threading import Lock
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from puzzlepress import __version__
 from puzzlepress.batch import PuzzleResult, generate_batch
@@ -21,12 +21,26 @@ from puzzlepress.project import resolve_output_directory
 from puzzlepress.wordsearch import verify_word_search
 from puzzlepress.yaml_io import parse_project
 
+if TYPE_CHECKING:
+    from puzzlepress.interior.spec import PrintSpecification
+
 
 class StudioError(Exception):
     def __init__(self, status: int, code: str, message: str) -> None:
         self.status = status
         self.code = code
         super().__init__(message)
+
+
+def print_choice(spec: "PrintSpecification") -> dict[str, object]:
+    """A print profile as Studio lists it wherever an author chooses trim and paper."""
+    return {
+        "id": spec.profile_id,
+        "description": spec.description,
+        "paper": spec.paper.value,
+        "trim": {"width": spec.trim.width, "height": spec.trim.height},
+        "bleed": spec.bleed,
+    }
 
 
 def issue_dicts(error: ProjectError) -> list[dict[str, object]]:

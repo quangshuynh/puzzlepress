@@ -206,6 +206,9 @@ def test_interior_profile_choice_is_kept_between_builds(studio):
     data = build_interior(client, "paperback-8.5x11-cream").json()
     assert data["profile"] == "paperback-8.5x11-cream"
     assert [p["paper"] for p in data["profiles"]] == ["white", "cream"] * 4
+    trims = {p["id"]: p["trim"] for p in data["profiles"]}
+    assert trims["paperback-8.5x11"] == {"width": 612.0, "height": 792.0}
+    assert trims["paperback-6x9-cream"] == {"width": 432.0, "height": 648.0}
     assert build_interior(client).json()["profile"] == "paperback-8.5x11-cream"
     assert draft(client, detail(client)["source"]).json()["interior"]["paper"] == "cream"
     bad = build_interior(client, "paperback-7x10")

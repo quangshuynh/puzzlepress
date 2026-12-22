@@ -1680,7 +1680,6 @@ summary:hover {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 612 / 792;
   background: #fff;
   border: 1px solid var(--line);
 }

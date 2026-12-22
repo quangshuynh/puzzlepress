@@ -212,3 +212,21 @@ test('projects without composition start one explicitly, with no invented legal 
   );
   await waitFor(() => expect(planCalls(calls)).toHaveLength(0));
 });
+
+test('choosing where puzzles start keeps spreads and theme dividers', async () => {
+  const project = structuredClone(composed);
+  const authored = {
+    start: 'recto',
+    layout: 'spread',
+    dividers: { start: 'recto', themes: [{ theme: 'The beach', title: 'On the Sand' }] },
+  };
+  Object.assign(project.source.composition.puzzles, authored);
+  const calls = setup(project);
+  const user = userEvent.setup();
+  await status('Publication plan ready. Source has not changed.');
+  await user.selectOptions(screen.getByLabelText('Puzzle section starts on'), 'any');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith('/save'))).toBe(true));
+  const sent = calls.find((c) => c.url.endsWith('/save'))!.body.source as typeof composed.source;
+  expect(sent.composition.puzzles).toEqual({ ...authored, start: 'any' });
+});

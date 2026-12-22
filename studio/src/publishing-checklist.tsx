@@ -16,6 +16,40 @@ const starts =
   (code: string) =>
     prefixes.some((prefix) => code.startsWith(prefix));
 
+const AREAS: Record<PublishingFinding['area'], string> = {
+  publishing: 'Publishing',
+  edit: 'Puzzles',
+  book: 'Book',
+  print: 'Print proof',
+  cover: 'Cover',
+};
+
+// Where a finding is fixed. Book details (title, subtitle, author, imprint, language) are
+// edited in Settings for every book. Coloring books compose in Pages; they have no Puzzles or
+// Book page. Python's report keeps its own area names; only the link is chosen here.
+export function findingPlace(
+  f: Pick<PublishingFinding, 'area' | 'field'>,
+  coloring: boolean,
+): { section: string; label: string } {
+  if (f.field?.startsWith('book.')) return { section: 'settings', label: 'Settings' };
+  if (coloring && (f.area === 'edit' || f.area === 'book'))
+    return { section: 'pages', label: 'Pages' };
+  return { section: f.area, label: AREAS[f.area] };
+}
+
+export function FindingLink({
+  finding,
+  base,
+  coloring,
+}: {
+  finding: PublishingFinding;
+  base: string;
+  coloring: boolean;
+}) {
+  const { section, label } = findingPlace(finding, coloring);
+  return <a href={`${base}/${section}`}>Open {label}</a>;
+}
+
 export const GROUPS: Group[] = [
   {
     key: 'content',
@@ -23,7 +57,7 @@ export const GROUPS: Group[] = [
     codes: (code) =>
       starts('title_', 'names_', 'contributors_', 'imprint_', 'language_')(code) ||
       ['author_present', 'description_claims'].includes(code),
-    link: (base) => ({ href: `${base}/book`, label: 'Open Book' }),
+    link: (base) => ({ href: `${base}/settings`, label: 'Open Settings' }),
   },
   {
     key: 'interior',
@@ -82,9 +116,11 @@ function tally(rules: PublishingRule[], findings: PublishingFinding[]) {
 export function PublishingChecklist({
   status,
   projectKey,
+  coloring = false,
 }: {
   status: PublishingStatus;
   projectKey: string;
+  coloring?: boolean;
 }) {
   const r = status.readiness;
   const base = `/books/${encodeURIComponent(projectKey)}`;
@@ -144,7 +180,7 @@ export function PublishingChecklist({
                         {f.area === 'publishing' && f.field ? (
                           <a href={`#${f.field}`}>Go to field</a>
                         ) : (
-                          <a href={`${base}/${f.area}`}>Open {f.area}</a>
+                          <FindingLink finding={f} base={base} coloring={coloring} />
                         )}{' '}
                         · <code>{f.code}</code> ·{' '}
                         {f.source.url.startsWith('http') ? (
