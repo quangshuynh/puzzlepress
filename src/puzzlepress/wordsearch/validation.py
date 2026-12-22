@@ -5,10 +5,18 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from ..errors import MAX_SEED, ValidationIssue
-from .models import Direction, GenerationConfig, Target, TargetEntry, WordSearchError
+from .models import (
+    GENERATION_VERSIONS,
+    Direction,
+    GenerationConfig,
+    Target,
+    TargetEntry,
+    WordSearchError,
+)
 
 # Engine input limits (docs/word-search.md).
 MAX_TARGETS = 100
+MAX_AVOIDED = 100
 MAX_SEARCH_LETTERS = 50
 MAX_GRID_SIDE = 50
 
@@ -94,10 +102,36 @@ def normalize_config(config: GenerationConfig) -> GenerationConfig:
         issues.append(
             ValidationIssue("config.directions", "directions", "Enable distinct Direction values.")
         )
+    avoid: tuple[str, ...] = ()
+    if type(config.version) is not int or config.version not in GENERATION_VERSIONS:
+        issues.append(ValidationIssue("config.version", "version", "Use generation 1 or 2."))
+    elif config.avoid and config.version < 2:
+        message = "Keeping words out of a grid needs generation 2."
+        issues.append(ValidationIssue("config.avoid", "version", message))
+    elif config.avoid:
+        avoid, problems = _avoided(config.avoid)
+        issues += problems
     if issues:
         raise WordSearchError(tuple(issues))
     # Caller ordering is not a semantic input. Always use declaration order.
-    return replace(config, directions=tuple(d for d in Direction if d in config.directions))
+    return replace(
+        config, directions=tuple(d for d in Direction if d in config.directions), avoid=avoid
+    )
+
+
+def _avoided(words: Sequence[str]) -> tuple[tuple[str, ...], tuple[ValidationIssue, ...]]:
+    """Search forms of the words to keep out, in alphabetical order."""
+    path = "config.avoid"
+    if isinstance(words, str) or len(words) > MAX_AVOIDED:
+        message = f"List at most {MAX_AVOIDED} words to keep out."
+        return (), (ValidationIssue(path, "count", message),)
+    try:
+        targets = normalize_targets(tuple(TargetEntry(str(i), w) for i, w in enumerate(words)))
+    except WordSearchError as error:
+        return (), tuple(
+            replace(issue, path=f"{path}.{issue.path.split('.')[1]}") for issue in error.issues
+        )
+    return tuple(sorted(target.search for target in targets)), ()
 
 
 def normalize_seed(seed: int | str) -> int:
@@ -129,3 +163,34 @@ def validate_fit(targets: tuple[Target, ...], config: GenerationConfig) -> None:
     )
     if issues:
         raise WordSearchError(issues)
+
+
+def validate_separate(targets: tuple[Target, ...], config: GenerationConfig) -> None:
+    """Generation 2 hides each word in one place, so no word may be part of another."""
+    if config.version < 2:
+        return
+    issues: list[ValidationIssue] = []
+    for index, target in enumerate(targets):
+        for position, other in enumerate(targets):
+            backwards = target.search[::-1]
+            if len(target.search) == len(other.search):
+                if index >= position or backwards != other.search:
+                    continue
+                relation = f"is {other.display} read backwards"
+            elif target.search in other.search:
+                relation = f"is part of {other.display}"
+            elif backwards in other.search:
+                relation = f"is part of {other.display} read backwards"
+            else:
+                continue
+            issues.append(
+                ValidationIssue(
+                    f"targets.{index}",
+                    "nested_target",
+                    f"{target.display} {relation}, so it could be found in two places. "
+                    "Replace one of the two words.",
+                )
+            )
+            break
+    if issues:
+        raise WordSearchError(tuple(issues))

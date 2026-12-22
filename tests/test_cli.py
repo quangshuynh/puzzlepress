@@ -130,9 +130,21 @@ def test_puzzle_cli_success_determinism_and_solution():
     assert "Solution" not in run_cli(*args[:-1]).stdout
 
 
+def test_puzzle_cli_offers_generation_2():
+    args = ("puzzle", "generate", "--width", "8", "--height", "6", "--seed", "2026")
+    words = ("--word", "FUEL PUMP", "--word", "AXLE", "--word", "GEAR")
+    result = run_cli(*args, *words, "--generation", "2", "--avoid", "OIL")
+    assert result.returncode == 0 and not result.stderr
+    assert "N G S P Q Q E Z" in result.stdout  # The grid test_generation_two.py pins.
+    assert "each target can be found in one place only" in result.stdout
+    assert "one place only" not in run_cli(*args, *words).stdout
+
+
 @pytest.mark.parametrize(
     "extra,code",
     [
+        (("--word", "A", "--avoid", "B"), "version"),
+        (("--word", "AB", "--word", "A", "--generation", "2"), "nested_target"),
         (("--word", "A!"), "characters"),
         (("--word", "ABCD"), "cannot_fit"),
         (("--word", "ABC", "--word", "DEF", "--max-restarts", "0"), "search_exhausted"),
