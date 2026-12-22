@@ -174,5 +174,4 @@ is requested. JSON reports, including partial failures, go to stdout. Source
 validation errors go to stderr without a report. No output files are written.
 
 The [Web Studio](studio.md) displays these same reports for saved projects and unsaved drafts.
-Covers, KDP preflight, difficulty calibration, automatic repair,
-external word-bank files, and large book production remain deferred.
+Difficulty calibration, automatic repair and external word-bank files remain deferred.

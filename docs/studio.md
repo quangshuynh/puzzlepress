@@ -419,8 +419,7 @@ same draft as Edit, Book and Cover.
    character count), keywords, category preferences, the explicit-content and
    reading-age answers, low-content classification, the ISBN option, AI content
    per kind and your confirmations. Title, subtitle, author, imprint and language
-   are shown read-only, linking to Puzzles (title and language) and Book
-   (subtitle, author, imprint).
+   are shown read-only, with a link to Settings, where they are edited.
 4. As you type, Python checks the draft (`POST /draft/publishing`); blocking and
    review findings appear beside their fields as text.
 5. Confirmations come from that check. Each shows **Confirmed**, **Review
@@ -444,13 +443,19 @@ same draft as Edit, Book and Cover.
    anything is outdated, and every check with its kind (PuzzlePress rule, modeled
    KDP requirement, your judgment, outside PuzzlePress), status and whether it
    blocks export; each item opens to what it checks, why, what to do and a link.
+   **Printed pages** says what the last [page check](quality-report.md) found, and
+   whether it belongs to the current file. Under the content review, a checkbox makes
+   a review of every puzzle a condition for export.
    Then the ten human-proofing steps and **Proof records**: record a Print
    Previewer or physical proof you reviewed, with your dates, observed issues and
    decision (undecided by default). A record names the interior and cover now in
-   the build directory and goes stale when either changes. Nothing is approved for
-   you.
+   the build directory and goes stale when either changes. A record can be removed
+   after a confirmation; a new one never takes the number of another. Nothing is
+   approved for you.
 8. **Save changes**, then **Export package** (saved revision only; disabled while
-   the draft is dirty or anything blocks). Optionally write `publishing.zip`. The
+   the draft is dirty or anything blocks). The pages about to be packed are checked
+   first; an error on one refuses the export and is listed there. Optionally write
+   `publishing.zip`. The
    summary lists the files, digests, location relative to the project and the
    package identity, and the checklist is shown in full. Nothing is uploaded.
 

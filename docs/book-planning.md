@@ -315,7 +315,9 @@ vocabulary coverage per pool (used and unused words, the banks a pool became);
 produced words by recorded source; deviations; notes; and open questions.
 
 Puzzles match by ID; a puzzle's theme comes from its plan entry, so one pool may
-become several banks. Words compare by search form and in order. Deviation codes:
+become several banks. Words compare by search form and in order. The planned page size and
+paper are compared with the book's own `print.profile`; a book that names none is only noted.
+Deviation codes:
 `puzzle_count_differs`, `puzzle_missing`, `puzzle_unplanned`, `order_differs`,
 `title_differs`, `level_differs`, `words_differ`, `word_count_outside_level`,
 `word_outside_pool`, `profile_differs`, `profile_missing`, `allocation_differs`,
@@ -329,7 +331,7 @@ layout and the words' accuracy are not compared (see `not_compared`).
 
 A project holds at most 100 puzzle definitions, 20 word banks of 100 entries and
 20 difficulty profiles (`content.MAX_*`); a plan beyond them is reported as
-`unsupported` and its target is kept. Interval 12 raised the puzzle cap from 20
+`unsupported` and its target is kept. The puzzle cap was raised from 20
 to 100 after measuring 20, 60 and 100-puzzle books through generation, interior,
 preflight, cover and publishing (see
 [production scale](production-scale.md#generator-scaling)):

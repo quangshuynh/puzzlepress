@@ -212,7 +212,10 @@ layouts:
 - `framed`: a ruled frame.
 - `photo_feature`: a grayscale photograph above the title.
 
-Panels and frames stay inside the live area. Nothing prints to the trimmed edge.
+Panels and frames stay inside the live area. Nothing prints to the trimmed edge. On every
+[page size](print-interior.md#page-sizes) a tinted block or band grows with a title of
+several lines, and the text of framed dividers narrows where their frame would run through
+it, on all dividers of the book alike.
 
 Photographs used by `photo_feature` and by divider `photos`:
 
