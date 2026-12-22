@@ -36,6 +36,39 @@ With an editable install, Studio finds this checkout's built frontend
 book repository (`puzzlepress-studio --books books`). Saves stay revision-checked
 and limited to `book.yaml` and `planning.yaml` inside that library.
 
+## The same steps for every book
+
+The tenth book needs the same care as the first. PuzzlePress repeats what can be repeated;
+the steps marked **person** are never taken for you.
+
+| Step | With | Done when |
+| --- | --- | --- |
+| 1. Plan (**person**) | Studio **Plan**, or `planning.yaml` | Audience, parts, levels and counts are written down, and comparable books were read |
+| 2. Start | `puzzlepress book new FOLDER --type word_search --title TITLE` | The folder holds a starter `book.yaml` |
+| 3. Write | Studio **Puzzles**, or `book.yaml` | `puzzlepress puzzle batch FOLDER --strict-quality` finds nothing |
+| 4. Compare | `puzzlepress puzzle compare FOLDER --previous EARLIER` | No puzzle repeats or resembles an earlier one, and the words used before are few and wanted |
+| 5. Check the facts (**person**, not the writer) | Sources | Every word fits its title and every statement has a source; the changes are written down |
+| 6. Design | Studio **Interior** and **Cover** | **Print proof** lists no error |
+| 7. Produce | `puzzlepress book produce FOLDER --output DIR --previous EARLIER` | It ends with exit code 0 |
+| 8. Audit | `puzzlepress book audit FOLDER --output DIR --previous EARLIER` | What is left is a decision, not a defect |
+| 9. Look (**person**) | `DIR/interior.pdf` and `DIR/cover.pdf` | Every page was seen, not only a sample |
+| 10. Review (**person**) | Studio **Puzzles** | Every puzzle is approved; a later change to one withdraws its approval |
+| 11. File | Git | The source is committed, and the output is kept with the engine commit that built it |
+| 12. Publish (**person**) | KDP's website | A printed proof was approved |
+
+`--previous` may be repeated, once for each earlier book: its folder, its `book.yaml`, its
+interior PDF or a saved [inventory](production-run.md#puzzle-inventories). A book that fails step
+4, 5 or 9 goes back to step 3.
+
+This is meant to take a person's time for each puzzle, and it does not get faster by making more
+books at once. Settings that keep a book from repeating itself:
+
+- `word_search.quality.max_word_reuse: 1`: no word is on two lists.
+- `word_search.quality.prohibited_words`: words that no grid may spell, in any direction. A
+  person writes the list; PuzzlePress ships none.
+- `word_search.generation_version: 2`, the start of every new book: each word is in exactly one
+  place, and the filler letters avoid the kept-out words.
+
 ## Synthetic production book
 
 [`tests/production_book.py`](../tests/production_book.py) writes a SYNTHETIC
