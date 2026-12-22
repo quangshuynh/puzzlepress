@@ -328,8 +328,8 @@ def compare_inventories(
                 words.update(m.shared_words)
         if grid_only:
             action = (
-                "The grid repeats another puzzle's letters; change its words or its puzzle "
-                "ID (which derives the seed) and rebuild."
+                "The grid repeats another puzzle's letters; give the puzzle another variant "
+                "number, which draws a new grid for it alone, and rebuild."
             )
         else:
             action = (

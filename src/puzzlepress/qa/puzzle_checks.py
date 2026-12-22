@@ -20,6 +20,10 @@ REDRAW = (
     "Draw another grid for this puzzle (“Try another grid” on the Puzzles page, or a new "
     "variant number in book.yaml)."
 )
+ONE_PLACE = (
+    "To rule this out for the whole book, choose generation_version: 2, which draws every grid "
+    "anew."
+)
 Step = tuple[int, int]
 DIRECTIONS: dict[Step, str] = {
     (1, 0): "right",
@@ -200,6 +204,10 @@ def ordered(steps: Iterable[Step]) -> list[Step]:
 
 def one_solution(e: Evidence) -> Finding:
     """Whether a listed word can be found in a second place, which no answer shows."""
+    if e.project.word_search and e.project.word_search.generation_version > 1:
+        severity, remedy = Severity.ERROR, REBUILD  # The book rules it out.
+    else:
+        severity, remedy = Severity.WARNING, f"{REDRAW} {ONE_PLACE}"
     problems: list[Problem] = []
     words = 0
     for item, grid in _found(e.puzzles):
@@ -210,7 +218,7 @@ def one_solution(e: Evidence) -> Finding:
             if len(places) > 1:
                 message = f"{word} can be found {len(places)} times in puzzle {puzzle.ordinal}."
                 problems.append(
-                    Problem(message, REDRAW, Severity.WARNING, page=_page(item), puzzle=puzzle.id)
+                    Problem(message, remedy, severity, page=_page(item), puzzle=puzzle.id)
                 )
     if not words:
         return Finding.not_evaluated("No letter grid could be read.")

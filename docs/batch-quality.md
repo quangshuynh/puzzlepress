@@ -9,6 +9,7 @@ for a complete two-puzzle project.
 
 ```yaml
 word_search:
+  generation_version: 2  # Optional; 1 when absent.
   banks:
     - id: parts
       entries:
@@ -28,6 +29,7 @@ word_search:
       bank: parts
       target_ids: [pump, axle]
       difficulty: gentle
+      variant: 3  # Optional; another number draws another grid. 0 when absent.
   quality:
     max_word_reuse: 2
     target_similarity_threshold: 0.8
@@ -45,6 +47,16 @@ A bank contains 1..100 `{id, display}` entries. Each puzzle explicitly selects
 search forms must be unique within a bank. Different banks may reuse a search
 form; cross-puzzle analysis compares the normalized form, not the ID.
 Word normalization follows the [engine contract](word-search.md).
+
+`generation_version` chooses how every grid of the book is made. Version 2 hides each
+word in one place only, keeps `prohibited_words` out of the filler and spreads words
+over a level's directions; it refuses a puzzle whose words hide inside each other
+([contract](word-search.md#generation-2)). Version 1 is the default, so books made
+before version 2 keep their grids; changing it redraws every grid.
+
+`variant` (0..999) redraws one puzzle: same words, same level, another grid. Every
+other puzzle keeps its grid. Without it, and with 0, a puzzle has the grid its ID and
+the project seed always gave it.
 
 Profiles require `id`, `width`, `height`, and `directions`. They are explicit
 named configurations, with no hidden easy/medium/hard presets. Names do not imply
@@ -90,7 +102,8 @@ screening outside the project does not change that project's identity.
 ## Determinism and failures
 
 Each puzzle seed is the first eight bytes (big-endian) of SHA-256 over compact
-ASCII JSON `["puzzlepress-word-search", 1, normalized_project_seed, puzzle_id]`.
+ASCII JSON `["puzzlepress-word-search", 1, normalized_project_seed, puzzle_id]`,
+with the variant as a fifth element when it is not 0.
 It is independent of batch position, themes, and other puzzles. IDs are therefore
 stable generation identities. Changing target selection or a profile still changes
 the puzzle inputs. Batch order remains meaningful to reports and project identity.

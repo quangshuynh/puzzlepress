@@ -106,6 +106,7 @@ def _puzzle_dict(puzzle: WordSearch) -> dict[str, object]:
             "directions": [d.name.lower().replace("_", "-") for d in puzzle.config.directions],
             "max_restarts": puzzle.config.max_restarts,
             "max_attempts": puzzle.config.max_attempts,
+            **({"avoid": list(puzzle.config.avoid)} if puzzle.config.version > 1 else {}),
         },
         "grid": list(puzzle.grid.rows),
         "targets": [asdict(target) for target in puzzle.targets],
@@ -131,14 +132,17 @@ def puzzle_digest(puzzle: WordSearch) -> str:
     return "sha256-" + hashlib.sha256(material).hexdigest()
 
 
-def derive_puzzle_seed(seed: int | str, puzzle_id: str) -> int:
-    """Stable SHA-256 domain-separated derivation, independent of batch order."""
+def derive_puzzle_seed(seed: int | str, puzzle_id: str, variant: int = 0) -> int:
+    """Stable SHA-256 domain-separated derivation, independent of batch order.
+
+    Variant 0 is the grid a puzzle has always had; any other number adds itself to the
+    material, so only that puzzle's grid changes.
+    """
     if not isinstance(puzzle_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", puzzle_id):
         raise WordSearchError((ValidationIssue("puzzle_id", "id", "Expected a valid puzzle ID."),))
+    parts = ["puzzlepress-word-search", PIPELINE_VERSION, normalize_seed(seed), puzzle_id]
     material = json.dumps(
-        ["puzzlepress-word-search", PIPELINE_VERSION, normalize_seed(seed), puzzle_id],
-        ensure_ascii=True,
-        separators=(",", ":"),
+        [*parts, variant] if variant else parts, ensure_ascii=True, separators=(",", ":")
     ).encode("ascii")
     return int.from_bytes(hashlib.sha256(material).digest()[:8], "big")
 
@@ -240,7 +244,7 @@ def generate_batch(project: Project) -> BatchReport:
     generated: dict[str, WordSearch] = {}
     for index, definition in enumerate(content.puzzles):
         checkpoint("generate_puzzles", index, len(content.puzzles))
-        seed = derive_puzzle_seed(project.build.seed, definition.id)
+        seed = derive_puzzle_seed(project.build.seed, definition.id, definition.variant)
         try:
             puzzle = generate_word_search(
                 content.entries_for(definition), content.config_for(definition), seed

@@ -231,6 +231,7 @@ def test_unplaced_directions_name_only_puzzles_that_allow_and_lack_them():
     for r in content_recommendations(report, puzzle_pages(plan), False):
         if r.code not in ("no_diagonal_words", "no_backward_words"):
             continue
+        assert "variant" in r.action and "generation_version: 2" in r.action
         test = is_diagonal if r.code == "no_diagonal_words" else is_backward
         for puzzle_id in r.puzzles:
             puzzle = by_id[puzzle_id]

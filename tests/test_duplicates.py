@@ -148,6 +148,14 @@ def test_report_separates_exact_near_within_book_and_unverified() -> None:
     )
 
 
+def test_a_repeated_grid_can_be_redrawn_for_that_puzzle_alone() -> None:
+    letters = ("ABCDEFGH",) * 8
+    old = inventory("book-1", puzzle("p1", ["ABC"], letters))
+    new = inventory("book-2", puzzle("n1", ["DEF"], letters))
+    (advice,) = compare_inventories(new, [old]).recommendations
+    assert "variant" in advice.action and "puzzle ID" not in advice.action
+
+
 def test_clean_needs_complete_coverage_everywhere() -> None:
     new = inventory("new", puzzle("n1", ["AAA", "BBB"]))
     old = inventory("old", puzzle("p1", ["CCC", "DDD"]), status="unconfirmed")

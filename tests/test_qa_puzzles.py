@@ -20,6 +20,7 @@ from qa_helpers import (
 from puzzlepress.interior.model import LetterGrid
 from puzzlepress.qa.model import Outcome
 from puzzlepress.qa.puzzle_checks import too_few_directions
+from puzzlepress.qa.words import covered, occurrences
 
 
 def grids(edit, page=None, index=0):
@@ -130,6 +131,37 @@ def test_a_word_that_can_be_found_twice_is_a_warning():
     assert [(p.page, p.message) for p in check.problems] == [
         (6, "CRAB can be found 2 times in puzzle 1.")
     ]
+    assert "generation_version: 2" in check.problems[0].remedy
+
+
+def test_a_generation_2_book_promises_one_place_for_every_word():
+    project = small_book(word_search__generation_version=2)
+    assert quality(interior(project), project).check("one_solution").outcome is Outcome.PASSED
+
+    def written_again(grid):
+        """Write CRAB over filler letters that no answer uses."""
+        rows = [list(row) for row in grid.rows]
+        used = {cell for word in ("CRAB", "WAVE", "SAND") for cell in _cells(grid.rows, word)}
+        y, x = next(
+            (y, x)
+            for y in range(len(rows))
+            for x in range(len(rows[0]) - 3)
+            if not {(x + i, y) for i in range(4)} & used
+        )
+        rows[y][x : x + 4] = "CRAB"
+        return replace(grid, rows=tuple("".join(row) for row in rows))
+
+    pdf = redrawn(project, grids(written_again, page=6))
+    check = quality(pdf, project).check("one_solution")
+    assert check.outcome is Outcome.FAILED
+    assert [(p.page, p.message) for p in check.problems] == [
+        (6, "CRAB can be found 2 times in puzzle 1.")
+    ]
+    assert "Build the interior again" in check.problems[0].remedy
+
+
+def _cells(rows, word):
+    return {cell for span in occurrences(rows, word) for cell in covered(*span)}
 
 
 def test_answers_must_show_the_puzzle_they_solve():

@@ -2,6 +2,7 @@
 
 import math
 import re
+from dataclasses import replace
 from typing import cast
 
 from .content import (
@@ -11,6 +12,7 @@ from .content import (
     MAX_PROFILES,
     MAX_PUZZLE_TARGETS,
     MAX_PUZZLES,
+    MAX_VARIANT,
     DifficultyProfile,
     PuzzleDefinition,
     QualityConfig,
@@ -18,8 +20,21 @@ from .content import (
     WordSearchContent,
 )
 from .errors import ValidationIssue
-from .wordsearch.models import Direction, GenerationConfig, GridSize, TargetEntry, WordSearchError
-from .wordsearch.validation import normalize_config, normalize_targets, validate_fit
+from .wordsearch.models import (
+    GENERATION_VERSION,
+    GENERATION_VERSIONS,
+    Direction,
+    GenerationConfig,
+    GridSize,
+    TargetEntry,
+    WordSearchError,
+)
+from .wordsearch.validation import (
+    normalize_config,
+    normalize_targets,
+    validate_fit,
+    validate_separate,
+)
 
 
 class _Reader:
@@ -87,7 +102,13 @@ def validate_word_search_content(
     value: object,
 ) -> tuple[WordSearchContent | None, tuple[ValidationIssue, ...]]:
     reader = _Reader()
-    root = reader.mapping(value, "word_search", {"banks", "profiles", "puzzles", "quality"})
+    root = reader.mapping(
+        value, "word_search", {"generation_version", "banks", "profiles", "puzzles", "quality"}
+    )
+    generation = root.get("generation_version", GENERATION_VERSION)
+    if type(generation) is not int or generation not in GENERATION_VERSIONS:
+        reader.issue("word_search.generation_version", "version", "Use generation 1 or 2.")
+        generation = GENERATION_VERSION
     banks = _banks(reader, root.get("banks"))
     profiles = _profiles(reader, root.get("profiles"))
     puzzles: list[PuzzleDefinition] = []
@@ -96,7 +117,7 @@ def validate_word_search_content(
     ):
         path = f"word_search.puzzles.{i}"
         data = reader.mapping(
-            raw, path, {"id", "title", "theme", "bank", "target_ids", "difficulty"}
+            raw, path, {"id", "title", "theme", "bank", "target_ids", "difficulty", "variant"}
         )
         values = {
             key: reader.text(data.get(key), f"{path}.{key}", key not in ("title", "theme"))
@@ -109,6 +130,11 @@ def validate_word_search_content(
             )
         )
         reader.unique(list(target_ids), f"{path}.target_ids")
+        variant = data.get("variant", 0)
+        if type(variant) is not int or not 0 <= variant <= MAX_VARIANT:
+            message = f"Use a whole number from 0 to {MAX_VARIANT}."
+            reader.issue(f"{path}.variant", "range", message)
+            variant = 0
         definition = PuzzleDefinition(
             values["id"],
             values["title"],
@@ -116,6 +142,7 @@ def validate_word_search_content(
             values["bank"],
             target_ids,
             values["difficulty"],
+            variant,
         )
         puzzles.append(definition)
         bank = next((b for b in banks if b.id == definition.bank), None)
@@ -137,6 +164,7 @@ def validate_word_search_content(
                 try:
                     targets = normalize_targets(tuple(entries[t] for t in target_ids))
                     validate_fit(targets, profile.config)
+                    validate_separate(targets, replace(profile.config, version=generation))
                 except WordSearchError as error:
                     reader.engine_issues(error, path, scalar_targets=True)
     reader.unique([p.id for p in puzzles], "word_search.puzzles")
@@ -152,7 +180,7 @@ def validate_word_search_content(
     quality = _quality(reader, root.get("quality", {}))
     if reader.issues:
         return None, tuple(reader.issues)
-    return WordSearchContent(tuple(banks), tuple(profiles), tuple(puzzles), quality), ()
+    return WordSearchContent(tuple(banks), tuple(profiles), tuple(puzzles), quality, generation), ()
 
 
 def _banks(reader: _Reader, raw: object) -> list[WordBank]:

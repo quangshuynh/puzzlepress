@@ -129,19 +129,19 @@
           "was": "700aa6eef0de28585b388d62e6e6f51cbf35ee4517d36b9b6402556e3742a21b"
         },
         "/books/cover-demo/interior_files/quality-report.json": {
-          "now": "61e2927a3dc3e726c778a4048b37d5afe1b680f9cca58736e5fa4542ac01dc63",
+          "now": "2ee3304ed707179f7152be665988e8bbaaf1bdb517a57e29c4ebc9e81278ceba",
           "was": null
         },
         "/books/cover-demo/interior_files/quality-report.md": {
-          "now": "c32a9e14849b5c9fc494f26bcd0d52a016e5bce1fcaf1f25eb4267a26d674647",
+          "now": "db879876211ebd39b4f27a91d7bc9dbc86227b26b93ada972e10abd1a0a60e5e",
           "was": null
         },
         "/books/cover-demo/produce/stdout_sha256": {
-          "now": "34470853353d563c9d351cfd3fe7ba1e481cca1ddb34892e0ee811dd76a47e9c",
+          "now": "8a8d27e2450e097145ae21acf3f149bf11b350e0f97bc519b27784f4d5cd475b",
           "was": "8cc2870c82d9255476d96cf44b33abb2d5b19bbd20e15663a3330016028262d0"
         },
         "/books/cover-demo/produce_files/production.json": {
-          "now": "b9609a3444a35e26b50e90566815dfedbe2d24e93f80236a58cb602d7b837292",
+          "now": "c692e189442773b19897905529a33f9c8838248c3bc4911513d5e64c462e0ab0",
           "was": "3d659cea3a9c9aad64831dccacf41d2161ff366a7947d48c62669333e43ac012"
         },
         "/books/cover-demo/produce_files/publishing-validation.json": {
@@ -153,11 +153,11 @@
           "was": "a386ff0c9d2dea82639239838815ec7c268f8f17e0ecebbe40d0abfedd41cd1f"
         },
         "/books/cover-demo/produce_files/quality-report.json": {
-          "now": "a4f8ef98a77b1973bc955c356194ea19e0f18a70fd66a317575a8157f29500aa",
+          "now": "89b5d571d2e7dc086f776e341e156d62cb7f396342368b92a2c303c784b4cc80",
           "was": null
         },
         "/books/cover-demo/produce_files/quality-report.md": {
-          "now": "91e3d90e0c6f5a813c69db2b0238efa26a84a2390440d2b5f5d8e22100797d30",
+          "now": "5d405d6257594c2766c6f060468ffde61bdf862dad4917b8b403796495a78858",
           "was": null
         },
         "/books/publishing-demo/interior_build/stdout_sha256": {
@@ -165,19 +165,19 @@
           "was": "87cc080bb5d45eb67e1fc92a1ce6c37ff544467f1ba541506ee6dfd08ba6b28a"
         },
         "/books/publishing-demo/interior_files/quality-report.json": {
-          "now": "1bea3e326a4ed7575944ca67c244431fd91f97c20a425b71788305787738934c",
+          "now": "8cd49ec86e902ebced5582ad7abcbb7df9969137693326f63bf086edab126c7f",
           "was": null
         },
         "/books/publishing-demo/interior_files/quality-report.md": {
-          "now": "45554e8ea50a659d6a8996a91d539023019306ed9c4ce690df1ef08c89c59a06",
+          "now": "95eeabb47b2751f799d36abc01e71b24286876b4ff905cf6b54d3f254937f4eb",
           "was": null
         },
         "/books/publishing-demo/produce/stdout_sha256": {
-          "now": "8e2d0782a28cc1e6625520d626e2bd54b36cefeb9320cb93e5c2b878fa70165c",
+          "now": "7e539cc1907bf5eb14709913e3eee270dc49efed82596be48d0b5f06b12b561d",
           "was": "8b1a7e4534cab49cfa4c74af77834ece4f6b87d45a16a82b5cb0773e5fb77739"
         },
         "/books/publishing-demo/produce_files/production.json": {
-          "now": "7bedbdd4acc51d6b718147979440cb4369757e5e5d16ce87c64b2372c55844b7",
+          "now": "6896f403126a6748ec95cc7dad380b65920e314d41bdb205e122ef2725a6043e",
           "was": "46eb28ba6da10afe4c9ccb01d64da7283e795d0623558c73ebdee83ae2881ce6"
         },
         "/books/publishing-demo/produce_files/publishing-validation.json": {
@@ -189,11 +189,11 @@
           "was": "a386ff0c9d2dea82639239838815ec7c268f8f17e0ecebbe40d0abfedd41cd1f"
         },
         "/books/publishing-demo/produce_files/quality-report.json": {
-          "now": "b088bb2735dee4914675f47a0a7bece2e9a23545ca02bd9cce32a2351e537968",
+          "now": "cef0d9f7e2136f4eaba82313ae8d795a31832ec2eed15483f5586b939debf6d7",
           "was": null
         },
         "/books/publishing-demo/produce_files/quality-report.md": {
-          "now": "1c4af01eeea3af592d5ac8775b1f031a6fe9c8e1a80fce91c3d3f1825bdf525f",
+          "now": "1c88f6970b9fac8401a31f53108f9ee00b4acf40d8b998cfee8a9a12bc10c81f",
           "was": null
         },
         "/books/synthetic-production/interior_build/stdout_sha256": {

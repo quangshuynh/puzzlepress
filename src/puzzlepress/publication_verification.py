@@ -134,7 +134,8 @@ def verify_publication_plan(
             path = f"pages.{page.index - 1}.puzzle"
             if (ref.ordinal, ref.title, ref.theme) != (ordinal, definition.title, definition.theme):
                 fail(path, "puzzle", "Puzzle ordinal or text differs from source.")
-            if ref.seed != derive_puzzle_seed(project.build.seed, definition.id):
+            seed = derive_puzzle_seed(project.build.seed, definition.id, definition.variant)
+            if ref.seed != seed:
                 fail(f"{path}.seed", "seed", "Puzzle seed is not derived from source.")
             result = results.get(definition.id)
             generated = result is not None and result.puzzle is not None and not result.errors
