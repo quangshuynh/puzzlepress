@@ -194,8 +194,7 @@ responses from abandoned components are ignored.
 A legacy project can explicitly add initial word-search content, with visible
 10×10/right/down custom settings. The first word and theme need author input.
 Invalid saved YAML remains visible as an invalid project; repair it on disk before
-opening the visual editor. The editor does not create project folders, rename
-banks/profiles or add additional banks/profiles to existing content.
+opening the visual editor. A new book starts with **New book** in the app bar.
 
 ## Book composer
 
