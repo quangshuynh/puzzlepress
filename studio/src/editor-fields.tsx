@@ -10,7 +10,7 @@ export function matchIssues(issues: Issue[], path: string) {
 
 export function FieldErrors({ id, issues }: { id: string; issues: Issue[] }) {
   return issues.length > 0 ? (
-    <ul className="field-errors issue-list" id={`${id}-issues`}>
+    <ul className="field-errors issue-list" id={`${id}-issues`} tabIndex={-1}>
       {issues.map((issue, i) => (
         <li key={i}>{issue.message}</li>
       ))}

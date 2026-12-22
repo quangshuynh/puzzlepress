@@ -46,8 +46,16 @@ const PAGES: Record<string, [string, string]> = {
   print: ['Page size and paper', 'settings'],
 };
 
+// Parts of the composition that are edited on the Interior page, beside what they print.
+const ON_INTERIOR: [string, string][] = [
+  ['composition.puzzles.dividers', 'Theme dividers'],
+  ['composition.puzzles.layout', 'Puzzle page layout'],
+  ['composition.solutions.per_page', 'Solutions per page'],
+];
+
 const field = (name: string | undefined) => (name ? (FIELDS[name] ?? name) : '');
 const detail = (label: string, rest: string) => (rest ? `${label}: ${rest}` : label);
+const isIndex = (part: string | undefined) => part !== undefined && /^\d+$/.test(part);
 
 export function placeOf(path: string, source: Source): Place {
   const [top, ...parts] = path.split('.');
@@ -57,11 +65,17 @@ export function placeOf(path: string, source: Source): Place {
     return { label: detail('Page margins', field(parts[1])), section: 'settings' };
   if (top === 'word_search') return { label: wordSearch(parts, source), section: 'edit' };
   if (top === 'composition') {
-    const [part, index, name] = parts;
-    const item = index && /^\d+$/.test(index) ? `, item ${Number(index) + 1}` : '';
+    const own = ON_INTERIOR.find(([start]) => path === start || path.startsWith(`${start}.`));
+    const rest = own ? path.slice(own[0].length + 1).split('.') : parts.slice(1);
+    const index = rest.find(isIndex);
+    const last = rest.at(-1);
+    const part = own ? own[1] : detail('Book', field(parts[0]));
     return {
-      label: detail(detail('Book', field(part) + item), field(name)),
-      section: 'book',
+      label: detail(
+        part + (index ? `, item ${Number(index) + 1}` : ''),
+        isIndex(last) ? '' : field(last),
+      ),
+      section: own ? 'interior' : 'book',
     };
   }
   const page = PAGES[top];

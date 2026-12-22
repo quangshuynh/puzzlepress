@@ -23,7 +23,7 @@ export interface Draft {
   change: (next: Source) => void;
   /** The place of a problem the author asked to see; the page that has it goes there. */
   shown?: { path: string };
-  show: (path: string) => void;
+  show: (path: string | undefined) => void;
   run: (action: DraftAction, done?: string) => Promise<void>;
   revert: () => void;
 }
@@ -164,7 +164,7 @@ export function useDraft(
     plan,
     epoch,
     shown,
-    show: (path) => setShown({ path }),
+    show: (path) => setShown(path === undefined ? undefined : { path }),
     change: (next) => reset(next, 'Draft changed. Validate or preview to check these edits.'),
     run,
     revert: () => {
@@ -177,14 +177,15 @@ export function useDraft(
 }
 
 // Take the author to the field a problem names, once its page shows it. Fields use their path
-// as ID; for a path without its own field, the nearest one above it is used.
+// as ID and a group of choices lists its problems beside it; for a path with neither, the
+// nearest one above it is used.
 export function useShownProblem(d: Draft, section: string) {
   useEffect(() => {
     if (!d.shown) return;
     const { path } = d.shown;
     const frame = requestAnimationFrame(() => {
       for (let id = path; id; id = id.slice(0, Math.max(0, id.lastIndexOf('.')))) {
-        const element = document.getElementById(id);
+        const element = document.getElementById(id) ?? document.getElementById(`${id}-issues`);
         if (!element || element.closest('[hidden]')) continue;
         for (
           let closed = element.closest<HTMLDetailsElement>('details:not([open])');
@@ -193,10 +194,13 @@ export function useShownProblem(d: Draft, section: string) {
         )
           closed.open = true;
         element.focus();
-        return;
+        break;
       }
+      // Taken there once; the author goes on from here.
+      if (placeOf(path, d.draft).section === section) d.show(undefined);
     });
     return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.shown, section]);
 }
 

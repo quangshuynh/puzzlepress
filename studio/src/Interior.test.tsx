@@ -107,7 +107,7 @@ function draftResponse(source: Source) {
   };
 }
 
-function setup(fail?: string) {
+function setup(fail?: string, issues: object[] = []) {
   let saved = structuredClone(composed) as typeof composed;
   const calls: Call[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
@@ -119,6 +119,11 @@ function setup(fail?: string) {
     if (path.endsWith('/draft/interior')) return json(draftResponse(body.source as Source));
     if (path.endsWith('/interior')) return json({ state: 'current', report: { page_count: 19 } });
     if (path.endsWith('/cover/assets')) return json({ assets: [] });
+    if (path.endsWith('/validate') && issues.length)
+      return json(
+        { error: { code: 'invalid_project', message: 'Project validation failed.', issues } },
+        422,
+      );
     if (path.endsWith('/save')) {
       if (fail)
         return json({ error: { code: fail, message: 'Source changed. Reload to review.' } }, 409);
@@ -235,5 +240,36 @@ test('a word-search interior can be downloaded from Print proof', async () => {
   expect(await screen.findByRole('link', { name: 'Download interior.pdf' })).toHaveAttribute(
     'href',
     `/api/projects/composition-demo/interior/pdf?pdf=${built.preview.pdf_sha256}`,
+  );
+});
+
+test('a problem opens the tab that holds its setting, once', async () => {
+  setup(undefined, [
+    { path: 'composition.puzzles.dividers', code: 'themes_not_contiguous', message: 'Take turns.' },
+    { path: 'composition.solutions.per_page', code: 'choice', message: 'Pick 1, 2 or 4.' },
+  ]);
+  const user = userEvent.setup();
+  await screen.findByRole('tab', { name: 'Page layout', selected: true });
+  await user.click(screen.getByRole('button', { name: 'Validate draft' }));
+  const alert = await screen.findByRole('alert');
+  await user.click(within(alert).getByRole('link', { name: 'Theme dividers' }));
+  expect(screen.getByRole('tab', { name: 'Title & dividers' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await waitFor(() => expect(document.activeElement).toHaveTextContent('Take turns.'));
+  await user.click(within(alert).getByRole('link', { name: 'Solutions per page' }));
+  expect(screen.getByRole('tab', { name: 'Answer layout' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  );
+  await waitFor(() => expect(document.activeElement).toHaveTextContent('Pick 1, 2 or 4.'));
+  // Afterwards the tabs are the author's again.
+  await user.click(screen.getByRole('tab', { name: 'Theme' }));
+  await user.click(screen.getByRole('link', { name: 'Book' }));
+  await user.click(screen.getByRole('link', { name: 'Interior' }));
+  expect(await screen.findByRole('tab', { name: 'Page layout' })).toHaveAttribute(
+    'aria-selected',
+    'true',
   );
 });

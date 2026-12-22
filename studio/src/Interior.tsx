@@ -64,6 +64,15 @@ function initialTab(): Tab {
   return (TABS.find(([key]) => key === hash)?.[0] as Tab | undefined) ?? 'page';
 }
 
+/** The tab that holds the setting a problem names. */
+function tabOf(path: string): Tab {
+  if (/^(composition\.solutions|interior\.solution_pages)/.test(path)) return 'answers';
+  if (/^(composition\.puzzles\.dividers|interior\.(dividers|title_page))/.test(path))
+    return 'title';
+  if (/^(composition\.puzzles|interior\.(layout|puzzle_pages))/.test(path)) return 'page';
+  return 'theme';
+}
+
 export function Interior({ d }: { d: Draft }) {
   const style = d.draft.interior;
   const composition = d.draft.composition;
@@ -79,6 +88,9 @@ export function Interior({ d }: { d: Draft }) {
   const latest = useRef(d.draft);
   latest.current = d.draft;
   const signature = JSON.stringify([style, composition, d.draft.word_search, d.draft.book]);
+  useEffect(() => {
+    if (d.shown) setTab(tabOf(d.shown.path));
+  }, [d.shown]);
 
   useEffect(() => {
     const controller = new AbortController();
