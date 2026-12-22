@@ -97,6 +97,17 @@ test('choosing a type, naming the book and creating opens it', async () => {
   ]);
 });
 
+test('a new word-search book opens where its starter puzzle is replaced', async () => {
+  mockApi(() => json({ ...(pagesProject as unknown as Project), key: 'my-words' }, 201));
+  history.pushState(null, '', '/create');
+  render(<App />);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('radio', { name: /Word Search/ }));
+  await user.type(screen.getByRole('textbox', { name: 'Book title' }), 'My Words');
+  await user.click(screen.getByRole('button', { name: 'Create book' }));
+  await waitFor(() => expect(window.location.pathname).toBe('/books/my-words/edit'));
+});
+
 test('a page size without a paper is asked about, not dropped', async () => {
   const created = mockApi(() => json(pagesProject, 201));
   history.pushState(null, '', '/create');

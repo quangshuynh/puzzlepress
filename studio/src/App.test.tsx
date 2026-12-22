@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { vi, test, expect } from 'vitest';
 import { App } from './App';
+import { Overview } from './Overview';
 import { Inspector, Quality } from './Puzzles';
 import type { Generation, Project } from './types';
 import projectData from './fixtures/project.json';
@@ -38,6 +39,18 @@ test('library exposes real project content, accessible shell and search', async 
   await user.clear(screen.getByRole('searchbox'));
   await user.type(screen.getByRole('searchbox'), 'no matching book');
   expect(screen.getByRole('heading', { name: 'No matching books' })).toBeInTheDocument();
+});
+
+test('the overview of a new book leads to its starter puzzle, not to a review of it', () => {
+  const fresh = structuredClone(project);
+  fresh.source!.word_search!.puzzles[0]!.title = 'Starter puzzle: replace before publishing';
+  render(<Overview project={fresh} />);
+  expect(screen.getByRole('heading', { name: 'Write your first puzzle.' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Replace the starter puzzle' })).toHaveAttribute(
+    'href',
+    '/books/garden-demo/edit',
+  );
+  expect(screen.queryByText('Generate & review puzzles')).not.toBeInTheDocument();
 });
 
 test('project navigation reuses one generation and preserves stable deep links', async () => {

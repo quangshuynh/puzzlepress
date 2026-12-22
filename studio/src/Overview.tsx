@@ -4,6 +4,7 @@ import { Details, Empty, Status } from './ui';
 export function Overview({ project }: { project: Project }) {
   const source = project.source!;
   const content = source.word_search;
+  const starter = content?.puzzles.some((p) => p.title.endsWith('replace before publishing'));
   return (
     <>
       <div className="section-heading">
@@ -56,21 +57,34 @@ export function Overview({ project }: { project: Project }) {
           </dl>
           {source.book.description && <p>{source.book.description}</p>}
         </section>
-        <section className="review-start">
-          <h3>Read the puzzle, then the solution.</h3>
-          <p>
-            Generate the authored definitions to inspect letter grids, verified placements, and
-            quality findings.
-          </p>
-          {content ? (
-            <a className="button primary" href={`/books/${project.key}/puzzles`}>
-              Generate & review puzzles
+        {starter ? (
+          <section className="review-start">
+            <h3>Write your first puzzle.</h3>
+            <p>
+              A starter puzzle stands in this book so that it can be opened and built. Give it your
+              own title and words, then add more puzzles.
+            </p>
+            <a className="button primary" href={`/books/${project.key}/edit`}>
+              Replace the starter puzzle
             </a>
-          ) : (
-            <p>No word-search definitions in this source fixture.</p>
-          )}
-          <p className="small muted">Generation uses the book’s explicit seed and profiles.</p>
-        </section>
+          </section>
+        ) : (
+          <section className="review-start">
+            <h3>Read the puzzle, then the solution.</h3>
+            <p>
+              Generate the authored definitions to inspect letter grids, verified placements, and
+              quality findings.
+            </p>
+            {content ? (
+              <a className="button primary" href={`/books/${project.key}/puzzles`}>
+                Generate & review puzzles
+              </a>
+            ) : (
+              <p>No word-search definitions in this source fixture.</p>
+            )}
+            <p className="small muted">Generation uses the book’s explicit seed and profiles.</p>
+          </section>
+        )}
       </div>
       {content ? (
         <>

@@ -31,7 +31,8 @@ run `npm run dev` in `studio/` alongside the Python server; Vite proxies API cal
 
 A compact app bar (logo, **Books**, **New book**) sits above every page. **New
 book** (`/create`) creates a word-search or coloring project in the library (see
-[the walkthrough](studio-coloring-walkthrough.md)). A project's sections
+[the walkthrough](studio-coloring-walkthrough.md)) and opens what it is made of: Puzzles,
+where the starter puzzle waits to be replaced, or Artwork. A project's sections
 are grouped in workflow order; every earlier URL is unchanged:
 
 | Group | Section | Route |

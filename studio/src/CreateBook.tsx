@@ -127,9 +127,9 @@ export function CreateBook() {
         profile: optional(values.profile),
         template: values.template || type.default_template,
       });
-      open(
-        `/books/${encodeURIComponent(created.key)}${type.kind === 'coloring' ? '/artwork' : ''}`,
-      );
+      // Straight to what the book is made of: its drawings or its puzzles.
+      const first = type.kind === 'coloring' ? 'artwork' : 'edit';
+      open(`/books/${encodeURIComponent(created.key)}/${first}`);
     } catch (err) {
       setFailure(err as Error);
       setIssues(err instanceof ApiError ? err.issues : []);
