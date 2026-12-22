@@ -8,7 +8,7 @@ from dataclasses import dataclass, replace
 from ..identity import build_identity
 from ..interior.spec import PrintSpecification
 from ..models import Project
-from . import file_checks, page_checks, print_checks, promise_checks, puzzle_checks
+from . import file_checks, page_checks, print_checks, promise_checks, puzzle_checks, unfinished
 from .evidence import Evidence, PuzzlePages, gather
 from .model import Area, Check, Finding, Problem
 from .pages import PageReading
@@ -35,6 +35,7 @@ RULES = (
     Rule("page_numbers", Area.PAGES, "Page numbers", page_checks.page_numbers),
     Rule("references", Area.PAGES, "Page references", page_checks.references),
     Rule("printed_text", Area.PAGES, "Printed text", page_checks.printed_text),
+    Rule("unfinished_text", Area.PAGES, "Finished text", unfinished.unfinished_text),
     Rule("promises", Area.PAGES, "Promises in the text", promise_checks.promises),
     Rule("puzzle_count", Area.PUZZLES, "Puzzles and answers", puzzle_checks.puzzle_count),
     Rule("word_lists", Area.PUZZLES, "Word lists", puzzle_checks.word_lists),
