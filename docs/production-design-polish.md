@@ -299,16 +299,21 @@ review_version: 1
 policy: {require_all: false}
 puzzles:
   - {puzzle: harbour-1, status: reviewed, content: pp1-puzzle-review-sha256-…,
-     note: Checked spellings., reviewer: Your name, reviewed_on: 2026-10-15}
+     grid: sha256-…, note: Checked spellings., reviewer: Your name,
+     reviewed_on: 2026-10-15}
 ```
 
 - **Identity.** `pp1-puzzle-review-sha256-` is computed over canonical JSON of:
   the book ID, puzzle ID, title, theme, difficulty profile (grid size and
   directions), and the ordered words (ID and display text). It excludes seeds,
   publication order and other puzzles.
+- **Grid.** `grid` is the SHA-256 of the letters that were judged, one row per
+  line. Records without it, from before it was stored, cover the content only.
 - **States.** A puzzle is `not_reviewed`, `reviewed`, `needs_changes` or
-  `stale`. A review goes stale when the content changes; restoring the content
-  restores it. Reviews for puzzles that no longer exist are listed as orphaned.
+  `stale`. A review goes stale when the content changes, or when a new seed,
+  variant or generation version draws another grid; `changed` says which.
+  Restoring both restores it. Reviews for puzzles that no longer exist are listed
+  as orphaned.
 - **What it is not.** A review is never inferred from quality checks, never
   defaulted and never dated by PuzzlePress. The reviewer and date are words the
   author types.
