@@ -18,8 +18,10 @@ from qa_helpers import (
 )
 from reportlab.lib.utils import ImageReader
 
+from puzzlepress.cover.assets import import_photo
 from puzzlepress.interior.model import LetterGrid
 from puzzlepress.qa.model import Area, Outcome, Severity
+from tests.cover_helpers import photo_bytes
 
 INCH = 72
 WIDTH, HEIGHT = 612, 792
@@ -242,6 +244,30 @@ def test_a_coarse_picture_is_a_warning_because_the_author_chose_it():
     assert [(problem.page, problem.message)] == [
         (4, "A picture prints at 50 dots per inch. KDP asks for at least 300.")
     ]
+
+
+@pytest.mark.parametrize("profile", ["paperback-5x8", "paperback-8.5x11"])
+def test_photographs_where_the_style_puts_them_are_no_problem(tmp_path, profile):
+    imported = import_photo(tmp_path, photo_bytes(3000, 2400), "lake.jpg")
+    image = {"image": {"path": imported.path, "sha256": imported.info.sha256}}
+
+    def with_photographs(data):
+        data["interior"] = {
+            "version": 2,
+            "title_page": {"layout": "photo_feature", "photo": image},
+            "dividers": {"photos": [{"theme": theme, **image} for theme in ("Shore", "Harbour")]},
+        }
+
+    book = changed(small_book(), with_photographs)
+    pdf = interior(book, profile, tmp_path)
+    pages = printed(pdf)
+    assert [page.number for page in pages if page.page.pictures] == [1, 5, 8]
+    report = quality(pdf, book, profile)
+    assert report.errors == 0
+    # Without a gray area on any page there is no shading to judge.
+    assert print_area(report).pop("shading") is Outcome.NOT_APPLICABLE
+    others = {outcome for id_, outcome in print_area(report).items() if id_ != "shading"}
+    assert others == {Outcome.PASSED}
 
 
 def test_books_without_pictures_say_so():
