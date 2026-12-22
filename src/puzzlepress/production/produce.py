@@ -304,6 +304,17 @@ def classify(
                         + " ".join(inventory.coverage.notes),
                     )
                 )
+        reused, words = duplicates.repeated_words, len(duplicates.words)  # type: ignore[attr-defined]
+        if reused:
+            be, them = ("is", "it") if reused == 1 else ("are", "them")
+            manual.append(
+                Item(
+                    "duplicates",
+                    "words_used_before",
+                    f"{reused} of this book's {words} words {be} also in an earlier book. "
+                    f"duplicate-report.md lists {them}; judge whether a reader of both will mind.",
+                )
+            )
         if verdict == "clean":
             verified.append(
                 "Duplicates: no exact or near-duplicate puzzles against the previous book(s) "

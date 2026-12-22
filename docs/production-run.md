@@ -37,7 +37,9 @@ every previous puzzle and new puzzles pairwise.
 The report (`duplicate-report.json`/`.md` with `--output`) lists puzzles examined,
 exact and near duplicates, unverified puzzles and recommended replacements (how
 many shared words to swap, with unused words from the same bank). It is `clean`
-only when nothing matched and every source's coverage is complete. Exit 0 only
+only when nothing matched and every source's coverage is complete. It also names, book by
+book, the words an earlier book already asked for. A series may use a word again, so this
+never changes the verdict; `book produce` puts the count under manual review. Exit 0 only
 when clean. These measures flag candidates for review; they are not an
 originality guarantee.
 

@@ -8,6 +8,8 @@ from puzzlepress import validate_project
 from puzzlepress.cli import main
 from puzzlepress.cover_template import apply_template
 from puzzlepress.cover_template_store import find_template
+from puzzlepress.duplicates import compare_inventories
+from puzzlepress.inventory import Coverage, Inventory, InventoryPuzzle
 from puzzlepress.production.produce import ProductionError, classify, produce
 from puzzlepress.yaml_io import dump_project
 from tests.cover_helpers import cover_project
@@ -112,6 +114,30 @@ def test_missing_cover_and_no_previous_book_are_reported() -> None:
     assert "Cover page" in validation.blocking[0].message
     assert [i.code for i in validation.warnings] == ["no_previous_book"]
     assert validation.verified == ()
+
+
+def test_words_an_earlier_book_used_are_left_to_the_author() -> None:
+    def book(label: str, *words: str) -> Inventory:
+        puzzle = InventoryPuzzle("p1", words, None, "verified")
+        coverage = Coverage("complete", None, 1)
+        return Inventory(label, "inventory", "x.json", "0" * 64, (puzzle,), coverage)
+
+    def said(new: Inventory) -> dict[str, str]:
+        report = compare_inventories(new, [book("volume-1", "BOLT", "VALVE", "ZINC")])
+        validation = classify(None, None, False, report, None, None)
+        assert not [i for i in validation.blocking if i.source == "duplicates"]
+        assert any(text.startswith("Duplicates: no exact") for text in validation.verified)
+        return {i.code: i.message for i in validation.manual if i.source == "duplicates"}
+
+    assert said(book("new", "BOLT", "CAMSHAFT", "SPOKE")) == {
+        "words_used_before": "1 of this book's 3 words is also in an earlier book. "
+        "duplicate-report.md lists it; judge whether a reader of both will mind."
+    }
+    assert said(book("new", "BOLT", "CAMSHAFT", "SPOKE", "ZINC")) == {
+        "words_used_before": "2 of this book's 4 words are also in an earlier book. "
+        "duplicate-report.md lists them; judge whether a reader of both will mind."
+    }
+    assert said(book("new", "CAMSHAFT", "SPOKE")) == {}
 
 
 def test_cli_produce_and_compare(books, capsys) -> None:

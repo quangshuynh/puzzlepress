@@ -14,6 +14,9 @@ Unverified previous puzzles are still compared using what was extracted, and eve
 match against one says so. The report is `clean` only when nothing matched and
 every source's coverage is complete; anything else is never reported as clean.
 These measures flag candidates for review; they are not an originality guarantee.
+
+Apart from puzzles, the report lists the words a previous book already asked for.
+A series may use a word again, so they never affect the verdict.
 """
 
 from __future__ import annotations
@@ -23,7 +26,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from .errors import ValidationIssue
-from .inventory import Inventory, InventoryError, InventoryPuzzle
+from .inventory import Inventory, InventoryError, InventoryPuzzle, normalize_word
 
 REPORT_KIND = "puzzlepress-duplicate-report"
 REPORT_VERSION = 1
@@ -114,6 +117,14 @@ class Recommendation:
 
 
 @dataclass(frozen=True)
+class UsedBefore:
+    """The new book's words that one previous book already asked for."""
+
+    source: str
+    words: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class DuplicateReport:
     new: Inventory
     previous: tuple[Inventory, ...]
@@ -132,6 +143,32 @@ class DuplicateReport:
     @property
     def coverage_complete(self) -> bool:
         return self.new.coverage.complete and all(p.coverage.complete for p in self.previous)
+
+    @property
+    def words(self) -> tuple[str, ...]:
+        """The new book's different words, as it prints them, in alphabetical order."""
+        printed = {
+            normalize_word(word): word
+            for puzzle in self.new.puzzles
+            for word in puzzle.display_words
+        }
+        searched = {word for puzzle in self.new.puzzles for word in puzzle.words}
+        return tuple(sorted(printed.get(word, word) for word in searched))
+
+    @property
+    def used_before(self) -> tuple[UsedBefore, ...]:
+        """Per previous book, the words of the new one it already asked for."""
+        found = []
+        for book in self.previous:
+            known = {word for puzzle in book.puzzles for word in puzzle.words}
+            words = tuple(word for word in self.words if normalize_word(word) in known)
+            found.append(UsedBefore(book.label, words))
+        return tuple(found)
+
+    @property
+    def repeated_words(self) -> int:
+        """Different words of the new book that any previous book asked for."""
+        return len({word for book in self.used_before for word in book.words})
 
     @property
     def verdict(self) -> str:
@@ -182,6 +219,13 @@ class DuplicateReport:
             "exact_duplicates": [m.to_dict() for m in self.exact],
             "near_duplicates": [m.to_dict() for m in self.near],
             "recommendations": [r.to_dict() for r in self.recommendations],
+            "vocabulary": {
+                "words": len(self.words),
+                "used_before": self.repeated_words,
+                "previous_books": [
+                    {"label": book.source, "words": list(book.words)} for book in self.used_before
+                ],
+            },
         }
 
 
@@ -407,5 +451,19 @@ def report_markdown(report: DuplicateReport) -> str:
         extra = f" Candidates: {', '.join(r.candidates)}." if r.candidates else ""
         words = f" Shared: {', '.join(r.words_to_replace)}." if r.words_to_replace else ""
         lines.append(f"- {r.puzzle_id}: {r.action}{words}{extra}")
+    lines += ["", f"## Words used before ({report.repeated_words} of {len(report.words)})", ""]
+    if report.repeated_words:
+        lines += [
+            "A previous book asked for these words too. That is no fault; judge whether a reader "
+            "of both will mind.",
+            "",
+        ]
+        lines += [
+            f"- {book.source} ({len(book.words)}): {', '.join(book.words)}"
+            for book in report.used_before
+            if book.words
+        ]
+    else:
+        lines.append("None.")
     lines.append("")
     return "\n".join(lines)

@@ -42,6 +42,7 @@ look: a `book.yaml` field, physical interior pages (Studio links to
 | Content | `title_in_word_list` | low | A listed word appears in the puzzle's own title. |
 | Content | `generation_failed` | high | A puzzle produced no verified grid. |
 | Series | `exact_duplicate_previous` / `near_duplicate_previous` | high / medium | Repeats against compared books (`puzzle compare`'s thresholds). Within the book: medium. |
+| Series | `words_used_before` | low | At least a tenth of the book's different words are also in a compared book; the evidence names them book by book. |
 | Series | `series_author`, `series_imprint`, `series_language`, `series_print_profile`, `series_solutions_per_page`, `series_puzzle_layout`, `series_interior_style` | medium (author) / low | Settings that differ from the compared books. |
 | Evidence | `evidence_<item>` | high when it blocks export, else medium (low for preflight warnings and the export) | Every open item of the production overview (preflight, readiness, decisions, editorial review, plan approval). |
 

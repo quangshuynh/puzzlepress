@@ -12,6 +12,10 @@ from ..inventory import Inventory
 from ..models import Project
 from .model import Basis, Category, Priority, Recommendation
 
+# From this share of a book's words on, a reader of the series notices the repetition.
+SHARED_VOCABULARY = 0.1
+NAMED_WORDS = 12
+
 
 @dataclass(frozen=True)
 class OtherBook:
@@ -64,6 +68,31 @@ def _duplicate_recommendations(
                 )
             )
     return found
+
+
+def _shared_vocabulary(report: DuplicateReport) -> list[Recommendation]:
+    reused, words = report.repeated_words, len(report.words)
+    if not reused or reused < SHARED_VOCABULARY * words:
+        return []
+    evidence = "; ".join(
+        f"{book.source} ({len(book.words)}): {', '.join(book.words[:NAMED_WORDS])}"
+        + (", ..." if len(book.words) > NAMED_WORDS else "")
+        for book in report.used_before
+        if book.words
+    )
+    return [
+        Recommendation(
+            "words_used_before",
+            Priority.LOW,
+            Category.SERIES,
+            Basis.MEASURED,
+            f"{reused} of {words} words {'is' if reused == 1 else 'are'} also in an earlier book",
+            evidence,
+            "Give the word lists new words where readers are likely to own both books; "
+            "`puzzle compare` lists every shared word.",
+            "edit",
+        )
+    ]
 
 
 def _margins(project: Project) -> str:
@@ -147,6 +176,7 @@ def series_recommendations(
             )
         report = compare_inventories(inventory, previous)
         found += _duplicate_recommendations(report, pages)
+        found += _shared_vocabulary(report)
         if not report.coverage_complete:
             unassessed.append("Some puzzles could not be inventoried; repeat coverage incomplete.")
     found += _consistency(project, others)

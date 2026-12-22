@@ -156,6 +156,40 @@ def test_a_repeated_grid_can_be_redrawn_for_that_puzzle_alone() -> None:
     assert "variant" in advice.action and "puzzle ID" not in advice.action
 
 
+def test_words_an_earlier_book_already_asked_for_are_listed_book_by_book() -> None:
+    """Not a duplicate puzzle, so not a fault, but a reader of the series meets them again."""
+    first = inventory("book-1", puzzle("p1", ["CAMSHAFT", "VALVE"]), puzzle("p2", ["CLAYTABLET"]))
+    second = inventory("book-2", puzzle("p1", ["CAMSHAFT", "SPOKE"]))
+    tablet = InventoryPuzzle(
+        "n1", ("CLAYTABLET", "PAPYRUS"), None, "verified", display_words=("PAPYRUS", "CLAY TABLET")
+    )
+    new = inventory("new", tablet, puzzle("n2", ["CAMSHAFT", "VELLUM", "PAPYRUS"]))
+    report = compare_inventories(new, [first, second])
+    assert report.clean and not report.matches
+    # Written the way the new book prints them; a word used twice in it counts once.
+    assert [(r.source, r.words) for r in report.used_before] == [
+        ("book-1", ("CAMSHAFT", "CLAY TABLET")),
+        ("book-2", ("CAMSHAFT",)),
+    ]
+    assert report.to_dict()["vocabulary"] == {
+        "words": 4,
+        "used_before": 2,
+        "previous_books": [
+            {"label": "book-1", "words": ["CAMSHAFT", "CLAY TABLET"]},
+            {"label": "book-2", "words": ["CAMSHAFT"]},
+        ],
+    }
+    text = report_markdown(report)
+    assert "## Words used before (2 of 4)" in text
+    assert "- book-1 (2): CAMSHAFT, CLAY TABLET\n- book-2 (1): CAMSHAFT\n" in text
+
+
+def test_a_book_with_only_new_words_says_so() -> None:
+    old = inventory("old", puzzle("p1", ["CCC", "DDD"]))
+    report = compare_inventories(inventory("new", puzzle("n1", ["AAA", "BBB"])), [old])
+    assert "## Words used before (0 of 2)\n\nNone.\n" in report_markdown(report)
+
+
 def test_clean_needs_complete_coverage_everywhere() -> None:
     new = inventory("new", puzzle("n1", ["AAA", "BBB"]))
     old = inventory("old", puzzle("p1", ["CCC", "DDD"]), status="unconfirmed")

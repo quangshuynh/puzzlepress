@@ -15,12 +15,19 @@ from puzzlepress.audit import OtherBook, Priority, audit_book, audit_bytes, audi
 from puzzlepress.audit.content import content_recommendations, is_backward, is_diagonal, level_facts
 from puzzlepress.audit.evidence import evidence_recommendations, manual_checks
 from puzzlepress.audit.listing import BookFacts, claims_progression, listing_recommendations
+from puzzlepress.audit.model import Recommendation
 from puzzlepress.audit.pages import page_recommendations
 from puzzlepress.audit.report import puzzle_pages, theme_base
 from puzzlepress.audit.series import series_recommendations
 from puzzlepress.engines.registry import word_search_publication
 from puzzlepress.interior.spec import Paper
-from puzzlepress.inventory import inventory_from_project, inventory_from_report
+from puzzlepress.inventory import (
+    Coverage,
+    Inventory,
+    InventoryPuzzle,
+    inventory_from_project,
+    inventory_from_report,
+)
 from puzzlepress.wordsearch import Direction
 from tests.helpers import demo_variant
 from tests.publishing_helpers import complete_section, publishing_project
@@ -327,6 +334,26 @@ def test_repeated_puzzles_and_series_differences(tmp_path: Path):
     assert by_code["series_author"].priority is Priority.MEDIUM
     assert by_code["series_imprint"].priority is Priority.LOW
     assert not unassessed
+
+
+def test_a_vocabulary_shared_with_earlier_books_is_named_once_it_is_a_tenth():
+    project = demo_variant()
+
+    def book(label: str, *words: str) -> Inventory:
+        puzzle = InventoryPuzzle(f"{label}-1", words, None, "verified")
+        return Inventory(label, "x", "x", "0" * 64, (puzzle,), Coverage("complete", None, 1))
+
+    def told(*words: str) -> dict[str, Recommendation]:
+        earlier = OtherBook("volume-1", project, book("volume-1", "BOLT", "VALVE"))
+        found, _ = series_recommendations(project, book("new", *words), [earlier], {})
+        return {r.code: r for r in found}
+
+    others = [f"NEW{'ABCDEFGHI'[n]}" for n in range(9)]
+    (shared,) = told("BOLT", *others).values()
+    assert shared.code == "words_used_before" and shared.priority is Priority.LOW
+    assert shared.title == "1 of 10 words is also in an earlier book"
+    assert shared.evidence == "volume-1 (1): BOLT"
+    assert told("BOLT", *others, "TENTH") == {}
 
 
 def test_series_books_are_compared_by_their_margins_and_running_heads():
