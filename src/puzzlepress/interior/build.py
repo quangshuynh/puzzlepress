@@ -225,8 +225,8 @@ def interior_manifest(
         **inputs,
         "trim": {
             "name": spec.trim.name,
-            "width_in": to_inches(spec.trim.width),
-            "height_in": to_inches(spec.trim.height),
+            "width_in": spec.trim.inches[0],
+            "height_in": spec.trim.inches[1],
             "bleed": spec.bleed,
         },
         "page_count": len(layout.pages),

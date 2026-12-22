@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from puzzlepress.creation import CREATION_MARKER
+from puzzlepress.print_config import PROFILE_IDS, TRIM_NAMES
 from puzzlepress.studio.server import create_app
 
 
@@ -29,7 +30,8 @@ def test_types_list_both_engines_and_the_print_profiles(client: TestClient) -> N
     assert [t["kind"] for t in data["types"]] == ["word_search", "coloring"]
     assert {p["paper"] for p in data["profiles"]} == {"white", "cream"}
     trims = {(p["trim"]["width"], p["trim"]["height"]) for p in data["profiles"]}
-    assert trims == {(612, 792), (432, 648), (576, 720), (612, 612)}
+    assert trims >= {(612, 792), (432, 648), (576, 720), (612, 612)}
+    assert len(trims) == len(TRIM_NAMES) and [p["id"] for p in data["profiles"]] == [*PROFILE_IDS]
 
 
 def test_created_books_are_immediately_in_the_library(client: TestClient, library: Path) -> None:

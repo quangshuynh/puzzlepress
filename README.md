@@ -281,11 +281,11 @@ Studio edits only existing `book.yaml` projects within its configured books root
 It has no arbitrary filesystem browser, accounts, cloud services or telemetry.
 Drafts are in memory, without autosave or merge; conflicts require review and reload.
 Use one Studio process per library. YAML comments and formatting are not preserved.
-Frontend assets are built from this checkout. Interiors use one trim (8.5 x 11
-in, no bleed, black ink on white or cream paper) and one bundled sans family; books under 24 pages build
-with a KDP warning and fail KDP readiness. Preflight models a documented subset of
+Frontend assets are built from this checkout. Interiors use KDP's sixteen standard
+paperback sizes in black ink on white or cream paper (full bleed for coloring books only) and
+one bundled sans family; books under 24 pages build with a KDP warning and fail KDP readiness. Preflight models a documented subset of
 KDP rules; some official values are ambiguous (see [preflight](docs/preflight.md)).
-Covers are RGB without CMYK conversion, use one trim and two layouts, and print
+Covers are RGB without CMYK conversion and print
 spine text only from 80 pages and only when the spine holds 7 pt type.
 Publishing is manual: no KDP login, upload, submission, ISBN purchase, category
 taxonomy, keyword research or pricing (see [publishing](docs/publishing.md)).

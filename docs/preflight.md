@@ -123,7 +123,7 @@ Formatting Issues" and "Print Options".
 | Code | Requirement | Source | Basis |
 | --- | --- | --- | --- |
 | `kdp_minimum_page_count` | At least 24 pages | Submission Guidelines | requirement |
-| `kdp_maximum_page_count` | At most the trim's maximum on the profile's paper (8.5 x 11 / 8.5 x 8.5: 590 white, 550 cream; 6 x 9 / 8 x 10: 828 / 776) | Set Trim Size, Bleed, and Margins | requirement |
+| `kdp_maximum_page_count` | At most the trim's maximum on the profile's paper ([page sizes](print-interior.md#page-sizes)) | Set Trim Size, Bleed, and Margins | requirement |
 | `kdp_trim_size` | Trim within 4-8.5 x 6-11.69 in | Print Options | requirement |
 | `kdp_page_size` | Single trim-size pages, no spreads | Submission Guidelines | requirement |
 | `kdp_no_bleed` | No-bleed: no BleedBox beyond trim | Set Trim Size, Bleed, and Margins | requirement |
@@ -259,9 +259,8 @@ descriptions, statuses and findings are available as text.
 
 ## Limitations
 
-One built-in profile, no bleed, black ink. Studio builds the default profile only.
-The 8.5 x 11 in maximum page count is unverified on the current official table.
-Preflight cannot judge visual quality or content correctness, and KDP's own
+KDP's standard paperback sizes in black ink on white or cream paper; bleed for
+coloring books only. Preflight cannot judge visual quality or content correctness, and KDP's own
 reviewers may apply checks PuzzlePress does not model. Covers have their own
 preflight ([cover](cover.md#cover-preflight)). Publishing readiness consumes both
 reports afresh ([publishing](publishing.md)); nothing is submitted to KDP.

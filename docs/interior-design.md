@@ -193,8 +193,7 @@ saved report; `design_legibility` warnings never block.
 
 ## Limits
 
-One trim (8.5 x 11 in) and the bundled Vera Sans faces: there is no font family
-choice. No free positioning or drag-and-drop page editing; layouts are tested
+The bundled Vera Sans faces only: there is no font family choice. No free positioning or drag-and-drop page editing; layouts are tested
 presets. Themes print in gray on the supported black-ink profiles. Answer
 arrangements are fixed per count (two is always stacked). Section dividers exist
 for themes only, not for instructions, difficulty levels or the answers section.

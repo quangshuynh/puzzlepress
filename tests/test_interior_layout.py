@@ -235,7 +235,7 @@ def test_grids_too_large_for_minimum_letters_still_fail_rather_than_shrink():
         "composition.solutions.per_page",
     )
     assert "2 solutions a page print 24 x 24 grids" in issue.message
-    assert "Choose 1 solutions a page or fewer." in issue.message
+    assert "Choose 1 solution a page." in issue.message
 
 
 def test_puzzle_grid_geometry_is_identical_on_recto_and_verso_except_shift(demo):

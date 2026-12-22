@@ -11,19 +11,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
-from .model import Area, Check, Outcome, Problem, Severity, counted
+from .model import Check, Outcome, Problem, Severity, counted
 
 KIND = "puzzlepress-quality-report"
 VERSION = 1
 MOST_IN_DATA = 100  # Problems listed for one check; the rest are counted.
 MOST_ON_PAGE = 20
 
-AREAS = {
-    Area.FILE: "File",
-    Area.PAGES: "Pages",
-    Area.PUZZLES: "Puzzles",
-    Area.PRINT: "Print",
-}
 RESULTS = {
     Outcome.PASSED: "passed",
     Outcome.WARNING: "take a look",

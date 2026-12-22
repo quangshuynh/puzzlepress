@@ -12,6 +12,7 @@ from .batch import BatchReport
 from .creation_cli import add_new_action, run_new
 from .engines.kind import EngineKind
 from .engines.registry import engine_for
+from .print_cli import PROFILE_HELP, add_profiles_action, run_profiles
 from .production_cli import add_book_actions, run_produce
 from .project import load_project
 from .publication import (
@@ -46,10 +47,7 @@ def add_book_command(commands: "argparse._SubParsersAction[argparse.ArgumentPars
     build.add_argument(
         "--output", metavar="DIR", help="Output directory (default: the project's output.directory)"
     )
-    build.add_argument(
-        "--profile",
-        help="Print profile: paperback-8.5x11 (white paper, default) or paperback-8.5x11-cream",
-    )
+    build.add_argument("--profile", help=PROFILE_HELP)
     build.add_argument("--json", action="store_true", help="Print a structured build result")
     checking = build.add_mutually_exclusive_group()
     checking.add_argument(
@@ -72,6 +70,7 @@ def add_book_command(commands: "argparse._SubParsersAction[argparse.ArgumentPars
         "--no-write", action="store_true", help="Do not write preflight.json beside the interior"
     )
     add_quality_action(actions)
+    add_profiles_action(actions)
 
 
 def describe(page: PlanPage, plan: PublicationPlan) -> str:
@@ -123,6 +122,8 @@ def run_book_command(args: argparse.Namespace) -> int:
         return run_new(args)
     if args.book_command == "audit":
         return run_audit(args)
+    if args.book_command == "profiles":
+        return run_profiles(args)
     loaded = load_project(args.project)
     project = loaded.project
     engine = engine_for(project)
@@ -281,7 +282,8 @@ def run_build_command(args: argparse.Namespace) -> int:
         print(f"Interior: {written.pdf}")
         print(f"Manifest: {written.manifest}")
         print(
-            f"Pages: {manifest['page_count']} | trim {trim.name} in, no bleed | "
+            f"Pages: {manifest['page_count']} | trim {trim.name} in, "
+            f"{'full bleed' if spec.bleed else 'no bleed'} | "
             f"{spec.ink.value} ink on {spec.paper.value} paper | "
             f"profile {spec.profile_id} v{spec.profile_version}"
         )

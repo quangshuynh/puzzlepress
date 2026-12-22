@@ -88,7 +88,7 @@ class InteriorFacts:
             "page_count": self.page_count,
             "profile_id": self.profile["profile_id"],
             "profile_version": self.profile["profile_version"],
-            "trim_in": [to_inches(self.trim_width), to_inches(self.trim_height)],
+            "trim_in": [round(to_inches(n), 4) for n in (self.trim_width, self.trim_height)],
             "paper": self.paper.value,
             "ink": self.profile["ink"],
         }

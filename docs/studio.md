@@ -68,7 +68,7 @@ filled page is then designed in Pages ("Fill the bleed area": bleed, trim, safe 
 gutter and the cropped part outlined from Python's geometry, with Python's crop
 measure). Walkthrough: [full-bleed-walkthrough.md](full-bleed-walkthrough.md). Trim and
 paper are one choice of print profile (see
-[print profiles](print-interior.md#print-profiles-interval-7)).
+[page sizes](print-interior.md#page-sizes)).
 
 **Produce** runs `book produce` for the saved source into
 `<output.directory>-release` as a job in its own worker process

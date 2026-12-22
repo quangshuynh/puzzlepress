@@ -13,6 +13,12 @@ LETTER_RATIO = 0.56
 SOLUTION_TEMPLATES = {1: (1, 1), 2: (1, 2), 4: (2, 2), 6: (2, 3), 8: (2, 4)}
 
 
+def solution_arrangement(density: int, landscape: bool = False) -> tuple[int, int]:
+    """(columns, rows) of a solution page; a page wider than it is tall turns them round."""
+    columns, rows = SOLUTION_TEMPLATES[density]
+    return (rows, columns) if landscape else (columns, rows)
+
+
 def page_frame(spec: PrintSpecification, physical_page: int) -> PageFrame:
     """Odd physical pages are recto (binding on the left); even pages are verso.
 
@@ -110,8 +116,10 @@ def solution_template(group_size: int) -> int:
     raise ValueError(f"No solution template holds {group_size} solutions")
 
 
-def solution_slots(density: int, region: Box, gap_x: float, gap_y: float) -> tuple[Box, ...]:
-    columns, rows = SOLUTION_TEMPLATES[density]
+def solution_slots(
+    density: int, region: Box, gap_x: float, gap_y: float, landscape: bool = False
+) -> tuple[Box, ...]:
+    columns, rows = solution_arrangement(density, landscape)
     width = (region.width - gap_x * (columns - 1)) / columns
     height = (region.height - gap_y * (rows - 1)) / rows
     return tuple(

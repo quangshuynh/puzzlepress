@@ -16,7 +16,7 @@ from ..interior.design import resolve_design
 from ..interior.inspection import PdfFacts, read_pdf_facts
 from ..interior.issues import InteriorError, LayoutIssue
 from ..interior.model import InteriorLayout
-from ..interior.spec import PROFILES, PrintSpecification, to_inches
+from ..interior.spec import PROFILES, PrintSpecification
 from ..models import Project
 from ..publication import PublicationPlan
 from .context import Context, InteriorArtifacts, parse_manifest
@@ -162,8 +162,8 @@ def _profile(spec: PrintSpecification | None) -> dict[str, object] | None:
         "description": spec.description,
         "trim": {
             "name": spec.trim.name,
-            "width_in": to_inches(spec.trim.width),
-            "height_in": to_inches(spec.trim.height),
+            "width_in": spec.trim.inches[0],
+            "height_in": spec.trim.inches[1],
         },
         "bleed": spec.bleed,
     }

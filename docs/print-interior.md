@@ -73,43 +73,51 @@ as `solution_layout_unreadable`, naming the densest choice that fits. See
 ## Print specification
 
 A `PrintSpecification` is renderer-facing and separate from composition; nothing
-physical enters the plan or `book.yaml`. Profiles are built in and selected by
-`--profile`. Adding a trim means adding a profile and its supported trim, not
-changing page templates. Specs are validated before layout.
+physical enters the plan. Profiles are built in: a book names one in `print.profile`
+(Settings), and a CLI `--profile` must match it. Specs are validated before layout.
 
-| Profile | `paperback-8.5x11` v2 (default) and `paperback-8.5x11-cream` v1 |
+| Property | Value |
 | --- | --- |
 | Ink and paper | black ink; white paper (default) or cream paper |
-| Trim | 8.5 x 11 in (612 x 792 pt); media box = trim box |
-| Bleed | none (no-bleed profiles); see Full bleed for the `-bleed` profiles |
-| Margins | inside 0.75 in, outside 0.5 in, top 0.625 in, bottom 0.625 in |
-| Live area | 7.25 x 9.75 in, mirrored between recto and verso |
+| Trim | any size in the table below; media box = trim box |
+| Bleed | none, or full bleed for coloring books (below) |
+| Margins | inside 0.75 in, outside 0.5 in, top and bottom 0.625 in; top and bottom 0.5 in when the page is under 8 in wide or tall |
+| Live area | what the margins leave (7.25 x 9.75 in on 8.5 x 11), mirrored between recto and verso |
 | Ink | DeviceGray only, no transparency |
 | Folios | centered at the foot of the live area (`outside` also supported) |
 
-### Print profiles (Interval 7)
+### Page sizes
 
-Three more trims from KDP's standard paperback table ("Set Trim Size, Bleed, and
-Margins", read 2026-11-05), each on white or cream paper, black ink, no bleed. A
-book chooses one in Settings (`print.profile`); the CLI's `--profile` must match it.
+Every size in KDP's standard paperback table ("Set Trim Size, Bleed, and Margins",
+read 2026-12-22), in black ink on white or cream paper. `puzzlepress book profiles`
+lists them; `--json` adds every profile's margins, page limits and engines.
 
-| Profile (white / cream) | Trim | Margins (inside / outside / top / bottom) | KDP pages (white / cream) | Modeled maximum | Word search | Coloring | Cover |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `paperback-8.5x11` (v2), `-cream` (v1) | 8.5 x 11 in | 0.75 / 0.5 / 0.625 / 0.625 in | 24-590 / 24-550 | 590 / 550 | yes | yes | yes |
-| `paperback-6x9`, `-cream` | 6 x 9 in | 0.75 / 0.5 / 0.5 / 0.5 in | 24-828 / 24-776 | 828 / 776 | yes (letters may fall below 9 pt and fail) | yes | yes |
-| `paperback-8x10`, `-cream` | 8 x 10 in | 0.75 / 0.5 / 0.625 / 0.625 in | 24-828 / 24-776 | 828 / 776 | yes | yes | yes |
-| `paperback-8.5x8.5`, `-cream` | 8.5 x 8.5 in | 0.75 / 0.5 / 0.625 / 0.625 in | 24-590 / 24-550 | 590 / 550 | yes | yes | yes |
+| Size | Profile | Pages on white | Pages on cream |
+| --- | --- | --- | --- |
+| 8.5 x 11 in (default) | `paperback-8.5x11` | 24-590 | 24-550 |
+| 5 x 8 in | `paperback-5x8` | 24-828 | 24-776 |
+| 5.06 x 7.81 in | `paperback-5.06x7.81` | 24-828 | 24-776 |
+| 5.25 x 8 in | `paperback-5.25x8` | 24-828 | 24-776 |
+| 5.5 x 8.5 in | `paperback-5.5x8.5` | 24-828 | 24-776 |
+| 6 x 9 in | `paperback-6x9` | 24-828 | 24-776 |
+| 6.14 x 9.21 in | `paperback-6.14x9.21` | 24-828 | 24-776 |
+| 6.69 x 9.61 in | `paperback-6.69x9.61` | 24-828 | 24-776 |
+| 7 x 10 in | `paperback-7x10` | 24-828 | 24-776 |
+| 7.44 x 9.69 in | `paperback-7.44x9.69` | 24-828 | 24-776 |
+| 7.5 x 9.25 in | `paperback-7.5x9.25` | 24-828 | 24-776 |
+| 8 x 10 in | `paperback-8x10` | 24-828 | 24-776 |
+| 8.25 x 6 in | `paperback-8.25x6` | 24-800 | 24-750 |
+| 8.25 x 8.25 in | `paperback-8.25x8.25` | 24-800 | 24-750 |
+| 8.27 x 11.69 in | `paperback-8.27x11.69` | 24-780 | 24-730 |
+| 8.5 x 8.5 in | `paperback-8.5x8.5` | 24-590 | 24-550 |
 
-"Yes" means the demos (composition-demo, cover-demo with its cover, the coloring
-"sections" sample) build, pass structural preflight and, where they are long
-enough, KDP preflight on that trim (`tests/test_print_profiles.py`). A larger grid
-than the demos' can be too small on 6 x 9: the build then fails with the measured
-letter size; nothing is shrunk. The modeled maximum follows the trim and the
-profile's paper (interior preflight ruleset 5; rulesets 3-4 used each trim's cream value
-for both papers while the official 8.5 x 11 row was missing). Cover templates
-are authored on 8.5 x 11 and scaled to the trim; a cover element pushed outside the
-media is reported, not moved. Not offered: other KDP trims, groundwood and color
-papers, hardcover.
+Add `-cream` for cream paper, then `-bleed` for full bleed: `paperback-6x9-cream`,
+`paperback-6x9-cream-bleed`. `tests/test_print_profiles.py` builds one word-search
+book on all sixteen sizes and reads every PDF back; coloring books are built on 5 x 8
+and 8.25 x 6. A grid that fits a large page can be too small to read on a small one:
+the build then fails with the measured letter size, and nothing is shrunk. The one
+page wider than it is tall (8.25 x 6) sets its answers side by side. Not offered:
+custom sizes, groundwood and color papers, hardcover.
 
 ### Full bleed (coloring books, Interval 9)
 
@@ -122,20 +130,17 @@ Margins" and "Paperback Submission Guidelines":
 - With bleed, outside, top and bottom margins are at least 0.375 in (0.25 in
   without); the gutter table is the same. No crop or trim marks.
 
-Profiles: every no-bleed profile has a `-bleed` twin (`paperback-8.5x11-bleed`,
-`paperback-6x9-cream-bleed`, ...; 16 profiles in all) with the same trim, paper and
-margins (all at least 0.375 in). They are for coloring books only: a word-search book
+Every no-bleed profile has a `-bleed` twin with the same trim, paper and margins (all
+at least 0.375 in). They are for coloring books only: a word-search book
 choosing one is invalid (`bleed_not_for_engine`) and its build refuses the profile
 (`unsupported_bleed_configuration`); word-search pages print nothing past the trim.
 
 | Trim | Bleed page (MediaBox = BleedBox) | TrimBox, recto | TrimBox, verso |
 | --- | --- | --- | --- |
 | 8.5 x 11 | 8.625 x 11.25 in | x 0..8.5, y 0.125..11.125 | x 0.125..8.625, y 0.125..11.125 |
-| 6 x 9 | 6.125 x 9.25 in | x 0..6 | x 0.125..6.125 |
-| 8 x 10 | 8.125 x 10.25 in | x 0..8 | x 0.125..8.125 |
-| 8.5 x 8.5 | 8.625 x 8.75 in | x 0..8.5 | x 0.125..8.625 |
+| 6 x 9 | 6.125 x 9.25 in | x 0..6, y 0.125..9.125 | x 0.125..6.125, y 0.125..9.125 |
 
-The trim sits against the inside edge of every page (left on rectos, right on
+The other sizes follow the same rule. The trim sits against the inside edge of every page (left on rectos, right on
 versos), so the bleed is only on the outside, top and bottom; margins, the live area,
 folios, matter pages, dividers, borders and contained drawings are measured from each
 page's trim box (`geometry.page_frame`), and move with it unchanged. Blank backs and
@@ -174,8 +179,8 @@ paper; v2 states white paper explicitly, so v1 interiors report as stale and mus
 be rebuilt. Groundwood and color papers are not offered: KDP publishes no
 groundwood spine multiplier, and interiors are black ink only.
 
-Units: PDF points (1 in = 72 pt), converted once in `spec.inches`. Every
-profile dimension is exact in binary floating point. Geometry comparisons use
+Units: PDF points (1 in = 72 pt), converted once in `spec.inches`; trims are rounded
+to 0.0001 pt so 7.81 in is recorded as exactly that. Geometry comparisons use
 1e-6 pt; layout validation and PDF box checks use 0.01 pt.
 
 Recto pages are odd physical pages with the inside (binding) margin on the left;
@@ -201,10 +206,6 @@ count, full embedding) are in [preflight](preflight.md).
 
 Physical page count equals the plan's logical page count. The gutter is fixed by
 the profile and validated against that count; it is never enlarged automatically.
-
-Bleed is not supported: puzzle pages have no element that prints to the trim
-edge, so a bleed page box would add risk without content. KDP's bleed sizes
-(0.125 in outside, top and bottom) are documented here for a future profile.
 
 ## Typography
 
@@ -349,11 +350,11 @@ for saved source; `book preflight` inspects the result ([preflight](preflight.md
 
 ## Limitations
 
-One trim (8.5 x 11 in, no bleed, black ink; white or cream paper). Fonts are subset-embedded (KDP
-recommends, but does not require, full embedding). One sans family with Latin-1
+Black ink on white or cream paper; bleed for coloring books only. Fonts are
+subset-embedded (KDP recommends, but does not require, full embedding). One sans family with Latin-1
 coverage. No PDF/X conformance, color management, color images, hyphenation,
 running heads or table of contents; typography is limited to the style's bounded
 settings. The KDP page minimum
 is a build warning and a preflight readiness failure. Layout never repaginates, so
 overflow must be fixed in source or composition. Covers are built from the
-interior's facts ([cover](cover.md)); KDP packaging is not implemented.
+interior's facts ([cover](cover.md)).

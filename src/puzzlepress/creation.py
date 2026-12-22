@@ -31,7 +31,7 @@ from .catalog_config import Catalog
 from .engines.kind import LABELS, EngineKind
 from .errors import ProjectError, ValidationIssue
 from .models import Project
-from .print_config import PROFILE_IDS
+from .print_config import PROFILE_IDS, unknown_profile
 from .project import load_project, resolve_output_directory
 from .validation import validate_project
 from .yaml_io import dump_project
@@ -147,7 +147,7 @@ def starter_source(request: NewProject) -> dict[str, object]:
         raise _issue(
             "profile",
             "unsupported_profile",
-            f"Unknown print profile. Supported: {', '.join(PROFILE_IDS)}.",
+            unknown_profile(request.profile),
         )
     book: dict[str, object] = {"id": request.key, "title": request.title}
     for field in ("subtitle", "author"):

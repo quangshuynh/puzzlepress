@@ -12,28 +12,48 @@ from dataclasses import dataclass
 
 from .errors import ValidationIssue
 
-# The built-in profile identifiers (`interior.spec.PROFILES`; a test keeps the two
-# equal). Listed here so validating a source never imports the PDF toolchain.
-PROFILE_IDS = (
-    "paperback-8.5x11",
-    "paperback-8.5x11-cream",
-    "paperback-6x9",
-    "paperback-6x9-cream",
-    "paperback-8x10",
-    "paperback-8x10-cream",
-    "paperback-8.5x8.5",
-    "paperback-8.5x8.5-cream",
-    "paperback-8.5x11-bleed",
-    "paperback-8.5x11-cream-bleed",
-    "paperback-6x9-bleed",
-    "paperback-6x9-cream-bleed",
-    "paperback-8x10-bleed",
-    "paperback-8x10-cream-bleed",
-    "paperback-8.5x8.5-bleed",
-    "paperback-8.5x8.5-cream-bleed",
+# KDP's standard paperback sizes in inches, the default first. These and the profile
+# identifiers match `interior.spec` (a test keeps them equal); they are listed here so
+# validating a source never imports the PDF toolchain.
+TRIM_NAMES = (
+    "8.5x11",
+    "5x8",
+    "5.06x7.81",
+    "5.25x8",
+    "5.5x8.5",
+    "6x9",
+    "6.14x9.21",
+    "6.69x9.61",
+    "7x10",
+    "7.44x9.69",
+    "7.5x9.25",
+    "8x10",
+    "8.25x6",
+    "8.25x8.25",
+    "8.27x11.69",
+    "8.5x8.5",
+)
+# White paper, cream paper, then both again for full bleed.
+PROFILE_IDS = tuple(
+    f"paperback-{trim}{paper}{bleed}"
+    for bleed in ("", "-bleed")
+    for trim in TRIM_NAMES
+    for paper in ("", "-cream")
 )
 # Full-bleed profiles print past the trim; only coloring books have such pages.
 BLEED_PROFILE_IDS = tuple(p for p in PROFILE_IDS if p.endswith("-bleed"))
+
+
+def profile_names() -> str:
+    """How profiles are written, instead of a list of all of them."""
+    return (
+        "paperback- and a size, such as paperback-6x9; add -cream for cream paper, then "
+        f"-bleed for full-bleed coloring pages. Sizes in inches: {', '.join(TRIM_NAMES)}."
+    )
+
+
+def unknown_profile(profile: object) -> str:
+    return f"Unknown print profile {profile!r}. Use {profile_names()}"
 
 
 @dataclass(frozen=True)
@@ -57,11 +77,7 @@ def validate_print(value: object) -> tuple[PrintSettings | None, tuple[Validatio
         issues.append(ValidationIssue("print.profile", "required", "Required field is missing."))
     elif profile not in PROFILE_IDS:
         issues.append(
-            ValidationIssue(
-                "print.profile",
-                "unsupported_profile",
-                f"Unknown print profile {profile!r}. Supported: {', '.join(PROFILE_IDS)}.",
-            )
+            ValidationIssue("print.profile", "unsupported_profile", unknown_profile(profile))
         )
     if issues:
         return None, tuple(issues)

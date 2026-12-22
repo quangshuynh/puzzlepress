@@ -490,7 +490,7 @@ metadata, 11 pages, no cover).
 
 ## Limitations
 
-Paperback only, one trim, black ink, white or cream paper. Plain-text
+Paperback only, black ink, white or cream paper. Plain-text
 descriptions (no KDP HTML subset). No category taxonomy, keyword research,
 ISBN purchase or assignment, barcode, pricing, royalties or marketing. No KDP
 login, browser automation, upload or submission, and no ebook or hardcover.

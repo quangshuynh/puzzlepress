@@ -259,3 +259,11 @@ def test_cli_book_new(library: Path, capsys: pytest.CaptureFixture[str]) -> None
         main(["book", "new", str(library / "cli-book"), "--type", "coloring", "--title", "X"]) == 1
     )
     assert "project_exists" in capsys.readouterr().err
+    odd = ["book", "new", str(library / "odd"), "--type", "word_search", "--title", "Odd"]
+    assert main([*odd, "--profile", "a4"]) == 1
+    said = capsys.readouterr().err
+    assert "profile [unsupported_profile]" in said and "6x9" in said
+    assert not (library / "odd").exists()
+    assert main([*odd, "--profile", "paperback-5.5x8.5-cream"]) == 0
+    printing = load_project(library / "odd").project.printing
+    assert printing is not None and printing.profile == "paperback-5.5x8.5-cream"

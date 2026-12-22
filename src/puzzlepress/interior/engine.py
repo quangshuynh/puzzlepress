@@ -46,6 +46,7 @@ from .geometry import (
     fit_grid,
     max_cell_for_letter,
     page_frame,
+    solution_arrangement,
     solution_slots,
     solution_template,
 )
@@ -562,7 +563,8 @@ def answer_fits(
     """
     t = spec.typography
     found: list[AnswerFit] = []
-    for density, (columns, rows) in sorted(SOLUTION_TEMPLATES.items()):
+    for density in sorted(SOLUTION_TEMPLATES):
+        columns, rows = solution_arrangement(density, spec.trim.landscape)
         letter, worst = t.solution_letter_max, None
         probes = (_solution_probe(spec, design, heading, 1), _solution_probe(spec, design, None, 2))
         for probe in probes:
@@ -598,11 +600,12 @@ def _unreadable_solutions(
     if chosen.fits:
         return None
     viable = [n for n, fit in fits.items() if fit.fits]
-    advice = (
-        f"Choose {max(viable)} solutions a page or fewer."
-        if viable
-        else "No solutions-per-page choice fits these grids on this trim size."
-    )
+    if not viable:
+        advice = "No solutions-per-page choice fits these grids on this trim size."
+    elif max(viable) == 1:
+        advice = "Choose 1 solution a page."
+    else:
+        advice = f"Choose {max(viable)} solutions a page or fewer."
     width, height = chosen.grid or (0, 0)
     return LayoutIssue(
         "solution_layout_unreadable",
@@ -1264,7 +1267,13 @@ def _solution_slots(page: _Page, density: int) -> tuple[tuple[Box, ...], float]:
     if page.plan_page.heading:
         top = _heading(page, page.plan_page.heading) - page.gap(HEADING_GAP) + 6
     region = Box(body.x, body.y, body.width, top - body.y)
-    slots = solution_slots(density, region, page.gap(SOLUTION_GAP_X), page.gap(SOLUTION_GAP_Y))
+    slots = solution_slots(
+        density,
+        region,
+        page.gap(SOLUTION_GAP_X),
+        page.gap(SOLUTION_GAP_Y),
+        page.spec.trim.landscape,
+    )
     d = page.design
     caption = page.spec.typography.caption if d.caption_size is None else d.caption_size
     return slots, caption

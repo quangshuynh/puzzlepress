@@ -345,14 +345,14 @@ interior preflight (up to about 3 minutes at 300 drawings).
 
 **Unsupported sizes.** More than 300 drawings or 300 page entries is refused by the
 schema (unchanged; not raised without measuring). With blank backs and two front-matter pages, more than 274
-drawings exceeds KDP's page maximum on 8.5 x 11 (and 8.5 x 8.5); 6 x 9 and 8 x 10
-allow up to 776 pages, but the 300 cap applies.
+drawings exceeds KDP's page maximum on 8.5 x 11 (and 8.5 x 8.5); the other
+[page sizes](print-interior.md#page-sizes) allow more, but the 300 cap applies.
 
 ## Known limitations
 
-- One trim (8.5 x 11 in, white or cream paper), no bleed: art prints inside the
-  margins. No auto-crop or captions; placement only shrinks and moves a drawing
-  inside its art box.
+- Art prints inside the margins unless the book uses a full-bleed profile. No
+  auto-crop or captions; placement only shrinks and moves a drawing inside its art
+  box.
 - The production lock relies on the operating system's file lock; on a network
   share that does not pass locks between computers, two computers could still
   write one output. A lock written by another computer is therefore never reclaimed

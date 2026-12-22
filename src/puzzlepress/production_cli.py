@@ -8,6 +8,8 @@ import json
 import sys
 from pathlib import Path
 
+from .print_cli import PROFILE_HELP
+
 PREVIOUS_HELP = (
     "Previous book: its book.yaml (or folder), its interior PDF, a release folder holding "
     "interior.pdf, or a saved inventory .json. Repeat for several books. Read only."
@@ -79,7 +81,7 @@ def add_book_actions(actions: argparse._SubParsersAction[argparse.ArgumentParser
     _expected(produce)
     _thresholds(produce)
     produce.add_argument("--photos", metavar="MANIFEST", help="Photo manifest to check")
-    produce.add_argument("--profile", help="Print profile (default paperback-8.5x11)")
+    produce.add_argument("--profile", help=PROFILE_HELP)
     produce.add_argument("--json", action="store_true", help="Print the validation JSON")
 
 
