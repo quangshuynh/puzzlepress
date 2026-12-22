@@ -98,6 +98,18 @@ def test_wrapped_text_is_found_across_lines_of_one_style():
     assert not holds(cells, "that 12 wraps")
 
 
+def test_a_digit_among_the_letters_belongs_to_their_grid():
+    def draw(canvas):
+        for row, letters in enumerate(("CATS", "AB3D", "TOPS", "SEAS")):
+            for column, letter in enumerate(letters):
+                text(canvas, 40 + 20 * column, 300 - 20 * row, letter)
+        text(canvas, 140, 280, "4")  # A number beside the grid, not in it.
+
+    page = printed(draw)
+    assert [grid.rows for grid in page.grids] == [("CATS", "AB3D", "TOPS", "SEAS")]
+    assert [cell.text for cell in page.cells] == ["4"]
+
+
 # ------------------------------------------------------------------ grids
 
 

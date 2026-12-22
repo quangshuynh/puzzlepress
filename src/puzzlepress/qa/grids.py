@@ -2,13 +2,13 @@
 
 A letter grid is a lattice: single letters of one size at equal steps across and
 down. Nothing about the puzzle is assumed, so a missing row, a shifted letter or a
-grid of the wrong size is seen as printed. Digits never make a grid: page numbers
-often stand at equal steps too.
+grid of the wrong size is seen as printed. Only letters make a grid, as page numbers
+often stand at equal steps too; a digit among them is seen as printed there.
 """
 
 from collections import Counter
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import pairwise
 from statistics import median
 
@@ -72,7 +72,7 @@ def read_page(page: Page) -> PrintedPage:
     single = {id(cell) for group in letters.values() for cell in group}
     text = [cell for cell in cells if id(cell) not in single]
     found = [
-        lattice
+        lattice.filled(text)
         for group in letters.values()
         for lattice in _lattices(group)
         if not lattice.beside(text)
@@ -126,6 +126,21 @@ class _Lattice:
             for cell in text
         )
 
+    def filled(self, text: Sequence[Cell]) -> "_Lattice":
+        """With each other character that stands where a letter should."""
+        cells = dict(self.cells)
+        for cell in text:
+            if len(cell.text) == 1 and round(cell.size, 1) == round(self.size, 1):
+                x, y = _center(cell)
+                place = _nearest((x - self.left) / self.pitch, (self.baseline - y) / self.pitch)
+                if place and 0 <= place[0] < self.columns and 0 <= place[1] < self.height:
+                    cells.setdefault(place, cell)
+        return replace(self, cells=cells)
+
+    @property
+    def size(self) -> float:
+        return next(iter(self.cells.values())).size
+
     def mark(self, shape: Shape) -> Mark | None:
         """The answer this shape outlines, or None when it is not an answer mark."""
         if shape.stroke is None or shape.fill is not None or shape.breadth >= 0.95 * self.pitch:
@@ -152,7 +167,7 @@ class _Lattice:
             tuple("".join(text[(c, r)] for c in range(self.columns)) for r in range(self.height)),
             Rect(left, top - self.height * self.pitch, left + self.columns * self.pitch, top),
             self.pitch,
-            next(iter(self.cells.values())).size,
+            self.size,
             tuple(p for p in positions if p not in self.cells),
             self._strong(),
             tuple(sorted(marks, key=lambda m: (m.start, m.end))),
@@ -183,10 +198,9 @@ def _lattices(cells: Sequence[Cell]) -> list[_Lattice]:
         placed: dict[Position, Cell] = {}
         for cell in remaining:
             x, y = _center(cell)
-            column, row = (x - x0) / pitch, (y0 - y) / pitch
-            nearest = round(column), round(row)
-            if max(abs(column - nearest[0]), abs(row - nearest[1])) <= ON_LATTICE:
-                placed.setdefault(nearest, cell)
+            place = _nearest((x - x0) / pitch, (y0 - y) / pitch)
+            if place:
+                placed.setdefault(place, cell)
         group = _connected(placed)
         taken = {id(placed[position]) for position in group}
         remaining = [cell for cell in remaining if id(cell) not in taken]
@@ -205,6 +219,13 @@ def _lattices(cells: Sequence[Cell]) -> list[_Lattice]:
             )
         )
     return found
+
+
+def _nearest(column: float, row: float) -> Position | None:
+    """The lattice point this close to a place measured in steps, if there is one."""
+    nearest = round(column), round(row)
+    off = max(abs(column - nearest[0]), abs(row - nearest[1]))
+    return nearest if off <= ON_LATTICE else None
 
 
 def _connected(placed: dict[Position, Cell]) -> set[Position]:
