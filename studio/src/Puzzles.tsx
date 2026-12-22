@@ -313,7 +313,7 @@ export function Inspector({
   );
 }
 
-export function Quality({ generation }: { generation: Generation }) {
+export function Quality({ generation, base }: { generation: Generation; base?: string }) {
   const report = generation.report;
   return (
     <>
@@ -322,6 +322,12 @@ export function Quality({ generation }: { generation: Generation }) {
           <h2>A considered review</h2>
           <p className="muted">
             Descriptive checks on this generated batch. Findings never change a puzzle.
+            {base && (
+              <>
+                {' '}
+                The printed pages have a <a href={`${base}/print`}>quality report</a> of their own.
+              </>
+            )}
           </p>
         </div>
         <Status tone={!report.success ? 'fail' : report.clean ? 'pass' : 'review'}>

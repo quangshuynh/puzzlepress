@@ -244,6 +244,8 @@ source. Nothing builds automatically.
   measured and required values; selecting a page finding navigates to its page and
   highlights its region. Passed, not applicable and not evaluated checks are
   secondary disclosures.
+- **Quality report.** The [independent reading of the finished PDF](quality-report.md)
+  stands above the findings. Both lists bring the page they name into view.
 - **States.** `missing`, `current`, `stale` (source, plan, profile or toolchain
   changed: old pages shown, labeled out of date) and `invalid` (other structural
   failures, such as a PDF that does not match its manifest).

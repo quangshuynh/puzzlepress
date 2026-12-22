@@ -57,6 +57,11 @@ test('project navigation reuses one generation and preserves stable deep links',
   expect(location.pathname).toBe('/books/garden-demo/puzzles/flowers');
   await user.click(screen.getByRole('link', { name: 'Quality' }));
   expect(await screen.findByRole('heading', { name: 'A considered review' })).toBeInTheDocument();
+  // These checks come before a build; the finished pages have a report of their own.
+  expect(screen.getByRole('link', { name: 'quality report' })).toHaveAttribute(
+    'href',
+    '/books/garden-demo/print',
+  );
   expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/generation'))).toHaveLength(1);
   expect(screen.getByRole('link', { name: 'Quality' })).toHaveAttribute('aria-current', 'page');
 });

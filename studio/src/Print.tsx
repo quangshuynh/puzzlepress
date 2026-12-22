@@ -16,6 +16,7 @@ import type {
 import { pageName } from './page-names';
 import { PrintPicker } from './print-picker';
 import { profileLabel } from './print-profiles';
+import { counts, pageProblems, QualitySection, QualityVerdict } from './quality-report';
 import { ErrorState, Loading, Status } from './ui';
 
 // Proofing surface for the built interior. Pages are rasters of interior.pdf;
@@ -226,6 +227,7 @@ function Thumbnails({
 }) {
   const preview = status.preview!;
   const trim = pageSize(status);
+  const problems = pageProblems(status);
   const active = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     active.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -236,8 +238,8 @@ function Thumbnails({
         {preview.pages.map((page) => {
           const n = page.physical_page;
           const isCurrent = shown.includes(n);
-          const errors = page.findings.error;
-          const warnings = page.findings.warning;
+          const errors = page.findings.error + (problems.get(n)?.error ?? 0);
+          const warnings = page.findings.warning + (problems.get(n)?.warning ?? 0);
           return (
             <li key={n}>
               <button
@@ -348,7 +350,13 @@ function RuleList({ title, rules }: { title: string; rules: PreflightRule[] }) {
   );
 }
 
-function Verdict({ report }: { report: PreflightReport }) {
+function Verdict({
+  report,
+  quality,
+}: {
+  report: PreflightReport;
+  quality: InteriorStatus['quality'];
+}) {
   const errors = report.findings.filter((f) => f.severity === 'error').length;
   const warnings = report.findings.filter((f) => f.severity === 'warning').length;
   const reviews =
@@ -381,11 +389,12 @@ function Verdict({ report }: { report: PreflightReport }) {
         <dt>Findings</dt>
         <dd>
           <a href="#print-findings">
-            {errors} blocking · {warnings} {warnings === 1 ? 'warning' : 'warnings'}
+            {counts(errors, warnings)}
             {reviews > 0 && ` · ${reviews} to review`}
           </a>
         </dd>
       </div>
+      {quality && <QualityVerdict quality={quality} />}
       <div>
         <dt>Interior</dt>
         <dd>
@@ -532,7 +541,13 @@ function useStageWidth() {
   return [ref, width] as const;
 }
 
-function Viewer({ status }: { status: InteriorStatus }) {
+function Viewer({
+  status,
+  onChecked,
+}: {
+  status: InteriorStatus;
+  onChecked: (status: InteriorStatus) => void;
+}) {
   const preview = status.preview!;
   const report = status.report!;
   const total = preview.page_count;
@@ -630,6 +645,11 @@ function Viewer({ status }: { status: InteriorStatus }) {
   const panEnd = () => {
     drag.current = null;
     setPanning(false);
+  };
+  // The reports stand below the pages on a small screen: bring the page asked for into view.
+  const reveal = (target: number) => {
+    go(target);
+    stage.current?.scrollIntoView?.({ block: 'nearest' });
   };
   const selectedFinding = selected === null ? undefined : report.findings[selected];
   const keys = (event: React.KeyboardEvent) => {
@@ -838,16 +858,19 @@ function Viewer({ status }: { status: InteriorStatus }) {
           binding edge is marked on each page.
         </p>
       </section>
-      <Findings
-        report={report}
-        selected={selected}
-        onSelect={(index) => {
-          setSelected(index);
-          const target = report.findings[index].physical_page;
-          if (target) go(target);
-          if (report.findings[index].bounds) setOverlays((o) => new Set(o).add('findings'));
-        }}
-      />
+      <div className="print-reports">
+        <QualitySection status={status} onPage={reveal} onChecked={onChecked} />
+        <Findings
+          report={report}
+          selected={selected}
+          onSelect={(index) => {
+            setSelected(index);
+            const target = report.findings[index].physical_page;
+            if (target) reveal(target);
+            if (report.findings[index].bounds) setOverlays((o) => new Set(o).add('findings'));
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -944,8 +967,8 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
         <div>
           <h2>Print proof</h2>
           <p className="muted">
-            The built interior, page by page, with structural and KDP preflight. Builds use the
-            saved source only.
+            The built interior, page by page, with its quality report and KDP preflight. Builds use
+            the saved source only.
           </p>
         </div>
         <div className="editor-actions">
@@ -1002,7 +1025,7 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
         </div>
       ) : (
         <>
-          {status.report && <Verdict report={status.report} />}
+          {status.report && <Verdict report={status.report} quality={status.quality} />}
           {status.state === 'stale' && (
             <div className="print-state stale stale-banner" role="status">
               <p>
@@ -1067,10 +1090,13 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
             />
           )}
           {status.preview && status.report ? (
-            <Viewer key={status.preview.pdf_sha256} status={status} />
+            <Viewer key={status.preview.pdf_sha256} status={status} onChecked={setStatus} />
           ) : (
             status.report && (
-              <Findings report={status.report} selected={null} onSelect={() => undefined} />
+              <>
+                <QualitySection status={status} onChecked={setStatus} />
+                <Findings report={status.report} selected={null} onSelect={() => undefined} />
+              </>
             )
           )}
         </>

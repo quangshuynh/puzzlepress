@@ -1905,6 +1905,7 @@ summary:hover {
   min-width: 0;
 }
 .print-findings h3 {
+  margin-top: 0;
   font-family: 'Newsreader Variable', Georgia, serif;
   font-size: 22px;
   font-weight: 450;
@@ -1960,6 +1961,51 @@ summary:hover {
   min-height: 40px;
   padding: 6px 12px;
 }
+.print-canvas {
+  scroll-margin-top: 100px;
+}
+.print-reports {
+  display: grid;
+  gap: 40px;
+  min-width: 0;
+}
+.finding-list h5 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.quality-problems {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.finding-list .quality-problems li {
+  padding: 2px 0 6px;
+  border-bottom: 0;
+}
+.finding-list .quality-places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 12px;
+}
+.finding-list .quality-places button {
+  margin-top: 0;
+  min-height: 32px;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.quality-more summary {
+  padding: 4px 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+.finding-list .quality-remedy {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
 .rule-list ul {
   list-style: none;
   margin: 0;
@@ -1972,8 +2018,15 @@ summary:hover {
 .rule-list li p {
   margin-top: 2px;
 }
+/* One line between two groups: a list above ends with its own. */
 .print-findings .details {
-  margin-top: 14px;
+  margin: 0;
+}
+.print-findings > div + .details {
+  border-top: 0;
+}
+.print-findings .details + p {
+  margin-top: 16px;
 }
 .print-findings .facts > div {
   grid-template-columns: 1fr;

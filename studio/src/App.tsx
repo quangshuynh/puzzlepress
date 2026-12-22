@@ -263,7 +263,7 @@ function ProjectWorkspace({
       ) : loadingGeneration || !generation ? (
         <Loading>Generating and independently verifying the authored puzzles…</Loading>
       ) : section === 'quality' ? (
-        <Quality generation={generation} />
+        <Quality generation={generation} base={base} />
       ) : puzzleId ? (
         result ? (
           <Inspector key={puzzleId} project={project} generation={generation} result={result} />

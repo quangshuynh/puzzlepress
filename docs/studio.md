@@ -250,6 +250,12 @@ artifacts** panel: each artifact's state, the planned steps (conditional ones sa
 only as the server reports them. Details, caching and endpoints:
 [preflight](preflight.md#studio-print-proof).
 
+Every build also shows its [quality report](quality-report.md) beside the pages: what a
+second program found when it read the finished PDF, blocking problems first, each kind
+with one instruction. **Show page** turns the preview to the page and **Edit puzzle** opens
+that puzzle (`/books/{key}/edit?puzzle=ID`). An interior built without a report offers
+**Check every page**; the report of an earlier build is marked.
+
 ## Cover Studio
 
 Choose **Cover** to design the paperback cover around your own photograph
@@ -533,8 +539,10 @@ produce identical YAML bytes. No YAML dependency or schema change was added.
 | `POST /api/projects/{key}/draft/redraw` | `{source, puzzle, variant}`; that puzzle as the draft draws it and as the variant would, each with verification, solution cells and findings; writes nothing |
 | `POST /api/projects/{key}/draft/redraw-others` | `{source}`; the draft with the next variant for every puzzle not marked reviewed, and which were redrawn or kept; writes nothing |
 | `POST /api/projects/{key}/draft/save` | `{source, revision}`; reloaded authoritative state and new revision |
-| `GET /api/projects/{key}/interior` | Saved interior state (`missing`, `current`, `stale`, `invalid`), preflight report, preview pages and overlay geometry |
+| `GET /api/projects/{key}/interior` | Saved interior state (`missing`, `current`, `stale`, `invalid`), preflight report, quality report with its own state, preview pages and overlay geometry |
 | `POST /api/projects/{key}/interior/build` | `{revision}`; builds saved source, writes interior and `preflight.json`, returns state or `{build: {success: false, stage, diagnostics}}` |
+| `POST /api/projects/{key}/interior/quality` | `{pdf}`; reads that built `interior.pdf` again, saves its quality report and returns the interior's status (409 `preview_stale` for another file) |
+| `GET /api/projects/{key}/interior/quality/page` | `quality-report.md` as an attachment (404 `report_missing`) |
 | `GET /api/projects/{key}/interior/pages/{n}` | `?size=thumb\|page\|detail&pdf=<sha256>`; PNG raster of page `n` of that exact PDF |
 | `GET /api/projects/{key}/interior/pdf` | `?pdf=<sha256>`; the built `interior.pdf` as an attachment while it is that exact file (409 `preview_stale`); Studio links it for coloring books |
 | `GET /api/projects/{key}/cover` | Saved cover state (`no_config`, `missing`, `current`, `stale`, `invalid`), cover preflight report, layout geometry |

@@ -1,0 +1,471 @@
+{
+  "report": {
+    "checks": [
+      {
+        "area": "file",
+        "id": "print_file",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "A second PDF reader opens the file. It has no lock, bookmarks, links, comments or transparency.",
+        "title": "Printable file"
+      },
+      {
+        "area": "file",
+        "id": "page_size",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "All 11 pages are 8.5 x 11 in.",
+        "title": "Page size"
+      },
+      {
+        "area": "file",
+        "id": "page_count",
+        "omitted": 0,
+        "outcome": "warning",
+        "problems": [
+          {
+            "message": "11 pages: KDP prints paperbacks from 24 pages.",
+            "page": null,
+            "puzzle": null,
+            "remedy": "Add puzzles or pages, or treat this build as a sample.",
+            "severity": "warning"
+          }
+        ],
+        "summary": "1 warning.",
+        "title": "Page count"
+      },
+      {
+        "area": "file",
+        "id": "fonts",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "3 fonts embedded, with licence flags that allow it: BitstreamVeraSans-Bold, BitstreamVeraSans-Oblique, BitstreamVeraSans-Roman.",
+        "title": "Fonts"
+      },
+      {
+        "area": "file",
+        "id": "black_ink",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "Every page prints in black and shades of gray.",
+        "title": "Black ink only"
+      },
+      {
+        "area": "file",
+        "id": "reproducible",
+        "omitted": 0,
+        "outcome": "not_evaluated",
+        "problems": [],
+        "summary": "Not checked here. `puzzlepress book produce` always builds the book twice and compares the files; `book build` and `book quality` do it with --reproduce.",
+        "title": "Same source, same file"
+      },
+      {
+        "area": "pages",
+        "id": "page_order",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "All 11 pages are there, in the order the source gives.",
+        "title": "Page order"
+      },
+      {
+        "area": "pages",
+        "id": "blank_pages",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "1 blank page is there so that the puzzles start on a right-hand page.",
+        "title": "Blank pages"
+      },
+      {
+        "area": "pages",
+        "id": "page_numbers",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "7 printed page numbers match the page order.",
+        "title": "Page numbers"
+      },
+      {
+        "area": "pages",
+        "id": "references",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "4 page references lead to the right page.",
+        "title": "Page references"
+      },
+      {
+        "area": "pages",
+        "id": "printed_text",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "20 authored texts (titles, lines and paragraphs) are printed, and nothing else is.",
+        "title": "Printed text"
+      },
+      {
+        "area": "pages",
+        "id": "unfinished_text",
+        "omitted": 0,
+        "outcome": "warning",
+        "problems": [
+          {
+            "message": "“Placeholder notice for a demonstration project.” still says “Placeholder”.",
+            "page": 2,
+            "puzzle": null,
+            "remedy": "Write the final text (Settings, Puzzles or Book page), or remove it.",
+            "severity": "warning"
+          }
+        ],
+        "summary": "1 warning.",
+        "title": "Finished text"
+      },
+      {
+        "area": "pages",
+        "id": "promises",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "The counts, pages, grid sizes and directions named in the text match the book.",
+        "title": "Promises in the text"
+      },
+      {
+        "area": "puzzles",
+        "id": "puzzle_count",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "4 puzzles and 4 answers are printed.",
+        "title": "Puzzles and answers"
+      },
+      {
+        "area": "puzzles",
+        "id": "word_lists",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "All 12 words to find are listed beside their grids.",
+        "title": "Word lists"
+      },
+      {
+        "area": "puzzles",
+        "id": "letter_grids",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "Every grid is complete. Sizes in letters: 10 x 8 (2) and 10 x 10 (2).",
+        "title": "Letter grids"
+      },
+      {
+        "area": "puzzles",
+        "id": "solvable",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "All 12 words can be found in their printed grids, each in a direction its level allows.",
+        "title": "Every word can be found"
+      },
+      {
+        "area": "puzzles",
+        "id": "one_solution",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "Each of 12 words can be found in one place only.",
+        "title": "One place for each word"
+      },
+      {
+        "area": "puzzles",
+        "id": "answers",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "4 answers show the same letters as the puzzle and mark each listed word where it can be found.",
+        "title": "Answers"
+      },
+      {
+        "area": "puzzles",
+        "id": "word_choice",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "Every listed word has at least 3 letters, and none hides inside another word of its list.",
+        "title": "Clear word lists"
+      },
+      {
+        "area": "puzzles",
+        "id": "kept_out_words",
+        "omitted": 0,
+        "outcome": "warning",
+        "problems": [
+          {
+            "message": "No words are listed to keep out of the grids, so nobody has looked for offensive words among the filler letters.",
+            "page": null,
+            "puzzle": null,
+            "remedy": "List them on the Puzzles page under Quality (word_search.quality.prohibited_words in book.yaml).",
+            "severity": "warning"
+          }
+        ],
+        "summary": "1 warning.",
+        "title": "Unwanted words"
+      },
+      {
+        "area": "puzzles",
+        "id": "duplicate_puzzles",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "Every puzzle has its own grid, words and title.",
+        "title": "Repeated puzzles"
+      },
+      {
+        "area": "puzzles",
+        "id": "word_reuse",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "12 different words fill 12 places; none is used more than 1 time.",
+        "title": "Repeated words"
+      },
+      {
+        "area": "puzzles",
+        "id": "difficulty",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "Puzzles of a level are alike in size and variety. Levels: “gentle” (2) and “varied” (2).",
+        "title": "Difficulty"
+      },
+      {
+        "area": "print",
+        "id": "margins",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "Everything prints inside the margins. Closest: 0.75 in binding, 0.5 in outside, 0.65 in top, 0.65 in bottom.",
+        "title": "Margins"
+      },
+      {
+        "area": "print",
+        "id": "everything_shows",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "Every letter and line shows in full on the rendered pages.",
+        "title": "Everything shows"
+      },
+      {
+        "area": "print",
+        "id": "overlaps",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "No text, grid, line or picture prints over another.",
+        "title": "Overlaps"
+      },
+      {
+        "area": "print",
+        "id": "text_size",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "The smallest type is 9.5 pt.",
+        "title": "Type size"
+      },
+      {
+        "area": "print",
+        "id": "line_weight",
+        "omitted": 0,
+        "outcome": "passed",
+        "problems": [],
+        "summary": "The thinnest line is 0.75 pt.",
+        "title": "Line weight"
+      },
+      {
+        "area": "print",
+        "id": "shading",
+        "omitted": 0,
+        "outcome": "not_applicable",
+        "problems": [],
+        "summary": "The book prints no gray areas.",
+        "title": "Shading"
+      },
+      {
+        "area": "print",
+        "id": "pictures",
+        "omitted": 0,
+        "outcome": "not_applicable",
+        "problems": [],
+        "summary": "The book prints no pictures.",
+        "title": "Picture resolution"
+      }
+    ],
+    "complete": false,
+    "counts": {
+      "failed": 0,
+      "not_applicable": 2,
+      "not_evaluated": 1,
+      "passed": 25,
+      "warning": 3
+    },
+    "errors": 0,
+    "kind": "puzzlepress-quality-report",
+    "pages": [
+      {
+        "holds": "The title page",
+        "label": "",
+        "page": 1,
+        "side": "right"
+      },
+      {
+        "holds": "The copyright page",
+        "label": "",
+        "page": 2,
+        "side": "left"
+      },
+      {
+        "holds": "“How to Play”",
+        "label": "",
+        "page": 3,
+        "side": "right"
+      },
+      {
+        "holds": "A blank page, so that the puzzles start on a right-hand page",
+        "label": "",
+        "page": 4,
+        "side": "left"
+      },
+      {
+        "holds": "Puzzle 1, “Along the Shoreline”",
+        "label": "1",
+        "page": 5,
+        "side": "right"
+      },
+      {
+        "holds": "Puzzle 2, “In the Rock Pool”",
+        "label": "2",
+        "page": 6,
+        "side": "left"
+      },
+      {
+        "holds": "Puzzle 3, “By the Harbour”",
+        "label": "3",
+        "page": 7,
+        "side": "right"
+      },
+      {
+        "holds": "Puzzle 4, “Over the Dunes”",
+        "label": "4",
+        "page": 8,
+        "side": "left"
+      },
+      {
+        "holds": "The answers to puzzles 1–2",
+        "label": "5",
+        "page": 9,
+        "side": "right"
+      },
+      {
+        "holds": "The answers to puzzles 3–4",
+        "label": "6",
+        "page": 10,
+        "side": "left"
+      },
+      {
+        "holds": "“Notes”",
+        "label": "7",
+        "page": 11,
+        "side": "right"
+      }
+    ],
+    "pdf": {
+      "pages": 11,
+      "sha256": "4e0748fb26162fbe45ae12942d6c4c8abea1ee341c6d5df137fcfceede24d7ab",
+      "trim": "8.5x11"
+    },
+    "puzzles": [
+      {
+        "answer_label": "5",
+        "answer_page": 9,
+        "directions": [
+          "right",
+          "down"
+        ],
+        "grid": "10 x 8",
+        "id": "shoreline",
+        "level": "gentle",
+        "ordinal": 1,
+        "page": 5,
+        "page_label": "1",
+        "theme": "The beach",
+        "title": "Along the Shoreline",
+        "words": 3
+      },
+      {
+        "answer_label": "5",
+        "answer_page": 9,
+        "directions": [
+          "right",
+          "down"
+        ],
+        "grid": "10 x 8",
+        "id": "rockpool",
+        "level": "gentle",
+        "ordinal": 2,
+        "page": 6,
+        "page_label": "2",
+        "theme": "Small creatures",
+        "title": "In the Rock Pool",
+        "words": 3
+      },
+      {
+        "answer_label": "6",
+        "answer_page": 10,
+        "directions": [
+          "right",
+          "up"
+        ],
+        "grid": "10 x 10",
+        "id": "harbour",
+        "level": "varied",
+        "ordinal": 3,
+        "page": 7,
+        "page_label": "3",
+        "theme": "Boats and moorings",
+        "title": "By the Harbour",
+        "words": 3
+      },
+      {
+        "answer_label": "6",
+        "answer_page": 10,
+        "directions": [
+          "down",
+          "up"
+        ],
+        "grid": "10 x 10",
+        "id": "dunes",
+        "level": "varied",
+        "ordinal": 4,
+        "page": 8,
+        "page_label": "4",
+        "theme": "Coastal landscape",
+        "title": "Over the Dunes",
+        "words": 3
+      }
+    ],
+    "source": {
+      "book_id": "composition-demo",
+      "build_identity": "pp1-sha256-4bd3089c4209be27a02cf588c9955e750058e1da449d8de2b20e107a1ac1b980",
+      "profile": "paperback-8.5x11"
+    },
+    "verdict": "passed_with_warnings",
+    "version": 1,
+    "warnings": 3
+  },
+  "state": "current"
+}

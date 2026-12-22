@@ -448,6 +448,33 @@ export interface BuildDiagnostic {
   actual: string | null;
   required: string | null;
 }
+// The quality report: an independent reading of the finished PDF, judged in Python.
+export interface QualityProblem {
+  message: string;
+  remedy: string;
+  severity: 'error' | 'warning';
+  /** A page of the PDF, from 1; null for the whole book. */
+  page: number | null;
+  puzzle: string | null;
+}
+export interface QualityCheck {
+  id: string;
+  area: 'file' | 'pages' | 'puzzles' | 'print';
+  title: string;
+  outcome: 'passed' | 'warning' | 'failed' | 'not_evaluated' | 'not_applicable';
+  summary: string;
+  problems: QualityProblem[];
+  /** Problems beyond the ones listed. */
+  omitted: number;
+}
+export interface QualityReport {
+  verdict: 'passed' | 'passed_with_warnings' | 'failed';
+  complete: boolean;
+  errors: number;
+  warnings: number;
+  pdf: { sha256: string };
+  checks: QualityCheck[];
+}
 export interface InteriorStatus {
   key: string;
   revision: string;
@@ -458,6 +485,7 @@ export interface InteriorStatus {
   authored_profile?: string;
   state: 'missing' | 'current' | 'stale' | 'invalid';
   report: PreflightReport | null;
+  quality?: { state: 'missing' | 'current' | 'stale'; report: QualityReport | null };
   preview: {
     pdf_sha256: string;
     page_count: number;
