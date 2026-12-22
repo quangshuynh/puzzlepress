@@ -14,6 +14,7 @@ from .composition import (
     MatterItem,
     MatterKind,
     NumberingScheme,
+    PageNumberPolicy,
     PuzzleLayout,
     RunningHead,
     RunningHeads,
@@ -357,6 +358,14 @@ def with_contents(pages: tuple[PlanPage, ...]) -> tuple[PlanPage, ...]:
     return (*pages[:place], listing, *pages[place + 1 :])
 
 
+def unnumbered_kinds(numbers: PageNumberPolicy) -> frozenset[PageKind]:
+    """The kinds of page that count but never print their number."""
+    kinds = {PageKind.BLANK, PageKind.DIVIDER}
+    if not numbers.show_title_pages:
+        kinds |= {PageKind.TITLE_PAGE, PageKind.COPYRIGHT_PAGE}
+    return frozenset(kinds)
+
+
 def with_running_heads(
     pages: tuple[PlanPage, ...], heads: RunningHeads | None, title: str
 ) -> tuple[PlanPage, ...]:
@@ -602,13 +611,14 @@ def plan_publication(project: Project, report: BatchReport) -> PublicationPlan:
         Section.SOLUTIONS: numbers.show_solutions,
         Section.BACK_MATTER: numbers.show_back_matter,
     }
+    unnumbered = unnumbered_kinds(numbers)
     pages: list[PlanPage] = []
     for index, slot in enumerate(slots, start=1):
         in_front = slot.section is Section.FRONT_MATTER
         number = PageNumber(
             index - front_count if roman_front and not in_front else index,
             NumberStyle.ROMAN if roman_front and in_front else NumberStyle.ARABIC,
-            slot.kind not in (PageKind.BLANK, PageKind.DIVIDER) and shown[slot.section],
+            slot.kind not in unnumbered and shown[slot.section],
         )
         pages.append(
             PlanPage(

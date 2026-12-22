@@ -174,6 +174,22 @@ test('front matter, layout and numbering edit the composition the plan reads', a
   });
 });
 
+test('the title and copyright pages can count without a printed number', async () => {
+  const { plans } = mockApi();
+  const user = userEvent.setup();
+  await open();
+  const numbered = screen.getByRole('group', { name: 'Print page numbers on' });
+  const front = within(numbered).getByRole('checkbox', { name: 'Front matter pages' });
+  if (!(front as HTMLInputElement).checked) await user.click(front);
+  await user.click(within(numbered).getByRole('checkbox', { name: /^Title and copyright pages/ }));
+  await waitFor(() =>
+    expect(plans.at(-1)!.source.composition!.page_numbers).toMatchObject({
+      show_front_matter: true,
+      show_title_pages: false,
+    }),
+  );
+});
+
 test('a slow plan answer never replaces the plan of a newer draft', async () => {
   let release: (value: Response) => void = () => {};
   let calls = 0;

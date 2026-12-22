@@ -337,6 +337,40 @@ def test_omitted_solutions_and_continuous_numbering(demo):
     assert [p.number.displayed for p in result.pages[:5]] == [True, True, True, False, True]
 
 
+def test_title_and_copyright_pages_can_count_without_printing_a_number(demo):
+    data = demo.to_dict()
+    data["composition"]["page_numbers"].update(show_front_matter=True, show_title_pages=False)
+    project = validate_project(data).require_project()
+    assert project.to_dict() == data  # Written back, and read again as the same choice.
+    result = plan(project)
+    assert [(p.kind.value, p.number.label, p.number.displayed) for p in result.pages[:5]] == [
+        ("title_page", "i", False),
+        ("copyright_page", "ii", False),
+        ("instructions", "iii", True),
+        ("blank", "iv", False),
+        ("puzzle", "1", True),
+    ]
+    numbered = replace(result.pages[0], number=replace(result.pages[0].number, displayed=True))
+    tampered = replace(result, pages=(numbered, *result.pages[1:]))
+    found = verify_publication_plan(tampered, project, generate_batch(project))
+    assert "display" in {issue.code for issue in found.issues}
+
+
+def test_books_that_do_not_say_keep_their_identity_and_their_numbers(demo):
+    data = demo.to_dict()
+    data["composition"]["page_numbers"].update(show_front_matter=True)
+    unsaid = validate_project(copy.deepcopy(data)).require_project()
+    data["composition"]["page_numbers"]["show_title_pages"] = True
+    said = validate_project(data).require_project()
+    assert build_identity(said) == build_identity(unsaid)
+    assert "show_title_pages" not in said.to_dict()["composition"]["page_numbers"]
+    assert [p.number.displayed for p in plan(said).pages[:3]] == [True, True, True]
+    data["composition"]["page_numbers"]["show_title_pages"] = "no"
+    assert [(i.path, i.code) for i in validate_project(data).issues] == [
+        ("composition.page_numbers.show_title_pages", "type")
+    ]
+
+
 def test_publication_order_follows_authored_puzzles_and_keeps_bindings(demo):
     original = plan(demo)
     data = demo.to_dict()

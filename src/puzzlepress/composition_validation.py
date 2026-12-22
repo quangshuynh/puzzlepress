@@ -268,7 +268,9 @@ def _solutions(reader: _Reader, raw: object, path: str, present: bool) -> Soluti
 
 def _page_numbers(reader: _Reader, raw: object, path: str) -> PageNumberPolicy:
     data = reader.mapping(
-        raw, path, {"scheme", "show_front_matter", "show_solutions", "show_back_matter"}
+        raw,
+        path,
+        {"scheme", "show_front_matter", "show_title_pages", "show_solutions", "show_back_matter"},
     )
     defaults = PageNumberPolicy()
     scheme = data.get("scheme", defaults.scheme.value)
@@ -277,6 +279,9 @@ def _page_numbers(reader: _Reader, raw: object, path: str) -> PageNumberPolicy:
         _flag(reader, data.get("show_front_matter", False), f"{path}.show_front_matter"),
         _flag(reader, data.get("show_solutions", True), f"{path}.show_solutions"),
         _flag(reader, data.get("show_back_matter", True), f"{path}.show_back_matter"),
+        show_title_pages=_flag(
+            reader, data.get("show_title_pages", True), f"{path}.show_title_pages"
+        ),
     )
 
 
@@ -384,7 +389,7 @@ def _coloring_composition(value: object) -> tuple[Composition | None, tuple[Vali
     data = reader.mapping(
         raw_numbers,
         numbers_path,
-        {"scheme", "show_front_matter", "show_artwork", "show_back_matter"},
+        {"scheme", "show_front_matter", "show_title_pages", "show_artwork", "show_back_matter"},
     )
     numbers = PageNumberPolicy(
         _choice(
@@ -394,6 +399,7 @@ def _coloring_composition(value: object) -> tuple[Composition | None, tuple[Vali
         True,
         _flag(reader, data.get("show_back_matter", True), f"{numbers_path}.show_back_matter"),
         _flag(reader, data.get("show_artwork", True), f"{numbers_path}.show_artwork"),
+        _flag(reader, data.get("show_title_pages", True), f"{numbers_path}.show_title_pages"),
     )
     if numbers.scheme is NumberingScheme.ROMAN_FRONT_MATTER and not front:
         reader.issue(

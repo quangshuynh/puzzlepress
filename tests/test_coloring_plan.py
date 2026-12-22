@@ -299,6 +299,22 @@ def test_consecutive_dividers_each_start_recto(tmp_path):
     assert verified(plan, directory, content) == []
 
 
+def test_title_and_copyright_pages_can_count_without_printing_a_number(tmp_path):
+    directory = composed_coloring_book(
+        tmp_path / "book",
+        1,
+        front=3,
+        numbers={"show_front_matter": True, "show_title_pages": False},
+    )
+    plan, content = plan_of(directory)
+    assert verified(plan, directory, content) == []
+    assert [(p.kind.value, p.number.label, p.number.displayed) for p in plan.pages[:3]] == [
+        ("title_page", "1", False),
+        ("copyright_page", "2", False),
+        ("instructions", "3", True),
+    ]
+
+
 def test_page_numbers_follow_policy_and_count_every_page(tmp_path):
     directory = composed_coloring_book(
         tmp_path / "book",

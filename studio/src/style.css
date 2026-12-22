@@ -1483,6 +1483,9 @@ summary:hover {
   color: var(--muted);
   font-size: 12px;
 }
+.nested-choice {
+  padding-left: 28px;
+}
 .field-hint {
   margin-top: 4px;
 }

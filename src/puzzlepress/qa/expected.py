@@ -113,6 +113,7 @@ class _Unit:
     contents: bool = False  # Lists the parts that begin after it.
     within: str | None = None  # The part its running head can name; None: it never has one.
     explains: bool = False
+    opens: bool = False  # A title or copyright page.
 
 
 def search_form(word: str) -> str:
@@ -173,13 +174,21 @@ def _matter(item: MatterItem, project: Project, part: _Part) -> _Unit:
     if item.kind is MatterKind.TITLE_PAGE:
         book = project.book
         details = (book.title, book.subtitle, book.author, book.imprint)
-        return _Unit(part, Kind.MATTER, "the title page", tuple(t for t in details if t))
+        texts = tuple(t for t in details if t)
+        return _Unit(part, Kind.MATTER, "the title page", texts, opens=True)
     texts = tuple(t for t in (item.title, item.text) if t)
     if item.kind is MatterKind.CONTENTS:
         return _Unit(part, Kind.MATTER, "the contents page", texts, contents=True)
     name = "the copyright page" if item.title is None else f"“{item.title}”"
-    explains = item.kind is MatterKind.INSTRUCTIONS
-    return _Unit(part, Kind.MATTER, name, texts, begins=item.title, explains=explains)
+    return _Unit(
+        part,
+        Kind.MATTER,
+        name,
+        texts,
+        begins=item.title,
+        explains=item.kind is MatterKind.INSTRUCTIONS,
+        opens=item.kind is MatterKind.COPYRIGHT_PAGE,
+    )
 
 
 def _puzzle_units(
@@ -353,7 +362,9 @@ def _paginate(
             unit.kind,
             unit.name,
             _roman(number) if roman and unit.part is _Part.FRONT else str(number - front),
-            shown[unit.part] and unit.kind not in (Kind.BLANK, Kind.DIVIDER),
+            shown[unit.part]
+            and unit.kind not in (Kind.BLANK, Kind.DIVIDER)
+            and (policy.show_title_pages or not unit.opens),
             unit.texts,
             unit.puzzles,
             unit.reason,

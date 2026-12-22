@@ -216,7 +216,8 @@ made in either tab are visible in the other. Composition rules are in
    Reordering also reorders Edit and reports, never a grid.
 4. **Solutions** chooses end or omit, the section heading, solutions per logical
    page and the section start. **Page numbers** chooses the scheme and which
-   sections print numbers. **Running heads** prints the book title or the current
+   sections print numbers; front matter can print them with the title and
+   copyright pages left bare. **Running heads** prints the book title or the current
    theme at the top of puzzle and solution pages, chosen for each side; it says so
    when puzzle pages also print their theme under the title.
 5. On opening, the saved plan is requested once. After edits, **Preview plan**

@@ -72,6 +72,7 @@ def random_book(seed):
             "page_numbers": {
                 "scheme": pick("continuous", "roman_front_matter") if front else "continuous",
                 "show_front_matter": pick(True, False),
+                "show_title_pages": pick(True, False),
                 "show_solutions": pick(True, False),
                 "show_back_matter": pick(True, False),
             },
@@ -180,7 +181,7 @@ def test_coloring_pages_and_their_blank_backs_match_the_planner(tmp_path, front,
         reverse=reverse,
         start="any" if front == 1 else "recto",
         dividers={0: "Part One", 2: "Part Two"},
-        numbers={"scheme": scheme, "show_front_matter": True},
+        numbers={"scheme": scheme, "show_front_matter": True, "show_title_pages": reverse},
         back=[{"kind": "about", "title": "About", "text": "Synthetic."}],
     )
     data = load_project(source).project.to_dict()

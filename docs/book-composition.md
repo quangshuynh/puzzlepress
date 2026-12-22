@@ -43,6 +43,7 @@ composition:
   page_numbers:
     scheme: roman_front_matter   # continuous (default) | roman_front_matter
     show_front_matter: false     # default false
+    show_title_pages: true       # default true; false: title and copyright pages stay bare
     show_solutions: true         # default true
     show_back_matter: true       # default true
   running_heads:                 # optional; {} turns them on with these defaults
@@ -177,7 +178,9 @@ label (`7`, `iv`) and `displayed`. Numbering never skips: blanks are counted.
   `i, ii, iii...`; arabic restarts at 1 on the first following page.
 - Display: puzzle pages always display numbers, so solutions can refer to them.
   Blank pages never display. Front matter, solutions and back matter follow the
-  `show_*` settings.
+  `show_*` settings. With `show_title_pages: false` the title and copyright pages
+  count without a number on them, as in most printed books. It is written only
+  when false, so sources that do not name it keep their identity.
 
 Cross-references use logical indexes: a puzzle page carries `solution_page`, and
 each grouped solution carries `puzzle_page`. A renderer prints them using the

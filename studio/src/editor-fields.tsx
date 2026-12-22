@@ -1,3 +1,4 @@
+import { Fragment, type ReactNode } from 'react';
 import { round } from './cover-model';
 import type { Issue, Project } from './types';
 
@@ -159,6 +160,99 @@ export function NumberField({
       </div>
       <FieldErrors id={path} issues={matching} />
     </div>
+  );
+}
+
+export function Check({
+  label,
+  hint,
+  path,
+  checked,
+  issues,
+  onChange,
+}: {
+  label: ReactNode;
+  hint?: string;
+  path: string;
+  checked: boolean;
+  issues: Issue[];
+  onChange: (checked: boolean) => void;
+}) {
+  const matching = matchIssues(issues, path);
+  return (
+    <>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          aria-invalid={matching.length ? true : undefined}
+          aria-describedby={matching.length ? `${path}-issues` : undefined}
+        />
+        <span>
+          {label}
+          {hint && <small>{hint}</small>}
+        </span>
+      </label>
+      <FieldErrors id={path} issues={matching} />
+    </>
+  );
+}
+
+export interface PageNumbers {
+  scheme: string;
+  show_front_matter: boolean;
+  /** Absent: like the rest of the front matter. */
+  show_title_pages?: boolean;
+  show_back_matter: boolean;
+}
+
+/** Which pages print their number. Python decides what the numbers are. */
+export function NumberedPages<T extends PageNumbers>({
+  legend,
+  note,
+  value,
+  choices,
+  path,
+  issues,
+  onChange,
+}: {
+  legend: string;
+  note: string;
+  value: T;
+  choices: [keyof T & string, string][];
+  path: string;
+  issues: Issue[];
+  onChange: (value: T) => void;
+}) {
+  return (
+    <fieldset className="choice-group">
+      <legend>{legend}</legend>
+      {choices.map(([key, label]) => (
+        <Fragment key={key}>
+          <Check
+            label={label}
+            path={`${path}.${key}`}
+            checked={value[key] === true}
+            issues={issues}
+            onChange={(on) => onChange({ ...value, [key]: on })}
+          />
+          {key === 'show_front_matter' && value.show_front_matter && (
+            <div className="nested-choice">
+              <Check
+                label="Title and copyright pages too"
+                hint="Most printed books count these pages but print no number on them."
+                path={`${path}.show_title_pages`}
+                checked={value.show_title_pages !== false}
+                issues={issues}
+                onChange={(on) => onChange({ ...value, show_title_pages: on ? undefined : false })}
+              />
+            </div>
+          )}
+        </Fragment>
+      ))}
+      <p className="small muted">{note}</p>
+    </fieldset>
   );
 }
 

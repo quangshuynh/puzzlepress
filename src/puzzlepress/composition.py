@@ -123,19 +123,22 @@ class PageNumberPolicy:
     # Coloring books only (None for word search, so its identities never change):
     # whether coloring pages print their number. Coloring books have no solutions.
     show_artwork: bool | None = None
+    # Whether the title and copyright pages are among the front matter that prints its
+    # number. Without one they still count, as in most printed books. Written only when
+    # false, so sources that do not say keep their identity.
+    show_title_pages: bool = True
 
     def to_dict(self) -> dict[str, object]:
-        if self.show_artwork is not None:
-            return {
-                "scheme": self.scheme.value,
-                "show_front_matter": self.show_front_matter,
-                "show_artwork": self.show_artwork,
-                "show_back_matter": self.show_back_matter,
-            }
+        body: dict[str, object] = (
+            {"show_solutions": self.show_solutions}
+            if self.show_artwork is None
+            else {"show_artwork": self.show_artwork}
+        )
         return {
             "scheme": self.scheme.value,
             "show_front_matter": self.show_front_matter,
-            "show_solutions": self.show_solutions,
+            **({} if self.show_title_pages else {"show_title_pages": False}),
+            **body,
             "show_back_matter": self.show_back_matter,
         }
 

@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { request } from './api';
 import { DraftToolbar, type Draft } from './draft';
-import { Field, FieldErrors, SelectField, matchIssues, move, type Source } from './editor-fields';
+import {
+  Check,
+  Field,
+  FieldErrors,
+  NumberedPages,
+  SelectField,
+  matchIssues,
+  move,
+  type Source,
+} from './editor-fields';
 import { pageName } from './page-names';
 import type { Composition, InteriorStatus, Issue, MatterItem, PlanPage, PlanResult } from './types';
 import { Empty, Issues, Status } from './ui';
@@ -85,37 +94,6 @@ function Choice({
       ))}
       <FieldErrors id={path} issues={matching} />
     </fieldset>
-  );
-}
-
-function Check({
-  label,
-  path,
-  checked,
-  issues,
-  onChange,
-}: {
-  label: string;
-  path: string;
-  checked: boolean;
-  issues: Issue[];
-  onChange: (checked: boolean) => void;
-}) {
-  const matching = matchIssues(issues, path);
-  return (
-    <>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
-          aria-invalid={matching.length ? true : undefined}
-          aria-describedby={matching.length ? `${path}-issues` : undefined}
-        />
-        {label}
-      </label>
-      <FieldErrors id={path} issues={matching} />
-    </>
   );
 }
 
@@ -858,34 +836,19 @@ export function Composer({ d }: { d: Draft }) {
                     set({ ...composition, page_numbers: { ...composition.page_numbers, scheme } })
                   }
                 />
-                <fieldset className="choice-group">
-                  <legend>Print numbers on</legend>
-                  {(
-                    [
-                      ['show_front_matter', 'Front matter pages'],
-                      ['show_solutions', 'Solution pages'],
-                      ['show_back_matter', 'Back matter pages'],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <Check
-                      key={key}
-                      label={label}
-                      path={`${path}.page_numbers.${key}`}
-                      checked={composition.page_numbers[key]}
-                      issues={issues}
-                      onChange={(value) =>
-                        set({
-                          ...composition,
-                          page_numbers: { ...composition.page_numbers, [key]: value },
-                        })
-                      }
-                    />
-                  ))}
-                  <p className="small muted">
-                    Puzzle pages always print their numbers so solutions can refer to them. Blank
-                    pages never print a number.
-                  </p>
-                </fieldset>
+                <NumberedPages
+                  legend="Print numbers on"
+                  note="Puzzle pages always print their numbers so solutions can refer to them. Blank pages never print a number."
+                  value={composition.page_numbers}
+                  choices={[
+                    ['show_front_matter', 'Front matter pages'],
+                    ['show_solutions', 'Solution pages'],
+                    ['show_back_matter', 'Back matter pages'],
+                  ]}
+                  path={`${path}.page_numbers`}
+                  issues={issues}
+                  onChange={(page_numbers) => set({ ...composition, page_numbers })}
+                />
               </OutlineSection>
               <OutlineSection
                 id="heads"

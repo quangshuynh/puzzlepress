@@ -53,6 +53,7 @@ composition:                             # required to plan or build
   page_numbers:
     scheme: continuous                   # continuous | roman_front_matter
     show_front_matter: false
+    show_title_pages: true               # false: title and copyright pages stay bare
     show_artwork: true                   # numbers on coloring pages
     show_back_matter: true
 ```
@@ -361,7 +362,8 @@ start. A blank run is at most one page.
 
 Page numbers count every physical page. Blank and divider pages never print one;
 front matter, coloring pages and back matter follow `show_front_matter`,
-`show_artwork` and `show_back_matter`. Roman front matter counts the front matter
+`show_artwork` and `show_back_matter`, and with `show_title_pages: false` the
+title and copyright pages count without one. Roman front matter counts the front matter
 and the blank that ends it. The plan is verified independently before layout:
 order against `coloring.pages`, parity, reverse blanks, numbering and each page's
 prepared digest. A plan without coloring pages is incomplete (`no_coloring_pages`),

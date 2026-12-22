@@ -359,6 +359,8 @@ def _check_numbers(pages: tuple[PlanPage, ...], project: Project, fail: _Fail) -
         if number.style is not style or number.value != expected_value:
             fail(path, "numbering", "Page number breaks the numbering scheme.")
         printed = page.kind not in (PageKind.BLANK, PageKind.DIVIDER) and shown[page.section]
+        if page.kind in (PageKind.TITLE_PAGE, PageKind.COPYRIGHT_PAGE):
+            printed = printed and numbers.show_title_pages
         if number.displayed != printed:
             fail(path, "display", "Page number visibility differs from policy.")
         previous = page

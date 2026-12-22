@@ -46,6 +46,8 @@ export interface Composition {
   page_numbers: {
     scheme: string;
     show_front_matter: boolean;
+    /** Absent: like the rest of the front matter. */
+    show_title_pages?: boolean;
     show_solutions: boolean;
     show_back_matter: boolean;
   };

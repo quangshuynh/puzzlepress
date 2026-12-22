@@ -205,6 +205,36 @@ test('running heads start with the usual pair and can be changed or taken away',
   expect(await drafted()).not.toHaveProperty('running_heads');
 });
 
+test('the title and copyright pages can count without a printed number', async () => {
+  const calls = setup();
+  const user = userEvent.setup();
+  await status('Publication plan ready. Source has not changed.');
+  const numbered = screen.getByRole('group', { name: 'Print numbers on' });
+  const titles = () =>
+    within(numbered).queryByRole('checkbox', { name: /^Title and copyright pages/ });
+  const drafted = async () => {
+    await user.click(screen.getByRole('button', { name: 'Preview plan' }));
+    await screen.findByRole('heading', { name: 'Unsaved draft plan' });
+    const source = planCalls(calls).at(-1)!.body.source as typeof composed.source;
+    return source.composition.page_numbers as Record<string, unknown>;
+  };
+  // Only a choice once the pages around them print their numbers.
+  expect(titles()).not.toBeInTheDocument();
+  await user.click(within(numbered).getByRole('checkbox', { name: 'Front matter pages' }));
+  expect(titles()).toBeChecked();
+
+  await user.click(titles()!);
+  expect(await drafted()).toEqual({
+    ...composed.source.composition.page_numbers,
+    show_front_matter: true,
+    show_title_pages: false,
+  });
+  await user.click(titles()!);
+  expect(titles()).toBeChecked();
+  await user.click(within(numbered).getByRole('checkbox', { name: 'Solution pages' }));
+  expect(await drafted()).not.toHaveProperty('show_title_pages');
+});
+
 test('running heads that never name the theme repeat nothing', async () => {
   const project = structuredClone(composed);
   Object.assign(project.source.composition, {

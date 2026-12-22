@@ -43,6 +43,7 @@ from ..publication import (
     PublicationPlan,
     Section,
     plan_statistics,
+    unnumbered_kinds,
     with_contents,
 )
 from ..publication_verification import PlanVerification, check_contents
@@ -177,6 +178,7 @@ def plan_coloring(project: Project, content: ColoringContent) -> PublicationPlan
         Section.ARTWORK: bool(numbers.show_artwork),
         Section.BACK_MATTER: numbers.show_back_matter,
     }
+    unnumbered = unnumbered_kinds(numbers)
     pages: list[PlanPage] = []
     for index, slot in enumerate(slots, start=1):
         in_front = slot.section is Section.FRONT_MATTER
@@ -188,7 +190,7 @@ def plan_coloring(project: Project, content: ColoringContent) -> PublicationPlan
                 number=PageNumber(
                     index - front_count if roman_front and not in_front else index,
                     NumberStyle.ROMAN if roman_front and in_front else NumberStyle.ARABIC,
-                    slot.kind not in (PageKind.BLANK, PageKind.DIVIDER) and shown[slot.section],
+                    slot.kind not in unnumbered and shown[slot.section],
                 ),
                 matter=slot.matter,
                 blank_reason=slot.blank_reason,
@@ -375,6 +377,8 @@ def _check_numbers(plan: PublicationPlan, composition: Composition, fail: _Fail)
         displayed = page.kind not in (PageKind.BLANK, PageKind.DIVIDER) and shown.get(
             page.section, False
         )
+        if page.kind in (PageKind.TITLE_PAGE, PageKind.COPYRIGHT_PAGE):
+            displayed = displayed and numbers.show_title_pages
         if (page.number.value, page.number.style, page.number.displayed) != (
             value,
             style,
