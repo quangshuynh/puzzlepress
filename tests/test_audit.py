@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from puzzlepress import load_project
+from puzzlepress import load_project, validate_project
 from puzzlepress.audit import OtherBook, Priority, audit_book, audit_bytes, audit_markdown
 from puzzlepress.audit.content import content_recommendations, is_backward, is_diagonal, level_facts
 from puzzlepress.audit.evidence import evidence_recommendations, manual_checks
@@ -19,6 +19,8 @@ from puzzlepress.audit.model import Recommendation
 from puzzlepress.audit.pages import page_recommendations
 from puzzlepress.audit.report import puzzle_pages, theme_base
 from puzzlepress.audit.series import series_recommendations
+from puzzlepress.cover_template import apply_template
+from puzzlepress.cover_template_store import find_template
 from puzzlepress.engines.registry import word_search_publication
 from puzzlepress.interior.spec import Paper
 from puzzlepress.inventory import (
@@ -419,6 +421,14 @@ def test_overview_items_become_prioritized_evidence_and_external_steps_stay_manu
     assert checks["print_previewer"] == "not_recorded"
     assert checks["physical_proof"] == "stale"  # A proof of earlier files is not a proof.
     assert "grid_legibility" in checks and "photo_content" not in checks
+
+
+def test_a_cover_without_photographs_has_none_to_look_through():
+    book = demo_variant()
+    cover = apply_template(find_template(None, "classic-puzzle-collection"), book, 6.0).cover
+    project = validate_project({**book.to_dict(), "cover": cover.to_dict()}).require_project()
+    checks = {c.code for c in manual_checks(project, {"items": [], "proofs": None})}
+    assert "cover_thumbnail" in checks and "photo_content" not in checks
 
 
 # ------------------------------------------------------- whole audit and CLI

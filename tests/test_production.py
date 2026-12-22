@@ -7,6 +7,8 @@ import pytest
 
 from puzzlepress import load_project
 from puzzlepress.cover.build import build_cover, write_cover
+from puzzlepress.cover_template import apply_template
+from puzzlepress.cover_template_store import find_template
 from puzzlepress.editorial import (
     ReviewDocument,
     ReviewStatus,
@@ -206,6 +208,38 @@ def _publishing_demo(tmp_path):
     _, assessment = _state(source, output)
     rebuild(project, source, output, PAPERBACK_LETTER, tuple(s.action for s in assessment.steps))
     return source, output
+
+
+def _unbuilt(tmp_path, data):
+    """The overview's items for a book whose files were never built."""
+    source = tmp_path / "book"
+    source.mkdir()
+    project = _save(source, data)
+    return {i["code"]: i for i in overview(project, source, tmp_path / "out")["items"]}
+
+
+def test_a_photograph_nobody_measured_is_not_called_too_small(tmp_path):
+    source, output = cover_project(tmp_path, build_interior=False)
+    items = overview(load_project(source).project, source, output)["items"]
+    item = next(i for i in items if i["code"] == "photo_quality")
+    assert item["status"] == "blocking" and item["blocks_export"]
+    assert item["detail"] == "Not measured yet: the cover is not built."
+    assert item["action"] == "Build the cover in Cover."
+
+
+def test_a_cover_without_photographs_has_no_photo_quality_to_judge(tmp_path):
+    book = small_book()
+    cover = apply_template(find_template(None, "classic-puzzle-collection"), book, 6.0).cover
+    item = _unbuilt(tmp_path, {**book.to_dict(), "cover": cover.to_dict()})["photo_quality"]
+    assert item["status"] == "not_applicable" and not item["blocks_export"]
+    assert item["detail"] == "The cover prints no photograph."
+
+
+def test_confirmations_wait_for_the_publishing_details(tmp_path):
+    # "0 of 0 confirmed" told an author who had entered nothing that nothing was left.
+    item = _unbuilt(tmp_path, small_book().to_dict())["rights"]
+    assert item["detail"] == "Nothing to confirm yet: the publishing details are not entered."
+    assert item["action"] == "Enter the publishing details in Publishing first."
 
 
 def test_overview_keeps_engine_checks_human_decisions_and_external_steps_apart(tmp_path):
