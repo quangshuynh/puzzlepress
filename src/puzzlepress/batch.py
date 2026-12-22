@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from itertools import combinations
 
 from .cancellation import checkpoint
-from .content import PIPELINE_VERSION, QualityConfig, WordSearchContent
+from .content import PIPELINE_VERSION, PuzzleDefinition, QualityConfig, WordSearchContent
 from .content_validation import validate_word_search_content
 from .errors import ProjectError, ValidationIssue
 from .identity import build_identity
@@ -51,6 +51,19 @@ class PuzzleResult:
     errors: tuple[ValidationIssue, ...] = ()
     failure_stats: GenerationStats | None = None
 
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "theme": self.theme,
+            "difficulty": self.difficulty,
+            "seed": str(self.seed),
+            "errors": [asdict(error) for error in self.errors],
+            "failure_stats": asdict(self.failure_stats) if self.failure_stats else None,
+            "quality": asdict(self.quality) if self.quality else None,
+            "puzzle": _puzzle_dict(self.puzzle) if self.puzzle else None,
+        }
+
 
 @dataclass(frozen=True)
 class BatchReport:
@@ -77,20 +90,7 @@ class BatchReport:
             "success": self.success,
             "clean": self.clean,
             "quality_config": asdict(self.quality_config),
-            "puzzles": [
-                {
-                    "id": result.id,
-                    "title": result.title,
-                    "theme": result.theme,
-                    "difficulty": result.difficulty,
-                    "seed": str(result.seed),
-                    "errors": [asdict(error) for error in result.errors],
-                    "failure_stats": asdict(result.failure_stats) if result.failure_stats else None,
-                    "quality": asdict(result.quality) if result.quality else None,
-                    "puzzle": _puzzle_dict(result.puzzle) if result.puzzle else None,
-                }
-                for result in self.puzzles
-            ],
+            "puzzles": [result.to_dict() for result in self.puzzles],
             "reuse": [asdict(reuse) for reuse in self.content.reuse],
             "similarities": [asdict(similarity) for similarity in self.content.similarities],
             "findings": [asdict(finding) for finding in self.findings],
@@ -226,6 +226,60 @@ def _analyze_content(
     return ContentAnalysis(reuse, tuple(similarities), tuple(findings))
 
 
+def generate_puzzle(
+    project: Project, definition: PuzzleDefinition
+) -> tuple[PuzzleResult, tuple[QualityFinding, ...]]:
+    """One puzzle of a valid project as its batch makes it, and what its grid check found."""
+    content = project.word_search
+    assert content is not None
+    seed = derive_puzzle_seed(project.build.seed, definition.id, definition.variant)
+
+    def result(
+        puzzle: WordSearch | None = None,
+        quality: PuzzleQuality | None = None,
+        errors: tuple[ValidationIssue, ...] = (),
+        stats: GenerationStats | None = None,
+    ) -> PuzzleResult:
+        d = definition
+        return PuzzleResult(
+            d.id, d.title, d.theme, d.difficulty, seed, puzzle, quality, errors, stats
+        )
+
+    try:
+        puzzle = generate_word_search(
+            content.entries_for(definition), content.config_for(definition), seed
+        )
+    except WordSearchError as error:
+        return result(errors=error.issues, stats=error.stats), ()
+    verification = verify_word_search(puzzle)
+    if not verification.valid:
+        raise RuntimeError(f"Generated puzzle failed verification: {verification.issues!r}")
+    quality = analyze_word_search(puzzle, content.quality.prohibited_words)
+    findings: list[QualityFinding] = []
+    for code, scan in (
+        ("accidental_target", quality.accidental_targets),
+        ("prohibited_word", quality.prohibited),
+    ):
+        if scan.occurrences:
+            findings.append(
+                QualityFinding(
+                    code,
+                    "Grid contains flagged word occurrences; inspect coordinates.",
+                    (definition.id,),
+                    tuple(sorted({o.word for o in scan.occurrences})),
+                )
+            )
+        if scan.truncated:
+            findings.append(
+                QualityFinding(
+                    "scan_truncated",
+                    f"{code} scan reached its report limit; screening is incomplete.",
+                    (definition.id,),
+                )
+            )
+    return result(puzzle, quality), tuple(findings)
+
+
 def generate_batch(project: Project) -> BatchReport:
     """Generate every definition (see content.MAX_*); keep successes and expected failures.
 
@@ -244,63 +298,11 @@ def generate_batch(project: Project) -> BatchReport:
     generated: dict[str, WordSearch] = {}
     for index, definition in enumerate(content.puzzles):
         checkpoint("generate_puzzles", index, len(content.puzzles))
-        seed = derive_puzzle_seed(project.build.seed, definition.id, definition.variant)
-        try:
-            puzzle = generate_word_search(
-                content.entries_for(definition), content.config_for(definition), seed
-            )
-        except WordSearchError as error:
-            results.append(
-                PuzzleResult(
-                    definition.id,
-                    definition.title,
-                    definition.theme,
-                    definition.difficulty,
-                    seed,
-                    None,
-                    None,
-                    error.issues,
-                    error.stats,
-                )
-            )
-            continue
-        verification = verify_word_search(puzzle)
-        if not verification.valid:
-            raise RuntimeError(f"Generated puzzle failed verification: {verification.issues!r}")
-        quality = analyze_word_search(puzzle, content.quality.prohibited_words)
-        generated[definition.id] = puzzle
-        results.append(
-            PuzzleResult(
-                definition.id,
-                definition.title,
-                definition.theme,
-                definition.difficulty,
-                seed,
-                puzzle,
-                quality,
-            )
-        )
-        for code, scan in (
-            ("accidental_target", quality.accidental_targets),
-            ("prohibited_word", quality.prohibited),
-        ):
-            if scan.occurrences:
-                findings.append(
-                    QualityFinding(
-                        code,
-                        "Grid contains flagged word occurrences; inspect coordinates.",
-                        (definition.id,),
-                        tuple(sorted({o.word for o in scan.occurrences})),
-                    )
-                )
-            if scan.truncated:
-                findings.append(
-                    QualityFinding(
-                        "scan_truncated",
-                        f"{code} scan reached its report limit; screening is incomplete.",
-                        (definition.id,),
-                    )
-                )
+        result, own = generate_puzzle(project, definition)
+        results.append(result)
+        findings += own
+        if result.puzzle is not None:
+            generated[definition.id] = result.puzzle
     analysis = _analyze_content(content, generated)
     return BatchReport(
         build_identity(project),

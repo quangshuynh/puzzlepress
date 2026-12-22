@@ -33,6 +33,7 @@ from .printing import PrintService
 from .producing import ProducingService
 from .production import ProductionService
 from .publishing import PublishingService
+from .redrawing import RedrawService
 from .reviewing import ReviewService
 from .service import ProjectStore, StudioError, StudioService, issue_dicts, project_detail
 from .templating import TemplateService
@@ -52,6 +53,11 @@ class DraftRequest(BaseModel):
 
 class SaveRequest(DraftRequest):
     revision: str
+
+
+class RedrawRequest(DraftRequest):
+    puzzle: str
+    variant: int
 
 
 class BuildRequest(BaseModel):
@@ -241,6 +247,7 @@ def create_app(
     coloring = ColoringService(service)
     preparation = PreparationService(service, coloring)
     reviews = ReviewService(service)
+    redrawing = RedrawService(service)
     production = ProductionService(service)
     auditing = AuditService(service, production)
     creating = CreationService(service)
@@ -354,6 +361,14 @@ def create_app(
     @app.post("/api/projects/{key}/draft/preview")
     def preview_draft(key: str, body: DraftRequest) -> dict[str, object]:
         return service.generate_project(drafts.validate(key, body.source))
+
+    @app.post("/api/projects/{key}/draft/redraw")
+    def redraw_puzzle(key: str, body: RedrawRequest) -> dict[str, object]:
+        return redrawing.compare(key, body.source, body.puzzle, body.variant)
+
+    @app.post("/api/projects/{key}/draft/redraw-others")
+    def redraw_unapproved(key: str, body: DraftRequest) -> dict[str, object]:
+        return redrawing.others(key, body.source)
 
     @app.post("/api/projects/{key}/draft/plan")
     def plan_draft(key: str, body: DraftRequest) -> dict[str, object]:

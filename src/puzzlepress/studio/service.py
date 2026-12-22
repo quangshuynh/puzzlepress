@@ -11,7 +11,7 @@ from threading import Lock
 from typing import Any
 
 from puzzlepress import __version__
-from puzzlepress.batch import generate_batch
+from puzzlepress.batch import PuzzleResult, generate_batch
 from puzzlepress.engines.kind import LABELS
 from puzzlepress.engines.registry import engine_for
 from puzzlepress.errors import ProjectError, ValidationIssue
@@ -227,26 +227,32 @@ class StudioService:
             if project.word_search is None:
                 raise StudioError(422, "no_puzzles", "This project has no word-search definitions.")
             report = generate_batch(project)
-            verification: dict[str, object] = {}
-            for result in report.puzzles:
-                if result.puzzle is None:
-                    verification[result.id] = None
-                else:
-                    checked = verify_word_search(result.puzzle)
-                    verification[result.id] = {"valid": checked.valid, **asdict(checked)}
             # Keep the CLI report intact; add independently verified web presentation data.
             return {
                 "report": report.to_dict(),
-                "verification": verification,
+                "verification": {result.id: verified(result) for result in report.puzzles},
                 "solution_cells": {
-                    result.id: {
-                        placement.target_id: [asdict(cell) for cell in placement.coordinates]
-                        for placement in result.puzzle.solution.placements
-                    }
-                    for result in report.puzzles
-                    if result.puzzle
+                    result.id: solution_cells(result) for result in report.puzzles if result.puzzle
                 },
             }
+
+
+def verified(result: PuzzleResult) -> dict[str, object] | None:
+    """What the independent verifier says about a generated puzzle; None without a grid."""
+    if result.puzzle is None:
+        return None
+    checked = verify_word_search(result.puzzle)
+    return {"valid": checked.valid, **asdict(checked)}
+
+
+def solution_cells(result: PuzzleResult) -> dict[str, object]:
+    """The cells of every listed word, by word ID."""
+    if result.puzzle is None:
+        return {}
+    return {
+        placement.target_id: [asdict(cell) for cell in placement.coordinates]
+        for placement in result.puzzle.solution.placements
+    }
 
 
 def coloring_page_geometry(project: Project, page_count: int = 0) -> dict[str, object]:
