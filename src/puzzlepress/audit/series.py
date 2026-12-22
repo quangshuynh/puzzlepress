@@ -66,6 +66,13 @@ def _duplicate_recommendations(
     return found
 
 
+def _margins(project: Project) -> str:
+    margins = project.printing.margins if project.printing else None
+    if margins is None:
+        return "the profile's own"
+    return ", ".join(f"{side} {value:g} in" for side, value in margins.to_dict().items())
+
+
 def _settings(project: Project) -> dict[str, str]:
     composition = project.composition
     style = project.interior
@@ -74,6 +81,7 @@ def _settings(project: Project) -> dict[str, str]:
         "imprint": project.book.imprint or "(none)",
         "language": project.book.language,
         "print profile": (project.printing.profile if project.printing else None) or "default",
+        "page margins": _margins(project),
         "solutions per page": str(composition.solutions.per_page) if composition else "-",
         "puzzle layout": composition.puzzle_layout.value if composition else "-",
         "interior style": "none"

@@ -62,9 +62,9 @@ def print_problems(report: "QualityReport") -> None:
 
 def run_quality(args: argparse.Namespace) -> int:
     """Exit 0 when the report has no errors, 1 otherwise."""
-    from .interior import DEFAULT_PROFILE, InteriorError
+    from .interior import InteriorError
     from .interior.build import check_output_directory
-    from .interior.spec import PROFILES
+    from .interior.spec import book_spec
     from .preflight import read_interior_artifacts
     from .preflight.context import built_profile, parse_manifest
     from .production.quality import check_interior, write_report
@@ -90,8 +90,7 @@ def run_quality(args: argparse.Namespace) -> int:
         )
         return 1
     manifest = parse_manifest(artifacts.manifest)[0] if artifacts.manifest else None
-    authored = loaded.project.printing.profile if loaded.project.printing else None
-    spec = PROFILES[built_profile(artifacts.manifest) or authored or DEFAULT_PROFILE]
+    spec = book_spec(loaded.project.printing, built_profile(artifacts.manifest))
     identity = manifest["interior_identity"] if manifest else None
     report = check_interior(
         loaded.project,

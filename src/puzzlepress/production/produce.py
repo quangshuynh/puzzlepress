@@ -349,15 +349,9 @@ def produce(
     from ..cover.preflight import preflight_cover
     from ..cover.preflight import report_bytes as cover_report_bytes
     from ..duplicates import Thresholds, compare_inventories, report_json, report_markdown
-    from ..interior import (
-        DEFAULT_PROFILE,
-        InteriorError,
-        LayoutIssue,
-        build_interior,
-        print_profile,
-        write_interior,
-    )
+    from ..interior import build_interior, write_interior
     from ..interior.build import write_preflight_report
+    from ..interior.spec import requested_spec
     from ..inventory import inventory_from_project, load_inventory
     from ..photo_manifest import check_photos, load_manifest
     from ..preflight import preflight_interior, read_interior_artifacts, report_bytes
@@ -414,18 +408,7 @@ def produce(
         directory.mkdir(exist_ok=True)
         _owned(directory, project.book.id)
 
-        from ..print_config import ProfileConflict, chosen_profile
-
-        try:
-            chosen = chosen_profile(project.printing, profile)
-        except ProfileConflict as conflict:
-            raise InteriorError(
-                "print_spec",
-                (LayoutIssue("profile_conflict", str(conflict), region="print.profile"),),
-            ) from conflict
-        spec = print_profile(chosen or DEFAULT_PROFILE)
-        if isinstance(spec, LayoutIssue):
-            raise InteriorError("print_spec", (spec,))
+        spec = requested_spec(project.printing, profile)
         step("interior")
         build = build_interior(project, spec, source)
         written = write_interior(build, directory, source)

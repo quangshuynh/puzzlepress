@@ -217,30 +217,14 @@ def _run(
     from ..cover.issues import CoverError
     from ..cover.preflight import preflight_cover
     from ..cover.preflight import report_bytes as cover_report_bytes
-    from ..interior import (
-        DEFAULT_PROFILE,
-        InteriorError,
-        LayoutIssue,
-        build_interior,
-        print_profile,
-        write_interior,
-    )
+    from ..interior import build_interior, write_interior
     from ..interior.build import write_preflight_report
+    from ..interior.spec import requested_spec
     from ..preflight import preflight_interior, read_interior_artifacts, report_bytes
-    from ..print_config import ProfileConflict, chosen_profile
     from .quality import check_interior, write_report
 
     project, source = loaded.project, loaded.source_path.parent
-    try:
-        chosen = chosen_profile(project.printing, profile)
-    except ProfileConflict as conflict:
-        raise InteriorError(
-            "print_spec",
-            (LayoutIssue("profile_conflict", str(conflict), region="print.profile"),),
-        ) from conflict
-    spec = print_profile(chosen or DEFAULT_PROFILE)
-    if isinstance(spec, LayoutIssue):
-        raise InteriorError("print_spec", (spec,))
+    spec = requested_spec(project.printing, profile)
     step("interior")
     build = build_interior(project, spec, source)
     write_interior(build, staging, source)

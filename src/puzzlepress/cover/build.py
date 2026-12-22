@@ -38,7 +38,7 @@ from ..interior.build import (
     toolchain,
 )
 from ..interior.issues import InteriorError, LayoutIssue
-from ..interior.spec import KDP_COVER, PROFILES, Paper, to_inches
+from ..interior.spec import KDP_COVER, PROFILES, Paper, book_spec, to_inches
 from ..models import Project
 from ..preflight.context import parse_manifest, read_interior_artifacts
 from . import geometry as geometry_module
@@ -129,9 +129,10 @@ def read_interior_facts(
         raise _interior_error("interior_mismatch", "interior.json's identity does not recompute.")
     recorded = manifest["print_profile"]
     assert isinstance(recorded, dict)
-    spec = PROFILES.get(str(recorded.get("profile_id")))
-    if spec is None:
+    profile = str(recorded.get("profile_id"))
+    if profile not in PROFILES:
         raise _interior_error("interior_invalid", "The interior's print profile is unknown.")
+    spec = book_spec(project.printing, profile)
     stale: str | None = None
     style = style_currency(manifest, project)
     if manifest["identity"] != build_identity(project):

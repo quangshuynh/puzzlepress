@@ -264,6 +264,17 @@ def _source_current(r: PreflightRule, ctx: Context) -> Check:
     return Check(note="Manifest identity and style equal the current source.")
 
 
+def _margin_text(margins: object) -> str:
+    """Inside / outside / top / bottom in inches, as the author writes them."""
+    if not isinstance(margins, dict):
+        return "unknown"
+    sides = (margins.get(side) for side in ("inside", "outside", "top", "bottom"))
+    return (
+        " / ".join(f"{to_inches(v):g}" if isinstance(v, int | float) else "?" for v in sides)
+        + " in"
+    )
+
+
 @rule(
     "print_profile_current",
     Scope.STRUCTURAL,
@@ -289,6 +300,22 @@ def _profile_current(r: PreflightRule, ctx: Context) -> Check:
             )
         )
     current = json.loads(json.dumps(ctx.spec.to_dict()))
+    if profile != current and {**profile, "margins": current["margins"]} == current:
+        return Check(
+            (
+                _finding(
+                    r,
+                    "The book's margins changed after this interior was built.",
+                    region="print_profile.margins",
+                    measure=Measure(
+                        _margin_text(profile["margins"]),
+                        _margin_text(current["margins"]),
+                        None,
+                        "equal",
+                    ),
+                ),
+            )
+        )
     if profile != current:
         return Check(
             (

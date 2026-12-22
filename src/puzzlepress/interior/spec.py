@@ -4,11 +4,17 @@ All physical values are PDF points (1 inch = 72 points), converted once here.
 Semantic composition never contains these values; renderers receive them separately.
 """
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from enum import StrEnum
 
-from ..print_config import unknown_profile
-from .issues import LayoutIssue
+from ..print_config import (
+    PrintSettings,
+    ProfileConflict,
+    chosen_profile,
+    profile_margins,
+    unknown_profile,
+)
+from .issues import InteriorError, LayoutIssue
 
 POINTS_PER_INCH = 72
 # Geometric comparisons tolerate float rounding well below any printable distance.
@@ -276,11 +282,13 @@ SUPPORTED_TRIMS = tuple(
     for trim in sorted(KDP.standard_trims, key=lambda trim: trim.name != DEFAULT_TRIM)
 )
 
-# Fixed, explicit margins. The 0.75 in inside margin meets KDP gutters up to 700
-# pages; it is validated against the final page count, never enlarged.
-_LETTER_MARGINS = Margins(
-    inside=inches(0.75), outside=inches(0.5), top=inches(0.625), bottom=inches(0.625)
-)
+
+def _margins(trim: TrimSize) -> Margins:
+    """The profile's own margins; a book may set others (`book_spec`)."""
+    own = profile_margins(f"paperback-{trim.name}")
+    return Margins(**{side: inches(value) for side, value in own.items()})
+
+
 # Version 2 states ink and paper explicitly (version 1 left paper unmodeled). The
 # page layout is unchanged; paper matters to the cover's spine width.
 PAPERBACK_LETTER = PrintSpecification(
@@ -288,7 +296,7 @@ PAPERBACK_LETTER = PrintSpecification(
     profile_version=2,
     description="8.5 x 11 in paperback interior, black ink on white paper, no bleed",
     trim=SUPPORTED_TRIMS[0],
-    margins=_LETTER_MARGINS,
+    margins=_margins(SUPPORTED_TRIMS[0]),
     ink=Ink.BLACK,
     paper=Paper.WHITE,
 )
@@ -297,7 +305,7 @@ PAPERBACK_LETTER_CREAM = PrintSpecification(
     profile_version=1,
     description="8.5 x 11 in paperback interior, black ink on cream paper, no bleed",
     trim=SUPPORTED_TRIMS[0],
-    margins=_LETTER_MARGINS,
+    margins=_margins(SUPPORTED_TRIMS[0]),
     ink=Ink.BLACK,
     paper=Paper.CREAM,
 )
@@ -319,18 +327,6 @@ def _profile(
         paper=paper,
         bleed=bleed,
     )
-
-
-# The same 0.75 in gutter (KDP's minimum up to 700 pages) and 0.5 in outside margin as
-# 8.5 x 11; the smaller sizes have 0.5 in top and bottom so pages keep usable height.
-_SMALL_MARGINS = Margins(
-    inside=inches(0.75), outside=inches(0.5), top=inches(0.5), bottom=inches(0.5)
-)
-
-
-def _margins(trim: TrimSize) -> Margins:
-    small = trim.width < inches(8) or trim.height < inches(8)
-    return _SMALL_MARGINS if small else _LETTER_MARGINS
 
 
 _ADDED = tuple(
@@ -364,6 +360,39 @@ def print_profile(profile_id: str) -> PrintSpecification | LayoutIssue:
             region="print.profile",
         )
     return spec
+
+
+def book_spec(printing: PrintSettings | None, profile: str | None = None) -> PrintSpecification:
+    """The specification a book's pages are laid out with.
+
+    `profile` is the built-in profile asked for or last built with; without it the
+    book's own applies, else the default. The book's margins belong to its own profile
+    and are applied to no other.
+    """
+    own = printing.profile if printing else None
+    spec = PROFILES[profile or own or DEFAULT_PROFILE]
+    if printing is None or printing.margins is None or spec.profile_id != own:
+        return spec
+    # Rounded as trims are, so 0.7 in is recorded as 50.4 pt and not 50.39999999999999.
+    chosen = {side: round(inches(v), 4) for side, v in printing.margins.to_dict().items()}
+    return replace(spec, margins=replace(spec.margins, **chosen))
+
+
+def requested_spec(printing: PrintSettings | None, requested: str | None) -> PrintSpecification:
+    """The specification of a build that may name a profile.
+
+    Raises InteriorError(stage 'print_spec') for an unknown profile and for one that
+    differs from the book's own.
+    """
+    try:
+        chosen = chosen_profile(printing, requested)
+    except ProfileConflict as conflict:
+        issue = LayoutIssue("profile_conflict", str(conflict), region="print.profile")
+        raise InteriorError("print_spec", (issue,)) from conflict
+    spec = print_profile(chosen or DEFAULT_PROFILE)
+    if isinstance(spec, LayoutIssue):
+        raise InteriorError("print_spec", (spec,))
+    return book_spec(printing, spec.profile_id)
 
 
 def validate_print_spec(spec: PrintSpecification) -> tuple[LayoutIssue, ...]:

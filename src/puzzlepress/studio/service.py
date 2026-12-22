@@ -276,16 +276,14 @@ def coloring_page_geometry(project: Project, page_count: int = 0) -> dict[str, o
     its page previews. Without bleed the media box is the trim. Python's layout
     geometry; the browser only draws it."""
     from puzzlepress.coloring_config import Border
-    from puzzlepress.interior import DEFAULT_PROFILE, print_profile
     from puzzlepress.interior.coloring import art_box, fill_box
     from puzzlepress.interior.engine import FOLIO_BAND
     from puzzlepress.interior.geometry import page_frame
     from puzzlepress.interior.model import Box
-    from puzzlepress.interior.spec import KDP, PrintSpecification
+    from puzzlepress.interior.spec import KDP, book_spec
     from puzzlepress.preflight.rules import kdp_safe_area
 
-    spec = print_profile(project.printing.profile if project.printing else DEFAULT_PROFILE)
-    assert isinstance(spec, PrintSpecification)
+    spec = book_spec(project.printing)
     border = project.coloring.layout.border if project.coloring else Border.NONE
 
     def box(value: Box) -> dict[str, float]:
@@ -360,7 +358,6 @@ def coloring_placements(project: Project, content: object, plan: object) -> dict
     printed."""
     from puzzlepress.coloring.content import ColoringContent
     from puzzlepress.coloring_config import CENTRED, Border, Fit
-    from puzzlepress.interior import DEFAULT_PROFILE, print_profile
     from puzzlepress.interior.coloring import (
         art_box,
         fill_box,
@@ -370,15 +367,13 @@ def coloring_placements(project: Project, content: object, plan: object) -> dict
     from puzzlepress.interior.engine import FOLIO_BAND
     from puzzlepress.interior.geometry import page_frame
     from puzzlepress.interior.model import Box, ImageBlock, ImageEncoding
-    from puzzlepress.interior.spec import PrintSpecification
+    from puzzlepress.interior.spec import book_spec
     from puzzlepress.preflight.rules import kdp_safe_area
     from puzzlepress.publication import PageKind, PublicationPlan
 
     if not isinstance(content, ColoringContent) or not isinstance(plan, PublicationPlan):
         return {}
-    profile = project.printing.profile if project.printing else DEFAULT_PROFILE
-    spec = print_profile(profile)
-    assert isinstance(spec, PrintSpecification)
+    spec = book_spec(project.printing)
     book = project.coloring
     border = book.layout.border if book else Border.NONE
     placements = book.placements if book else {}

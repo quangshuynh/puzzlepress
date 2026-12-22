@@ -12,9 +12,9 @@ import hashlib
 from collections import OrderedDict
 from pathlib import Path
 
-from puzzlepress.interior import DEFAULT_PROFILE, InteriorError
+from puzzlepress.interior import InteriorError
 from puzzlepress.interior.build import check_output_directory
-from puzzlepress.interior.spec import PROFILES
+from puzzlepress.interior.spec import book_spec
 from puzzlepress.models import Project
 from puzzlepress.preflight import read_interior_artifacts
 from puzzlepress.preflight.context import built_profile
@@ -112,7 +112,7 @@ class ProductionService:
             profile = (project.printing.profile if project.printing else None) or built_profile(
                 read_interior_artifacts(directory).manifest
             )
-            spec = PROFILES[profile or DEFAULT_PROFILE]
+            spec = book_spec(project.printing, profile)
 
             def unchanged() -> None:
                 if self.store.snapshot(key)[1] != revision:

@@ -203,29 +203,13 @@ def _print_coloring_plan(plan: PublicationPlan) -> None:
 
 def run_build_command(args: argparse.Namespace) -> int:
     # Imported here so read-only commands never load the PDF toolchain.
-    from .interior import (
-        DEFAULT_PROFILE,
-        InteriorError,
-        LayoutIssue,
-        build_interior,
-        print_profile,
-        write_interior,
-    )
-    from .print_config import ProfileConflict, chosen_profile
+    from .interior import InteriorError, build_interior, write_interior
+    from .interior.spec import requested_spec, to_inches
     from .production.quality import check_interior, write_report
 
     loaded = load_project(args.project)
     try:
-        try:
-            chosen = chosen_profile(loaded.project.printing, args.profile)
-        except ProfileConflict as conflict:
-            raise InteriorError(
-                "print_spec",
-                (LayoutIssue("profile_conflict", str(conflict), region="print.profile"),),
-            ) from conflict
-        spec = print_profile(chosen or DEFAULT_PROFILE)
-        if isinstance(spec, LayoutIssue):
-            raise InteriorError("print_spec", (spec,))
+        spec = requested_spec(loaded.project.printing, args.profile)
         build = build_interior(loaded.project, spec, loaded.source_path.parent)
         output = Path(args.output) if args.output else loaded.output_directory
         written = write_interior(build, output, loaded.source_path.parent)
@@ -287,6 +271,10 @@ def run_build_command(args: argparse.Namespace) -> int:
             f"{spec.ink.value} ink on {spec.paper.value} paper | "
             f"profile {spec.profile_id} v{spec.profile_version}"
         )
+        if loaded.project.printing is not None and loaded.project.printing.margins is not None:
+            m = spec.margins
+            sides = (f"{to_inches(side):g}" for side in (m.inside, m.outside, m.top, m.bottom))
+            print(f"Page margins {' / '.join(sides)} in (inside / outside / top / bottom)")
         print(f"Interior identity: {manifest['interior_identity']}")
         print(f"PDF SHA-256: {hashlib.sha256(build.pdf).hexdigest()}")
         print("Layout validated; PDF reopened and structurally verified.")

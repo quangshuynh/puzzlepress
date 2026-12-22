@@ -81,7 +81,7 @@ physical enters the plan. Profiles are built in: a book names one in `print.prof
 | Ink and paper | black ink; white paper (default) or cream paper |
 | Trim | any size in the table below; media box = trim box |
 | Bleed | none, or full bleed for coloring books (below) |
-| Margins | inside 0.75 in, outside 0.5 in, top and bottom 0.625 in; top and bottom 0.5 in when the page is under 8 in wide or tall |
+| Margins | inside 0.75 in, outside 0.5 in, top and bottom 0.625 in; top and bottom 0.5 in when the page is under 8 in wide or tall. A book may [set its own](#margins) |
 | Live area | what the margins leave (7.25 x 9.75 in on 8.5 x 11), mirrored between recto and verso |
 | Ink | DeviceGray only, no transparency |
 | Folios | centered at the foot of the live area (`outside` also supported) |
@@ -118,6 +118,29 @@ and 8.25 x 6. A grid that fits a large page can be too small to read on a small 
 the build then fails with the measured letter size, and nothing is shrunk. The one
 page wider than it is tall (8.25 x 6) sets its answers side by side. Not offered:
 custom sizes, groundwood and color papers, hardcover.
+
+### Margins
+
+```yaml
+print:
+  profile: paperback-7x10
+  margins:          # optional; inches, up to 3 decimals
+    inside: 0.875   # the binding edge: left on right-hand pages, right on left-hand ones
+    outside: 0.5
+    top: 0.625
+    bottom: 0.75
+```
+
+A side that is not set keeps the profile's margin. Validation refuses a margin below
+KDP's smallest (`margin_too_small`: 0.25 in outside, top and bottom, 0.375 in with
+bleed, 0.375 in inside) and margins that leave less than 3 x 3 in for the page
+(`live_area_too_small`). The inside margin KDP needs grows with the page count (see
+KDP constraints), which is known only once the book is laid out: too narrow a gutter
+then stops the build with `gutter_too_small`. Nothing is widened for the author.
+
+Margins are part of the build identity and of the recorded print profile, so changing
+them makes the built interior, and the cover sized from it, out of date. A profile
+named with `--profile` for a book without a `print` section uses its own margins.
 
 ### Full bleed (coloring books, Interval 9)
 
@@ -204,8 +227,9 @@ Size, Bleed, and Margins"; "Paperback Manuscript File Requirements"):
 The full KDP rule set, its provenance and documented ambiguities (maximum page
 count, full embedding) are in [preflight](preflight.md).
 
-Physical page count equals the plan's logical page count. The gutter is fixed by
-the profile and validated against that count; it is never enlarged automatically.
+Physical page count equals the plan's logical page count. The gutter is the profile's
+or the book's own and is validated against that count; it is never enlarged
+automatically.
 
 ## Typography
 

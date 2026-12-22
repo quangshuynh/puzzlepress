@@ -28,7 +28,7 @@ from puzzlepress.interior.build import (
 )
 from puzzlepress.interior.design import resolve_design
 from puzzlepress.interior.model import Box, InteriorLayout
-from puzzlepress.interior.spec import PROFILES, PrintSpecification
+from puzzlepress.interior.spec import PROFILES, PrintSpecification, book_spec
 from puzzlepress.models import Project
 from puzzlepress.preflight import (
     InteriorArtifacts,
@@ -211,7 +211,7 @@ class PrintService:
             )
             if chosen is not None and chosen not in PROFILES:
                 raise StudioError(422, "unsupported_profile", "Unknown print profile.")
-            spec = PROFILES[chosen or DEFAULT_PROFILE]
+            spec = book_spec(project.printing, chosen)
             try:
                 build = build_interior(project, spec, source)
                 write_interior(build, directory, source)
@@ -241,8 +241,7 @@ class PrintService:
             pdf = self.pdf(key, pdf_digest)
             project, _, source, directory = self._locate(key)
             manifest = read_interior_artifacts(directory).manifest
-            authored = project.printing.profile if project.printing else None
-            spec = PROFILES[built_profile(manifest) or authored or DEFAULT_PROFILE]
+            spec = book_spec(project.printing, built_profile(manifest))
             self._check(project, source, directory, pdf, spec, None)
             return self._status(key)
 
@@ -293,7 +292,7 @@ class PrintService:
             profile = (project.printing.profile if project.printing else None) or built_profile(
                 read_interior_artifacts(directory).manifest
             )
-            spec = PROFILES[profile or DEFAULT_PROFILE]
+            spec = book_spec(project.printing, profile)
             identity = build_identity(project)
             publication = self._publications.get(identity)
             answers: dict[str, object] | None = None
