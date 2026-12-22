@@ -105,15 +105,19 @@
           "was": "5d937a58dccba1de3641a085cac7bcdfc472f6ca92c7928ef4a1bb6db2b73377"
         },
         "/books/composition-demo/produce/stdout_sha256": {
-          "now": "5220022b6fa3d35ec5c556a9754aead8b78dbc55558fb520afb99babd6a30b68",
+          "now": "bbb9472031a6d6c4594b90d07a4c496f949d58081b706476861e513101043b60",
           "was": "5933f8dbd677d1848bd4d3619c28e159a2d0a64f9442a3bde2ef19c21a3e3cd0"
+        },
+        "/books/composition-demo/produce_files/answer-key.md": {
+          "now": "be8b7c0019ceef86452dc6423c3828a1d92c625d392b4d83063533044f80fc89",
+          "was": null
         },
         "/books/composition-demo/produce_files/preflight.json": {
           "now": "fb0aa81f3119cc458e357fd0cb47ae11031c8db77a941e9245d7e95883b5a69c",
           "was": "5d937a58dccba1de3641a085cac7bcdfc472f6ca92c7928ef4a1bb6db2b73377"
         },
         "/books/composition-demo/produce_files/production.json": {
-          "now": "5a42864d7912e59109c0efb19335efca94a4fc126c549f05f191ce902bc10c81",
+          "now": "6ec6be061ccb7f625e5635ab4769aef29b0c92d584258bfc4234bc4263d44039",
           "was": "007936b3bcc5fbcdc0673a385a044cd9c4ed740643d4429ac080cecd77d501fc"
         },
         "/books/composition-demo/produce_files/publishing-validation.json": {
@@ -149,15 +153,19 @@
           "was": "1cd9e467445322195a7aca0aef9e699905b354800d87b6f9ecf3c038f0fb9753"
         },
         "/books/cover-demo/produce/stdout_sha256": {
-          "now": "93d4bc9b8b7480f1225d787eb83e54e2e2c0c41f7b9c79c8a484c282e4d1872a",
+          "now": "3ed00d4006753aa48959291c90c1a76111874fbe2e944b2bbb6f502cb815a064",
           "was": "8cc2870c82d9255476d96cf44b33abb2d5b19bbd20e15663a3330016028262d0"
+        },
+        "/books/cover-demo/produce_files/answer-key.md": {
+          "now": "03824d5d35e42abd8f4ea5cb0bbedca9855c30cdb87055fb776aabae1fe0c92f",
+          "was": null
         },
         "/books/cover-demo/produce_files/preflight.json": {
           "now": "14635c16202c8b8c5c514fbda24c2c8ed0016cd2395ac7ae59ad736895df7dd5",
           "was": "1cd9e467445322195a7aca0aef9e699905b354800d87b6f9ecf3c038f0fb9753"
         },
         "/books/cover-demo/produce_files/production.json": {
-          "now": "528a3a7e24c5af6b823805868e08bd1ed001ebc809cd6c684ca586c00320ed37",
+          "now": "9e4182ce6cfdf95ab5fe81657c24494e1df923d1c24e946ef3973ea029f23ab5",
           "was": "3d659cea3a9c9aad64831dccacf41d2161ff366a7947d48c62669333e43ac012"
         },
         "/books/cover-demo/produce_files/publishing-validation.json": {
@@ -193,15 +201,19 @@
           "was": "26a6e70f522a312d4e0481864ca03871dbc0abf7f84826543c2c02a9db8aadef"
         },
         "/books/publishing-demo/produce/stdout_sha256": {
-          "now": "c1541a1a5b65d5d09aa31ecccec401136529bbc89b6d99c4a5e448fe02409edd",
+          "now": "49606210cd8c28641f7cd225a3519616d905f0bce817a2aae03bea51b6e43527",
           "was": "8b1a7e4534cab49cfa4c74af77834ece4f6b87d45a16a82b5cb0773e5fb77739"
+        },
+        "/books/publishing-demo/produce_files/answer-key.md": {
+          "now": "81db17e7b15a20995b970a3b61cff0ac83927abcbd35c61c0c18363391b402c6",
+          "was": null
         },
         "/books/publishing-demo/produce_files/preflight.json": {
           "now": "d7bdb787ec4f955ef9f64948f1b55ef64491673d1268f2cd0ac1e1a5b06d0b55",
           "was": "26a6e70f522a312d4e0481864ca03871dbc0abf7f84826543c2c02a9db8aadef"
         },
         "/books/publishing-demo/produce_files/production.json": {
-          "now": "af82c8ddf23582d100e7406d7efd80738775c93261991183e3407b77d9d89032",
+          "now": "9f66ef56cf63c2c014bceade6bee2e9f20144dbebdac011369de327027fd8e8f",
           "was": "46eb28ba6da10afe4c9ccb01d64da7283e795d0623558c73ebdee83ae2881ce6"
         },
         "/books/publishing-demo/produce_files/publishing-validation.json": {
@@ -241,15 +253,19 @@
           "was": "1c5a072a1b6d20b7aff3d58b6c7f865b65f8b12b63e6a918e7106ac36c067e42"
         },
         "/books/synthetic-production/produce/stdout_sha256": {
-          "now": "62fb74d4d9c9e7d124ae6da823eb73bde2d82968ff30c9b91fb07a1fc6af2f33",
+          "now": "d1d9d50f075e20bd5969416ba1417b890437967bb95a1028f4f57ed06e6244d8",
           "was": "e79d845a2cb7603261aab63229bf3e3c10188b2f97775a6ae0180243ab64d1b0"
+        },
+        "/books/synthetic-production/produce_files/answer-key.md": {
+          "now": "2a266d24a50e54d13b9d11f369f45cf7d3b4b47d52dfdc5771e5ff7e75824020",
+          "was": null
         },
         "/books/synthetic-production/produce_files/preflight.json": {
           "now": "5cdbf4e8a03ef53b2c2acb2305091f11fac6d0528ccd9b6acde2598c67f2a6f3",
           "was": "1c5a072a1b6d20b7aff3d58b6c7f865b65f8b12b63e6a918e7106ac36c067e42"
         },
         "/books/synthetic-production/produce_files/production.json": {
-          "now": "4aa74a142fe4a7e8c2bcd075dc38b7c5d597d389e47d5bf0b94b681b67e2e0c8",
+          "now": "f7e78d0375ea24600a98099d4477b29fe032814510c0e8547cfbd73f4fb7a441",
           "was": "73141a1c67c82dbb7c53a9fb5d461bd1d04cce0bcfb7bf8be31e6e738437c955"
         },
         "/books/synthetic-production/produce_files/publishing-validation.json": {
@@ -279,7 +295,7 @@
       },
       "from_baseline_version": 3,
       "id": "interval-12-quality-report",
-      "reason": "Interval 12: every build now judges the finished interior with checks that are independent of the engine and saves the result beside it. A release records what it was made from, so a later edit can be named. A batch finding says what to do, the advice about a missing author or a missing cover names the page where it is entered or designed, and the preflight's description of the maximum page count no longer lists four of the sixteen page sizes.",
+      "reason": "Interval 12: every build now judges the finished interior with checks that are independent of the engine and saves the result beside it. A release records what it was made from, so a later edit can be named. It also holds the answer key as a page to read. A batch finding says what to do, the advice about a missing author or a missing cover names the page where it is entered or designed, and the preflight's description of the maximum page count no longer lists four of the sixteen page sizes.",
       "report_changes": [
         "book build and book produce write quality-report.json and quality-report.md",
         "book build prints the verdict and the report's path",
@@ -292,7 +308,7 @@
       "toolchain": {
         "pypdfium2": "5.14.0"
       },
-      "unchanged": "Every PDF, build/interior/cover identity, manifest of an interior or cover, plan, batch and validation report, and every preflight finding. Publish and produce output differ only in those lines of advice and the new report."
+      "unchanged": "Every PDF, build/interior/cover identity, manifest of an interior or cover, plan, batch and validation report, and every preflight finding. Publish and produce output differ only in those lines of advice, the new report and the answer key."
     }
   ]
 }

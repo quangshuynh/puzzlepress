@@ -3,6 +3,7 @@
     book.yaml ──> interior.pdf/.json (puzzles + solutions) ──> preflight.json
               ──> cover.pdf/.json (when a cover is configured) ──> cover-preflight.json
     interior.pdf + source, read independently ──> quality-report.json/.md
+    the puzzles' own placements ──> answer-key.md
     previous book(s) ──> duplicate-report.json/.md
     photo manifest (optional) ──> photo-check.json
     all of the above + an independent answer-key read-back ──> publishing-validation.json/.md
@@ -61,6 +62,12 @@ MANUAL_REVIEW = (
         "inspect`; PuzzlePress never decides these for the author.",
     ),
 )
+# The same reviews for a book that prints no photograph.
+WITHOUT_PHOTOS = {
+    "cover_appearance": "Check text legibility and RGB-to-CMYK color in the proof.",
+    "rights_and_metadata": "Confirm your rights to the content, AI disclosure, ISBN and metadata "
+    "with `puzzlepress publish inspect`; PuzzlePress never decides these for the author.",
+}
 
 
 class ProductionError(ProjectError):
@@ -215,8 +222,11 @@ def classify(
     photos: object | None,
     answer_key: object | None,
     quality: QualityReport | None = None,
+    photographs: bool = True,
 ) -> Validation:
-    """Sort every check's outcome; `verified` names only properties that passed."""
+    """Sort every check's outcome; `verified` names only properties that passed.
+
+    `photographs`: whether the cover prints any, or there is no cover to tell by."""
     blocking: list[Item] = []
     warnings: list[Item] = []
     manual: list[Item] = []
@@ -248,7 +258,8 @@ def classify(
         if getattr(cover_report, "kdp_ready", False):
             verified.append(
                 "Cover: wrap dimensions, spine width from the built page count, safe areas, "
-                "barcode area, photo resolution, PDF structure under the modeled KDP rules."
+                f"barcode area, {'photo resolution, ' if photographs else ''}PDF structure under "
+                "the modeled KDP rules."
             )
     if answer_key is not None:
         if answer_key.complete:  # type: ignore[attr-defined]
@@ -303,7 +314,9 @@ def classify(
             for code, message in check.issues:
                 target = blocking if check.status == "error" else warnings
                 target.append(Item("photos", code, f"{check.entry.path}: {message}"))
-    manual += [Item("manual", code, message) for code, message in MANUAL_REVIEW]
+    for code, message in MANUAL_REVIEW:
+        without = None if photographs else WITHOUT_PHOTOS.get(code)
+        manual.append(Item("manual", code, without or message))
     return Validation(tuple(blocking), tuple(warnings), tuple(manual), tuple(verified))
 
 
@@ -351,6 +364,8 @@ def produce(
             progress(name)
 
     from ..answer_key import check_answer_key
+    from ..answers import answers_markdown
+    from ..batch import BatchReport
     from ..cover.build import build_cover, write_cover, write_cover_preflight
     from ..cover.issues import CoverError
     from ..cover.preflight import preflight_cover
@@ -427,6 +442,9 @@ def produce(
         write_preflight_report(report_bytes(interior.report), project.book.id, directory, source)
         step("answer_key")
         answer_key = check_answer_key(written.pdf)
+        assert isinstance(build.report, BatchReport)  # Coloring books returned above.
+        answers = answers_markdown(project, build.report, build.plan)
+        write_file(directory, "answer-key.md", answers.encode())
         step("quality")
         identity = str(build.manifest["interior_identity"])
         quality = check_interior(project, loaded.source_path, build.pdf, spec, identity, True)
@@ -475,6 +493,7 @@ def produce(
             photos,
             answer_key,
             quality,
+            project.cover is None or bool(project.cover.images()),
         )
         if cover_error:
             validation = Validation(

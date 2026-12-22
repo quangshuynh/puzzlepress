@@ -4,7 +4,10 @@ import json
 
 import pytest
 
+from puzzlepress import validate_project
 from puzzlepress.cli import main
+from puzzlepress.cover_template import apply_template
+from puzzlepress.cover_template_store import find_template
 from puzzlepress.production.produce import ProductionError, classify, produce
 from puzzlepress.yaml_io import dump_project
 from tests.cover_helpers import cover_project
@@ -51,6 +54,7 @@ def test_run_writes_every_artifact_and_is_reproducible(books) -> None:
         "production.json",
         "quality-report.json",
         "quality-report.md",
+        "answer-key.md",
     } <= names
     assert _files(first.directory) == _files(second.directory)
     manifest = json.loads((first.directory / "production.json").read_text(encoding="utf-8"))
@@ -143,3 +147,21 @@ def test_photo_manifest_is_checked_and_its_archive_protected(books) -> None:
     assert (result.directory / "photo-check.json").is_file()
     assert any(i.code == "image_too_small" for i in result.validation.blocking)
     assert sorted(p.name for p in archive.iterdir()) == ["shot.jpg"]
+
+
+def test_a_cover_without_photographs_is_not_asked_about_them(tmp_path) -> None:
+    project = demo_variant(lambda data: None, puzzles=16)
+    template = find_template(None, "classic-puzzle-collection")
+    cover = apply_template(template, project, 6.0).cover
+    data = {**project.to_dict(), "cover": cover.to_dict()}
+    source = tmp_path / "source"
+    source.mkdir()
+    (source / "book.yaml").write_text(
+        dump_project(validate_project(data).require_project()), encoding="utf-8"
+    )
+    result = produce(source, tmp_path / "run")
+    assert (result.directory / "cover.pdf").is_file()
+    said = [i.message for i in result.validation.manual] + list(result.validation.verified)
+    assert not [text for text in said if "photo" in text or "watermark" in text]
+    assert "Check text legibility and RGB-to-CMYK color in the proof." in said
+    assert any(text.startswith("Cover: wrap dimensions") for text in said)

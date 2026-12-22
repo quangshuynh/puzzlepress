@@ -70,7 +70,9 @@ puzzlepress book produce PROJECT --output DIR [--previous SOURCE ...]
 
 Writes to DIR: `interior.pdf` (puzzles and solutions), `interior.json`,
 `preflight.json`, `cover.pdf`/`cover.json`/`cover-preflight.json` (when a cover is
-configured), `duplicate-report.json`/`.md`, `photo-check.json` (with `--photos`),
+configured), `quality-report.json`/`.md` ([what a second PDF reader found](quality-report.md)),
+`answer-key.md` (row, column and direction of every word, puzzle by puzzle, also for a book
+that prints no solutions), `duplicate-report.json`/`.md`, `photo-check.json` (with `--photos`),
 `publishing-validation.json`/`.md` and `production.json` (inputs, toolchain, what the
 release was made from and every file's SHA-256). `source` holds a digest of the interior
 design, the cover and the publishing details, which the build identity leaves out, so a
@@ -89,7 +91,9 @@ Amazon.
 Determinism: no times are recorded and PDFs are rendered in ReportLab invariant
 mode, so the same source, seed and toolchain (engine, ReportLab, Pillow, fonts)
 give byte-identical files. A different toolchain version can change PDF bytes;
-`production.json` records it.
+`production.json` records it. Word-search pages are also compressed, so another zlib
+library can write the same pages as different bytes: Python 3.14 on Windows uses zlib-ng,
+Python 3.13 the classic zlib. Compare digests between machines with the same Python version.
 
 ### Coloring books
 
