@@ -76,6 +76,16 @@ def test_content_inside_the_books_own_margin_is_only_a_warning():
     )
 
 
+def test_a_letter_that_leans_out_of_its_line_is_no_margin_problem():
+    # The foot of a bold J reaches left of where its line begins.
+    def mutate(data):
+        data["word_search"]["puzzles"][0]["title"] = "Jobs for the Jobbing Printer"
+        data["interior"]["puzzle_pages"].update(header_align="left", title_size=30)
+
+    project = changed(small_book(), mutate)
+    assert problems(quality(interior(project), project), "margins") == []
+
+
 # ---------------------------------------------------------------- what shows
 
 

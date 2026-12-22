@@ -12,6 +12,7 @@ from .puzzle_checks import joined
 from .reader import Rect, Shape
 
 ONE_PIXEL = 1.0  # Points: what the 144 DPI render can shift an edge by, twice over.
+OVERHANG = 3.0  # Points: how far a large letter may lean out of its line, as the foot of a J does.
 TOUCH = 0.5  # Points of shared ink, both ways, before two things count as overlapping.
 THIN = 1.5  # Points: a filled area this thin reads as a line.
 LIGHTEST = 0.10  # The share of black KDP suggests as a minimum for gray areas.
@@ -58,7 +59,7 @@ def margins(e: Evidence) -> Finding:
                 book = f" in a book of {count} pages" if side == "binding" else ""
                 message = f"{at}. KDP asks for at least {to_inches(required):g} in{book}."
                 problems.append(Problem(message, REBUILD, page=number))
-            elif distance < chosen - ONE_PIXEL:
+            elif distance < chosen - OVERHANG:
                 message = f"{at}, inside this book's margin of {to_inches(chosen):g} in."
                 problems.append(Problem(message, REBUILD, Severity.WARNING, page=number))
     measured = ", ".join(
