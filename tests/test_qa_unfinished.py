@@ -41,6 +41,19 @@ def test_the_puzzle_every_new_book_starts_with_is_an_error(tmp_path):
     ]
 
 
+def test_a_puzzle_still_called_what_studio_called_it_is_a_warning():
+    project = changed(
+        small_book(),
+        lambda data: data["word_search"]["puzzles"][1].update(title="New puzzle"),
+    )
+    (problem,) = unfinished(project).problems
+    assert (problem.message, problem.severity, problem.puzzle) == (
+        "Puzzle 2 has the title every added puzzle starts with, “New puzzle”.",
+        Severity.WARNING,
+        "p2",
+    )
+
+
 @pytest.mark.parametrize(
     ("notice", "said"),
     [

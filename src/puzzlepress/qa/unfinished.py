@@ -24,6 +24,7 @@ LEFTOVER = re.compile(
 )
 NOTE = re.compile(r"\b(?:TODO|FIXME|TB[ACD])\b")  # Capitals only: "todo" is a Spanish word.
 FINISH = "Write the final text (Settings, Puzzles or Book page), or remove it."
+ADDED = "New puzzle"  # The title Studio gives a puzzle until its author names it.
 
 
 def unfinished_text(e: Evidence) -> Finding:
@@ -48,4 +49,16 @@ def unfinished_text(e: Evidence) -> Finding:
                     page.printed.number,
                     puzzle,
                 )
-    return Finding("No starter or placeholder text is left.", list(problems.values()))
+    unnamed = [
+        Problem(
+            f"Puzzle {item.puzzle.ordinal} has the title every added puzzle starts with, "
+            f"{quoted(ADDED)}.",
+            "Give the puzzle a title of its own (Puzzles page).",
+            Severity.WARNING,
+            item.page.printed.number if item.page else None,
+            item.puzzle.id,
+        )
+        for item in e.puzzles
+        if item.puzzle.title.strip() == ADDED
+    ]
+    return Finding("No starter or placeholder text is left.", [*problems.values(), *unnamed])
