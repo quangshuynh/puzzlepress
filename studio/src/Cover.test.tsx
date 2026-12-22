@@ -113,6 +113,34 @@ test('previews the real draft PDF in three regions with Python facts', async () 
   expect(drafts(calls)).toHaveLength(1);
 });
 
+test('the size of the book text is a percentage of the preset, and 100% is the preset', async () => {
+  const calls = setup();
+  await screen.findByRole('img', { name: /Draft cover/ });
+  const user = userEvent.setup();
+  await user.click(tab('Design'));
+  const size = screen.getByRole('slider', { name: 'Type size' });
+  expect(size).toHaveValue('100');
+  expect(size).toHaveAttribute('aria-valuetext', '100% of the preset');
+  fireEvent.change(size, { target: { value: '80' } });
+  await waitFor(() => expect(lastCover(calls).type.scale).toBe(0.8));
+  // Back at the preset the cover is written exactly as before the control was touched.
+  fireEvent.change(size, { target: { value: '100' } });
+  await waitFor(() => expect(lastCover(calls).type).not.toHaveProperty('scale'));
+});
+
+test('a type size set elsewhere is shown and kept', async () => {
+  const source = structuredClone(project);
+  (source.source.cover.type as CoverConfig['type']).scale = 0.625;
+  const calls = setup({ source });
+  await screen.findByRole('img', { name: /Draft cover/ });
+  await userEvent.setup().click(tab('Design'));
+  const size = screen.getByRole('slider', { name: 'Type size' });
+  expect(size).toHaveAttribute('aria-valuetext', '62.5% of the preset');
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Bold' }));
+  await waitFor(() => expect(lastCover(calls).type.style).toBe('bold'));
+  expect(lastCover(calls).type.scale).toBe(0.625);
+});
+
 test('crop controls edit the draft, re-render it and block building until saved', async () => {
   const calls = setup();
   await screen.findByRole('img', { name: /Draft cover/ });
@@ -120,7 +148,7 @@ test('crop controls edit the draft, re-render it and block building until saved'
     target: { value: '0.25' },
   });
   fireEvent.change(screen.getByLabelText(/^Zoom$/), { target: { value: '1.5' } });
-  await waitFor(() => expect(drafts(calls)).toHaveLength(2), { timeout: 3000 });
+  await waitFor(() => expect(drafts(calls)).toHaveLength(2));
   expect(lastCrop(calls)).toEqual({ x: 0.25, y: 0.45, zoom: 1.5 });
   // A crop is version 1 configuration: the cover keeps its version.
   expect(lastCover(calls).version).toBe(1);
@@ -282,9 +310,8 @@ test('a stale built cover says why', async () => {
 
 test('field errors from Python attach to the crop controls', async () => {
   setup({ invalid: true });
-  await waitFor(
-    () => expect(screen.getByLabelText(/^Zoom$/)).toHaveAttribute('aria-invalid', 'true'),
-    { timeout: 3000 },
+  await waitFor(() =>
+    expect(screen.getByLabelText(/^Zoom$/)).toHaveAttribute('aria-invalid', 'true'),
   );
   expect(screen.getByText(/Expected a value from 1 to 4/)).toBeVisible();
 });
@@ -304,9 +331,7 @@ test('a book without a cover starts from a chosen or imported photograph', async
     .upload(input, new File(['gif'], 'scan.gif', { type: 'image/gif' }));
   expect(await screen.findByText('Choose a JPEG or PNG photograph.')).toBeVisible();
   await user.upload(input, new File(['jpeg bytes'], 'Dawn.jpg', { type: 'image/jpeg' }));
-  await waitFor(() => expect(within(studio()).getByText('Unsaved changes')).toBeVisible(), {
-    timeout: 3000,
-  });
+  await waitFor(() => expect(within(studio()).getByText('Unsaved changes')).toBeVisible());
   const post = calls.find((c) => c.url.includes('/cover/assets?name=Dawn.jpg'))!;
   expect(post.type).toBe('image/jpeg');
   await waitFor(() => expect(drafts(calls).length).toBeGreaterThan(0));

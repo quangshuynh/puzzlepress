@@ -275,7 +275,8 @@ fits the screen width above that panel.
    specimen drawn by the cover renderer, its embedding permission and any
    characters this cover uses that it lacks. **Add to cover** makes it selectable
    and asks for its license and source (unknown values warn).
-5. **Design** tab: layout (full wrap or front photo), type preset, title position,
+5. **Design** tab: layout (full wrap or front photo), type preset, type size (a
+   percentage of the preset for the book's text on front and back), title position,
    default alignment, tone, legibility treatment, fill color and spine text.
 6. **Canvas**: the PDFium raster of the draft's real cover PDF, rendered by Python
    after each change (debounced). Views: full wrap, front, spine, back; zoom fit to

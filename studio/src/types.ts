@@ -475,6 +475,8 @@ export interface CoverConfig {
     position: 'top' | 'middle' | 'bottom';
     align: 'center' | 'left';
     tone: 'light' | 'dark';
+    /** Multiplies the preset's front and back sizes; absent means 1. */
+    scale?: number;
   };
   legibility: 'shade' | 'panel' | 'none';
   background?: string;
