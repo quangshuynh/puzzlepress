@@ -3,23 +3,23 @@
 PDFium (pypdfium2) draws the same bytes KDP would receive; nothing is recreated
 from the layout. Images are cached in memory by (PDF SHA-256, page, size), so a
 new PDF digest can never be served an old image. PDFium is not thread-safe:
-one process-wide lock serializes every call into it, across all rasterizers.
+`puzzlepress.pdfium` holds the one process-wide lock around every call into it.
 """
 
 import io
 from collections import OrderedDict
 from dataclasses import dataclass
-from threading import Lock
 from typing import Any
+
+from .. import pdfium
 
 # Power-of-two scales keep 8.5 x 11 in pages at exact pixel sizes (36/144/288 DPI).
 SCALES = {"thumb": 0.5, "page": 2.0, "detail": 4.0}
 CACHE_BUDGET = 96 * 1024 * 1024
-_PDFIUM = Lock()
 
 
 class PreviewUnavailable(Exception):
-    """pypdfium2 is not installed (it ships with the `studio` extra)."""
+    """pypdfium2 cannot be imported: the installation is incomplete."""
 
 
 class PageOutOfRange(Exception):
@@ -35,7 +35,7 @@ class _Document:
 
 class PageRasterizer:
     def __init__(self, budget: int = CACHE_BUDGET, scales: dict[str, float] | None = None) -> None:
-        self._lock = _PDFIUM
+        self._lock = pdfium.LOCK
         self._scales = scales or SCALES
         self._budget = budget
         self._cache: OrderedDict[tuple[str, int, str], bytes] = OrderedDict()
@@ -67,13 +67,13 @@ class PageRasterizer:
         if self._document is not None and self._document.sha256 == sha256:
             return self._document
         try:
-            import pypdfium2
-        except ImportError as error:
+            library = pdfium.load()
+        except pdfium.PdfiumUnavailable as error:
             raise PreviewUnavailable from error
         if self._document is not None:
             self._document.handle.close()
             self._document = None
-        handle = pypdfium2.PdfDocument(pdf)
+        handle = library.PdfDocument(pdf)
         self._document = _Document(sha256, len(handle), handle)
         return self._document
 

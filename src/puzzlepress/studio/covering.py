@@ -601,7 +601,7 @@ class CoverService:
             return self.specimens.png(pdf, digest, 1, "specimen")
         except PreviewUnavailable as error:
             raise StudioError(
-                503, "preview_unavailable", "Install the studio extra (pypdfium2) for previews."
+                503, "preview_unavailable", "Previews need pypdfium2. Install PuzzlePress again."
             ) from error
 
     def _library(
@@ -860,7 +860,7 @@ class CoverService:
             raise StudioError(404, "page_not_found", "The cover has no such page.") from error
         except PreviewUnavailable as error:
             raise StudioError(
-                503, "preview_unavailable", "Install the studio extra (pypdfium2) for previews."
+                503, "preview_unavailable", "Previews need pypdfium2. Install PuzzlePress again."
             ) from error
 
 

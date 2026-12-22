@@ -310,7 +310,7 @@ class PrintService:
             raise StudioError(404, "page_not_found", "The preview has no such page.") from error
         except PreviewUnavailable as error:
             raise StudioError(
-                503, "preview_unavailable", "Install the studio extra (pypdfium2) for previews."
+                503, "preview_unavailable", "Previews need pypdfium2. Install PuzzlePress again."
             ) from error
 
     def pdf(self, key: str, pdf_digest: str) -> bytes:
@@ -344,7 +344,7 @@ class PrintService:
             raise StudioError(404, "page_not_found", "The interior has no such page.") from error
         except PreviewUnavailable as error:
             raise StudioError(
-                503, "preview_unavailable", "Install the studio extra (pypdfium2) for previews."
+                503, "preview_unavailable", "Previews need pypdfium2. Install PuzzlePress again."
             ) from error
 
 

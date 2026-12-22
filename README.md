@@ -55,8 +55,8 @@ process serves the UI and API. On Linux/macOS use `.venv/bin/python`,
 
 For CLI-only use, install with `python -m pip install -e .` and activate the
 virtual environment. Runtime dependencies are PyYAML, ReportLab (PDF output),
-pypdf (independent PDF inspection) and Pillow (photograph decoding). The `studio` extra adds FastAPI, uvicorn and
-pypdfium2 (page previews).
+pypdf (structural PDF inspection), pypdfium2 (page previews and independent quality
+checks) and Pillow (photograph decoding). The `studio` extra adds FastAPI and uvicorn.
 
 ## CLI
 
