@@ -67,10 +67,11 @@ def page_count(e: Evidence) -> Finding:
     problems: list[Problem] = []
     most = KDP.max_pages_for(e.spec.trim.name, e.spec.paper)
     if count < KDP.min_pages:
+        more = "puzzles" if e.puzzles else "drawings"
         problems.append(
             Problem(
                 f"{counted(count, 'page')}: KDP prints paperbacks from {KDP.min_pages} pages.",
-                "Add puzzles or pages, or treat this build as a sample.",
+                f"Add {more} or pages, or treat this build as a sample.",
                 Severity.WARNING,
             )
         )

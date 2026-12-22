@@ -1,11 +1,14 @@
 """The checks of a coloring book: no puzzles, but pages, numbers and pictures count."""
 
+import re
+
 import pytest
 from coloring_helpers import composed_coloring_book
 from qa_helpers import interior, problems, quality, rearranged, redrawn
 
 from puzzlepress import load_project
 from puzzlepress.qa.model import Outcome
+from puzzlepress.qa.report import report_markdown
 
 # Title, copyright, drawing, back, divider, back, drawing, back.
 PAGES = 8
@@ -33,11 +36,16 @@ def test_a_finished_coloring_book_raises_no_false_alarm(report):
     }
 
 
-def test_checks_of_puzzles_do_not_apply(report):
-    puzzles = [check for check in report.checks if check.area == "puzzles"]
-    assert len(puzzles) == 11
-    assert {check.outcome for check in puzzles} == {Outcome.NOT_APPLICABLE}
-    assert {check.summary for check in puzzles} == {"This book has no puzzles."}
+PUZZLE_WORDS = re.compile(r"\b(puzzles?|solutions?|answers?|word lists?|grids?)\b", re.I)
+
+
+def test_the_report_never_speaks_of_puzzles(coloring, report):
+    assert {check.area for check in report.checks} == {"file", "pages", "print"}
+    said = [report_markdown(report).decode()]
+    # A file that cannot be read lists the same checks.
+    said.append(report_markdown(quality(b"not a PDF", coloring[1])).decode())
+    for text in said:
+        assert PUZZLE_WORDS.findall(text) == []
 
 
 def test_the_report_says_what_it_leaves_to_the_preflight(report):

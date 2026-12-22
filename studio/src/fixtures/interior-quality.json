@@ -265,7 +265,7 @@
         "omitted": 0,
         "outcome": "passed",
         "problems": [],
-        "summary": "No text, grid, line or picture prints over another.",
+        "summary": "Nothing prints over anything else.",
         "title": "Overlaps"
       },
       {

@@ -107,24 +107,24 @@ def _inspect(project: Project, pdf: bytes, spec: PrintSpecification) -> QualityR
                 Check.of(
                     rule.id, rule.area, rule.title, failed if rule.id == "print_file" else unread
                 )
-                for rule in RULES
+                for rule in _rules(project)
             ),
         )
     return replace(
         report,
         page_count=len(evidence.pages),
         checks=tuple(
-            Check.of(rule.id, rule.area, rule.title, _judge(rule, evidence)) for rule in RULES
+            Check.of(rule.id, rule.area, rule.title, rule.judge(evidence))
+            for rule in _rules(project)
         ),
         pages=tuple(_page_entry(evidence, page) for page in evidence.pages),
         puzzles=tuple(_puzzle_entry(evidence, item) for item in evidence.puzzles),
     )
 
 
-def _judge(rule: Rule, evidence: Evidence) -> Finding:
-    if rule.area is Area.PUZZLES and not evidence.puzzles:
-        return Finding.not_applicable("This book has no puzzles.")
-    return rule.judge(evidence)
+def _rules(project: Project) -> list[Rule]:
+    """The checks of this kind of book. A coloring book's report never speaks of puzzles."""
+    return [rule for rule in RULES if rule.area is not Area.PUZZLES or project.word_search]
 
 
 def _page_entry(e: Evidence, page: PageReading) -> PageEntry:

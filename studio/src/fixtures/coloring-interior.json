@@ -36,7 +36,7 @@
               "message": "6 pages: KDP prints paperbacks from 24 pages.",
               "page": null,
               "puzzle": null,
-              "remedy": "Add puzzles or pages, or treat this build as a sample.",
+              "remedy": "Add drawings or pages, or treat this build as a sample.",
               "severity": "warning"
             }
           ],
@@ -117,111 +117,21 @@
         },
         {
           "area": "pages",
+          "id": "unfinished_text",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "No starter or placeholder text is left.",
+          "title": "Finished text"
+        },
+        {
+          "area": "pages",
           "id": "promises",
           "omitted": 0,
           "outcome": "passed",
           "problems": [],
-          "summary": "The counts, pages, grid sizes and directions named in the text match the book.",
+          "summary": "The counts and pages named in the text match the book.",
           "title": "Promises in the text"
-        },
-        {
-          "area": "puzzles",
-          "id": "puzzle_count",
-          "omitted": 0,
-          "outcome": "not_applicable",
-          "problems": [],
-          "summary": "This book has no puzzles.",
-          "title": "Puzzles and answers"
-        },
-        {
-          "area": "puzzles",
-          "id": "word_lists",
-          "omitted": 0,
-          "outcome": "not_applicable",
-          "problems": [],
-          "summary": "This book has no puzzles.",
-          "title": "Word lists"
-        },
-        {
-          "area": "puzzles",
-          "id": "letter_grids",
-          "omitted": 0,
-          "outcome": "not_applicable",
-          "problems": [],
-          "summary": "This book has no puzzles.",
-          "title": "Letter grids"
-        },
-        {
-          "area": "puzzles",
-          "id": "solvable",
-          "omitted": 0,
-          "outcome": "not_applicable",
-          "problems": [],
-          "summary": "This book has no puzzles.",
-          "title": "Every word can be found"
-        },
-        {
-          "area": "puzzles",
-          "id": "one_solution",
-          "omitted": 0,
-          "outcome": "not_applicable",
-          "problems": [],
-          "summary": "This book has no puzzles.",
-          "title": "One place for each word"
-        },
-        {
-          "area": "puzzles",
-          "id": "answers",
-          "omitted": 0,
-          "outcome": "not_applicable",
-          "problems": [],
-          "summary": "This book has no puzzles.",
-          "title": "Answers"
-        },
-        {
-          "area": "puzzles",
-          "id": "word_choice",
-          "omitted": 0,
-          "outcome": "not_applicable",
-          "problems": [],
-          "summary": "This book has no puzzles.",
-          "title": "Clear word lists"
-        },
-        {
-          "area": "puzzles",
-          "id": "kept_out_words",
-          "omitted": 0,
-          "outcome": "not_applicable",
-          "problems": [],
-          "summary": "This book has no puzzles.",
-          "title": "Unwanted words"
-        },
-        {
-          "area": "puzzles",
-          "id": "duplicate_puzzles",
-          "omitted": 0,
-          "outcome": "not_applicable",
-          "problems": [],
-          "summary": "This book has no puzzles.",
-          "title": "Repeated puzzles"
-        },
-        {
-          "area": "puzzles",
-          "id": "word_reuse",
-          "omitted": 0,
-          "outcome": "not_applicable",
-          "problems": [],
-          "summary": "This book has no puzzles.",
-          "title": "Repeated words"
-        },
-        {
-          "area": "puzzles",
-          "id": "difficulty",
-          "omitted": 0,
-          "outcome": "not_applicable",
-          "problems": [],
-          "summary": "This book has no puzzles.",
-          "title": "Difficulty"
         },
         {
           "area": "print",
@@ -247,7 +157,7 @@
           "omitted": 0,
           "outcome": "passed",
           "problems": [],
-          "summary": "No text, grid, line or picture prints over another.",
+          "summary": "Nothing prints over anything else.",
           "title": "Overlaps"
         },
         {
@@ -305,9 +215,9 @@
       "complete": false,
       "counts": {
         "failed": 0,
-        "not_applicable": 13,
+        "not_applicable": 2,
         "not_evaluated": 1,
-        "passed": 14,
+        "passed": 15,
         "warning": 2
       },
       "errors": 0,
@@ -987,7 +897,7 @@
         "category": "page",
         "severity": "error",
         "title": "Maximum page count",
-        "description": "Page count is within KDP's black-ink maximum for the trim on the profile's paper (8.5 x 11 and 8.5 x 8.5 in: 590 white, 550 cream; 6 x 9 and 8 x 10 in: 828 white, 776 cream).",
+        "description": "Page count is within KDP's black-ink maximum for the trim on the profile's paper.",
         "basis": "kdp_requirement",
         "source": "KDP help: Set Trim Size, Bleed, and Margins",
         "help": "docs/preflight.md#rule-catalogue",

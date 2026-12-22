@@ -101,8 +101,8 @@ so. **Check every page** makes one for an interior built without it.
 - Only plain statements in the book's text are held against the book. A program can
   misread prose, so apart from wrong page numbers these are warnings that quote the words.
 - Unwanted words are the ones the author lists. PuzzlePress ships no list.
-- In a coloring book the drawings themselves are compared by preflight, not here; the
-  puzzle checks do not apply.
+- In a coloring book the drawings themselves are compared by preflight, not here. Its
+  report leaves the puzzle checks out.
 - A clean report is not acceptance by Amazon KDP.
 
 It takes about four seconds for a 95-page book of 60 puzzles on a desktop computer.

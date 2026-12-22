@@ -130,7 +130,7 @@ def overlaps(e: Evidence) -> Finding:
         for reading in e.pages
         for message in dict.fromkeys(_overlaps(reading.printed))
     ]
-    return Finding("No text, grid, line or picture prints over another.", problems)
+    return Finding("Nothing prints over anything else.", problems)
 
 
 def _overlaps(page: PrintedPage) -> Iterator[str]:

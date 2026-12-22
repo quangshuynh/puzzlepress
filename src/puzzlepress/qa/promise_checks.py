@@ -64,11 +64,9 @@ def promises(e: Evidence) -> Finding:
                 for message, severity in _broken(e, sentence):
                     problems.append(Problem(message, REWORD, severity, page=page.printed.number))
     if not sentences:
-        return Finding.not_applicable("The book has no text besides its puzzles.")
-    return Finding(
-        "The counts, pages, grid sizes and directions named in the text match the book.",
-        list(dict.fromkeys(problems)),
-    )
+        return Finding.not_applicable("The book has no text of its own.")
+    named = "counts, pages, grid sizes and directions" if e.puzzles else "counts and pages"
+    return Finding(f"The {named} named in the text match the book.", list(dict.fromkeys(problems)))
 
 
 def _broken(e: Evidence, sentence: str) -> Iterator[tuple[str, Severity]]:
