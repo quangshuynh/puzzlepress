@@ -62,6 +62,7 @@ STEP_LABELS = {
     "interior": "Building the interior PDF",
     "interior_preflight": "Checking the interior",
     "answer_key": "Reading the answers back from the PDF",
+    "quality": "Checking every printed page and building the book again",
     "duplicates": "Looking for duplicates",
     "cover": "Building and checking the cover",
     "readiness": "Checking publishing readiness",

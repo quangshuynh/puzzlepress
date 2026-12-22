@@ -85,6 +85,166 @@
         "kdp_maximum_page_count: basis kdp_ambiguous -> kdp_requirement, source Print Options -> Set Trim Size, Bleed, and Margins, description, measure.required 550 -> 590, note"
       ],
       "unchanged": "Every PDF, build/interior/cover identity, plan, batch, validation, cover report and publish validate output; only reports that contain the interior preflight report (and production.json, which lists its digest) change."
+    },
+    {
+      "changes": {
+        "/books/composition-demo/interior_build/stdout_sha256": {
+          "now": "627d2fed6ea07e3b8f48460eb2324349a961830787e630e6acd22cada132a51e",
+          "was": "bf72a9ebfd911d7664ab6e7791d1cc9d5373d708a7ebad90f6a0663cb24bbc77"
+        },
+        "/books/composition-demo/interior_files/quality-report.json": {
+          "now": "e9166f7b272a3e67c9c42fd5f30890654168a4981bc93e2cce9dbfc7316a4468",
+          "was": null
+        },
+        "/books/composition-demo/interior_files/quality-report.md": {
+          "now": "f8330e08a97ab590c7c49a6cf6f4c136556176127446987de03993c56077044a",
+          "was": null
+        },
+        "/books/composition-demo/produce/stdout_sha256": {
+          "now": "68b8e645182de775ab0e4ceec667283e2324b26c519c222852ab740e4b4d6f4c",
+          "was": "5933f8dbd677d1848bd4d3619c28e159a2d0a64f9442a3bde2ef19c21a3e3cd0"
+        },
+        "/books/composition-demo/produce_files/production.json": {
+          "now": "e6c71d78f49d23c6845f67938b7332d56a8fedfe096ff5f20c851fcc443ad675",
+          "was": "007936b3bcc5fbcdc0673a385a044cd9c4ed740643d4429ac080cecd77d501fc"
+        },
+        "/books/composition-demo/produce_files/publishing-validation.json": {
+          "now": "30515b2723ec630be6f6a3e2732873f129a9b6498d783bb134f92f6778fcee4b",
+          "was": "c3f27702bd351e573026269b774a4a3619fa93fa936b828194823739294d388f"
+        },
+        "/books/composition-demo/produce_files/publishing-validation.md": {
+          "now": "20236bf5280dc55537260f494ef7d8e9fa1ed73422dd7a4496b7010b8e3420b1",
+          "was": "f7d1541745a770b44385e3d7fb89b2ab9250526dd962b91318fa2db4bee92e26"
+        },
+        "/books/composition-demo/produce_files/quality-report.json": {
+          "now": "efada54fff4d7ebf3209b7050422f57f661554dbf072e29d696b5b6a40c3d09f",
+          "was": null
+        },
+        "/books/composition-demo/produce_files/quality-report.md": {
+          "now": "c46a3f4eecc33d73eee118480f30bf517f71eb3cf54c0792d1da99518ec2e0a7",
+          "was": null
+        },
+        "/books/cover-demo/interior_build/stdout_sha256": {
+          "now": "363968960460ee725463950e43224924dc8f9de0afca7803d66ab25202fa03b4",
+          "was": "700aa6eef0de28585b388d62e6e6f51cbf35ee4517d36b9b6402556e3742a21b"
+        },
+        "/books/cover-demo/interior_files/quality-report.json": {
+          "now": "61e2927a3dc3e726c778a4048b37d5afe1b680f9cca58736e5fa4542ac01dc63",
+          "was": null
+        },
+        "/books/cover-demo/interior_files/quality-report.md": {
+          "now": "c32a9e14849b5c9fc494f26bcd0d52a016e5bce1fcaf1f25eb4267a26d674647",
+          "was": null
+        },
+        "/books/cover-demo/produce/stdout_sha256": {
+          "now": "34470853353d563c9d351cfd3fe7ba1e481cca1ddb34892e0ee811dd76a47e9c",
+          "was": "8cc2870c82d9255476d96cf44b33abb2d5b19bbd20e15663a3330016028262d0"
+        },
+        "/books/cover-demo/produce_files/production.json": {
+          "now": "b9609a3444a35e26b50e90566815dfedbe2d24e93f80236a58cb602d7b837292",
+          "was": "3d659cea3a9c9aad64831dccacf41d2161ff366a7947d48c62669333e43ac012"
+        },
+        "/books/cover-demo/produce_files/publishing-validation.json": {
+          "now": "c72a46d1c9280e92e52fab8ac74d11c83a29a8b49b7bb30dfa68520ccbb3234d",
+          "was": "9fd2c7cdb7966fee8ec89435624ba1fb219580b86cf1ce243b6c58df4d966091"
+        },
+        "/books/cover-demo/produce_files/publishing-validation.md": {
+          "now": "5cfb5e5568dbec7bf665f5f31893f36dc1b6c022db579559e66571b68c155179",
+          "was": "a386ff0c9d2dea82639239838815ec7c268f8f17e0ecebbe40d0abfedd41cd1f"
+        },
+        "/books/cover-demo/produce_files/quality-report.json": {
+          "now": "a4f8ef98a77b1973bc955c356194ea19e0f18a70fd66a317575a8157f29500aa",
+          "was": null
+        },
+        "/books/cover-demo/produce_files/quality-report.md": {
+          "now": "91e3d90e0c6f5a813c69db2b0238efa26a84a2390440d2b5f5d8e22100797d30",
+          "was": null
+        },
+        "/books/publishing-demo/interior_build/stdout_sha256": {
+          "now": "0c0c31c722d0b8e5dd5ec5bfe45baeb34687ed148aebe1d09af6c8a134830054",
+          "was": "87cc080bb5d45eb67e1fc92a1ce6c37ff544467f1ba541506ee6dfd08ba6b28a"
+        },
+        "/books/publishing-demo/interior_files/quality-report.json": {
+          "now": "1bea3e326a4ed7575944ca67c244431fd91f97c20a425b71788305787738934c",
+          "was": null
+        },
+        "/books/publishing-demo/interior_files/quality-report.md": {
+          "now": "45554e8ea50a659d6a8996a91d539023019306ed9c4ce690df1ef08c89c59a06",
+          "was": null
+        },
+        "/books/publishing-demo/produce/stdout_sha256": {
+          "now": "8e2d0782a28cc1e6625520d626e2bd54b36cefeb9320cb93e5c2b878fa70165c",
+          "was": "8b1a7e4534cab49cfa4c74af77834ece4f6b87d45a16a82b5cb0773e5fb77739"
+        },
+        "/books/publishing-demo/produce_files/production.json": {
+          "now": "7bedbdd4acc51d6b718147979440cb4369757e5e5d16ce87c64b2372c55844b7",
+          "was": "46eb28ba6da10afe4c9ccb01d64da7283e795d0623558c73ebdee83ae2881ce6"
+        },
+        "/books/publishing-demo/produce_files/publishing-validation.json": {
+          "now": "c72a46d1c9280e92e52fab8ac74d11c83a29a8b49b7bb30dfa68520ccbb3234d",
+          "was": "9fd2c7cdb7966fee8ec89435624ba1fb219580b86cf1ce243b6c58df4d966091"
+        },
+        "/books/publishing-demo/produce_files/publishing-validation.md": {
+          "now": "5cfb5e5568dbec7bf665f5f31893f36dc1b6c022db579559e66571b68c155179",
+          "was": "a386ff0c9d2dea82639239838815ec7c268f8f17e0ecebbe40d0abfedd41cd1f"
+        },
+        "/books/publishing-demo/produce_files/quality-report.json": {
+          "now": "b088bb2735dee4914675f47a0a7bece2e9a23545ca02bd9cce32a2351e537968",
+          "was": null
+        },
+        "/books/publishing-demo/produce_files/quality-report.md": {
+          "now": "1c4af01eeea3af592d5ac8775b1f031a6fe9c8e1a80fce91c3d3f1825bdf525f",
+          "was": null
+        },
+        "/books/synthetic-production/interior_build/stdout_sha256": {
+          "now": "d80d2a1f4e744b48cc9d049062668002bfd6ccc270779d8e32f9bd3ca18ff983",
+          "was": "f33bc784fcd3b75f27ffdf1372d2e3d13090b2b1cad186ff53ba729a12e580b3"
+        },
+        "/books/synthetic-production/interior_files/quality-report.json": {
+          "now": "01db646dd36cf647a967acb1c0b2d919618a0dbea0aa520d223eefc7db56c7aa",
+          "was": null
+        },
+        "/books/synthetic-production/interior_files/quality-report.md": {
+          "now": "757a0288a64fe70a51c19c441a6f663abf3af5e53b02167db39e6db183f29bbb",
+          "was": null
+        },
+        "/books/synthetic-production/produce/stdout_sha256": {
+          "now": "65034103e9c4d477259deec7b290140c531a2732a0bd88f6c1b01c60942e2b9c",
+          "was": "e79d845a2cb7603261aab63229bf3e3c10188b2f97775a6ae0180243ab64d1b0"
+        },
+        "/books/synthetic-production/produce_files/production.json": {
+          "now": "66ab5d0ff9d365cbdb89ab8f4943936e7a86a744ba2a12de4b434b783a8880c1",
+          "was": "73141a1c67c82dbb7c53a9fb5d461bd1d04cce0bcfb7bf8be31e6e738437c955"
+        },
+        "/books/synthetic-production/produce_files/publishing-validation.json": {
+          "now": "d9a70e70995fd21ecd6454371d5c1518f423d56e03509723b515de267887b662",
+          "was": "317e980ab8d933ccfc02aa6324d6ae502ae6b5dfea38f0c25728d6d44012bf8a"
+        },
+        "/books/synthetic-production/produce_files/publishing-validation.md": {
+          "now": "b4ffbf91b4048c3804bd5dda7fb6099fd106c8d01711744c659a55d578b4a146",
+          "was": "23348e003a43a65b8fd3dae2617ca2c8128084b4d835f100509280187f1fbbd0"
+        },
+        "/books/synthetic-production/produce_files/quality-report.json": {
+          "now": "6f85366bd958a3fd560b4cfa5d3bb2c4d16731040887134767920cf8eae832da",
+          "was": null
+        },
+        "/books/synthetic-production/produce_files/quality-report.md": {
+          "now": "c782c85bb32558b7d0c22da10e374f3e4afdfbd5beb43fd88aeeb914cd397429",
+          "was": null
+        }
+      },
+      "from_baseline_version": 3,
+      "id": "interval-12-quality-report",
+      "reason": "Interval 12: every build now judges the finished interior with checks that are independent of the engine and saves the result beside it.",
+      "report_changes": [
+        "book build and book produce write quality-report.json and quality-report.md",
+        "book build prints the verdict and the report's path",
+        "book produce lists the report's errors, warnings and what it established in publishing-validation.json and .md, and the two new files in production.json"
+      ],
+      "toolchain": {
+        "pypdfium2": "5.14.0"
+      },
+      "unchanged": "Every PDF, build/interior/cover identity, manifest, plan, batch, validation, preflight report and publish output."
     }
   ]
 }

@@ -59,6 +59,8 @@ def test_missing_then_build_then_current_status(studio):
         "interior.json",
         "interior.pdf",
         "preflight.json",
+        "quality-report.json",
+        "quality-report.md",
     ]
     preview = data["preview"]
     pdf = (output / "interior.pdf").read_bytes()

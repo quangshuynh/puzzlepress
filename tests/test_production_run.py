@@ -49,6 +49,8 @@ def test_run_writes_every_artifact_and_is_reproducible(books) -> None:
         "publishing-validation.json",
         "publishing-validation.md",
         "production.json",
+        "quality-report.json",
+        "quality-report.md",
     } <= names
     assert _files(first.directory) == _files(second.directory)
     manifest = json.loads((first.directory / "production.json").read_text(encoding="utf-8"))

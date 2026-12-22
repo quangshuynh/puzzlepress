@@ -72,8 +72,10 @@ def zlib_family() -> str:
 
 
 def toolchain() -> dict[str, str]:
-    versions = {name: version(name) for name in ("reportlab", "pillow", "pypdf", "PyYAML")}
-    return {**versions, "zlib": zlib_family()}
+    # PDFium reads the finished PDF for the quality report. It joined the baseline's
+    # toolchain with the migration that added those reports.
+    readers = ("reportlab", "pillow", "pypdf", "pypdfium2", "PyYAML")
+    return {**{name: version(name) for name in readers}, "zlib": zlib_family()}
 
 
 def _digest(data: bytes) -> str:

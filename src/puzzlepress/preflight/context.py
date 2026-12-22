@@ -13,7 +13,7 @@ from ..interior.build import MANIFEST_NAME, PDF_NAME, InteriorBuild
 from ..interior.inspection import PdfFacts
 from ..interior.issues import InteriorError, LayoutIssue
 from ..interior.model import InteriorLayout
-from ..interior.spec import PrintSpecification
+from ..interior.spec import PROFILES, PrintSpecification
 from ..models import Project
 from ..publication import PublicationPlan
 from .model import PageContext
@@ -98,6 +98,14 @@ def parse_manifest(data: bytes) -> tuple[dict[str, object] | None, str | None]:
     if not isinstance(pdf.get("sha256"), str) or not isinstance(pdf.get("bytes"), int):
         return None, "interior.json field 'pdf' lacks sha256 or bytes."
     return value, None
+
+
+def built_profile(manifest: bytes | None) -> str | None:
+    """The built-in print profile a readable interior.json was built with, if any."""
+    parsed = parse_manifest(manifest)[0] if manifest is not None else None
+    profile = parsed["print_profile"] if parsed else None
+    identifier = profile.get("profile_id") if isinstance(profile, dict) else None
+    return identifier if isinstance(identifier, str) and identifier in PROFILES else None
 
 
 @dataclass(frozen=True)

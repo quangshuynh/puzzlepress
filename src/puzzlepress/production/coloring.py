@@ -2,6 +2,7 @@
 
     book.yaml + coloring-assets ──> interior.pdf/.json ──> preflight.json
                                 ──> cover.pdf/.json ──> cover-preflight.json
+    interior.pdf + source, read independently ──> quality-report.json/.md
     interior manifest + preflight ──> artwork-integrity.json
     artwork library ──> artwork-duplicates.json/.md
     publishing section ──> publishing-readiness.json, kdp-metadata.json
@@ -43,6 +44,7 @@ from .lock import production_lock
 
 if TYPE_CHECKING:
     from ..preflight.engine import PreflightResult
+    from ..qa.report import QualityReport
 
 from .produce import (
     KIND,
@@ -55,6 +57,7 @@ from .produce import (
     _json_bytes,
     _owned,
     check_disjoint,
+    quality_items,
     validation_markdown,
     write_file,
 )
@@ -188,7 +191,7 @@ def produce_coloring(
         try:
             staging = Path(tempfile.mkdtemp(prefix=_prefixes(directory)[0], dir=parent))
             previous_environment = _previous_environment(directory) if directory.exists() else None
-            run = _run(project, source, staging, profile, previous_environment, step)
+            run = _run(loaded, staging, profile, previous_environment, step)
             step("manifest")
             files = _manifest(project, staging, run)
             step("verify")
@@ -204,8 +207,7 @@ def produce_coloring(
 
 
 def _run(
-    project: Project,
-    source: Path,
+    loaded: LoadedProject,
     staging: Path,
     profile: str | None,
     previous_environment: dict[str, object] | None,
@@ -226,7 +228,9 @@ def _run(
     from ..interior.build import write_preflight_report
     from ..preflight import preflight_interior, read_interior_artifacts, report_bytes
     from ..print_config import ProfileConflict, chosen_profile
+    from .quality import check_interior, write_report
 
+    project, source = loaded.project, loaded.source_path.parent
     try:
         chosen = chosen_profile(project.printing, profile)
     except ProfileConflict as conflict:
@@ -246,6 +250,11 @@ def _run(
     )
     write_preflight_report(report_bytes(interior.report), project.book.id, staging, source)
     write_file(staging, INTEGRITY_NAME, _json_bytes(artwork_integrity(project, staging, interior)))
+
+    step("quality")
+    identity = str(build.manifest["interior_identity"])
+    quality = check_interior(project, loaded.source_path, build.pdf, spec, identity, True)
+    write_report(quality, staging, source)
 
     step("duplicates")
     duplicates = _duplicates(project, source)
@@ -291,6 +300,7 @@ def _run(
         duplicates,
         readiness,
         previous_environment,
+        quality,
     )
     write_file(staging, "publishing-validation.json", _json_bytes(validation.to_dict()))
     write_file(staging, "publishing-validation.md", validation_markdown(validation).encode())
@@ -438,6 +448,7 @@ def classify_coloring(
     duplicates: dict[str, object],
     readiness: object | None,
     previous_environment: dict[str, object] | None,
+    quality: QualityReport | None = None,
 ) -> Validation:
     """Sort every outcome: blocking, warnings, manual review (preflight `info` prompts
     included) and what was verified. Unevaluated required rules block."""
@@ -477,6 +488,11 @@ def classify_coloring(
             "blank backs, lossless artwork matching its prepared pixels, 300 DPI art under the "
             "modeled KDP rules and PuzzlePress line-art conventions."
         )
+    if quality is not None:
+        found = quality_items(quality)
+        blocking += found[0]
+        warnings += found[1]
+        verified += found[2]
     if project.cover is None:
         blocking.append(
             Item("cover", "cover_not_configured", "No cover is configured; KDP needs one.")

@@ -2,6 +2,7 @@
 
     book.yaml ──> interior.pdf/.json (puzzles + solutions) ──> preflight.json
               ──> cover.pdf/.json (when a cover is configured) ──> cover-preflight.json
+    interior.pdf + source, read independently ──> quality-report.json/.md
     previous book(s) ──> duplicate-report.json/.md
     photo manifest (optional) ──> photo-check.json
     all of the above + an independent answer-key read-back ──> publishing-validation.json/.md
@@ -25,9 +26,13 @@ import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .. import __version__
 from ..errors import ProjectError, ValidationIssue
+
+if TYPE_CHECKING:
+    from ..qa.report import QualityReport
 
 MANIFEST_NAME = "production.json"
 KIND = "puzzlepress-production-run"
@@ -68,7 +73,8 @@ def _fail(code: str, message: str) -> ProductionError:
 
 @dataclass(frozen=True)
 class Item:
-    source: str  # interior_preflight, cover_preflight, duplicates, photos, answer_key, run
+    # interior_preflight, cover_preflight, quality, duplicates, photos, answer_key, run
+    source: str
     code: str
     message: str
 
@@ -188,6 +194,17 @@ def _preflight_items(source: str, report: object) -> tuple[list[Item], list[Item
     return blocking, warnings, manual
 
 
+def quality_items(report: QualityReport) -> tuple[list[Item], list[Item], list[str]]:
+    """(blocking, warnings, verified) from the independent checks of the printed pages."""
+    from ..qa.model import Severity
+    from .quality import findings
+    from .quality import verified as established
+
+    blocking = [Item("quality", code, text) for code, text in findings(report, Severity.ERROR)]
+    warnings = [Item("quality", code, text) for code, text in findings(report, Severity.WARNING)]
+    return blocking, warnings, [] if blocking else [established(report)]
+
+
 def classify(
     interior_report: object | None,
     cover_report: object | None,
@@ -195,6 +212,7 @@ def classify(
     duplicates: object | None,
     photos: object | None,
     answer_key: object | None,
+    quality: QualityReport | None = None,
 ) -> Validation:
     """Sort every check's outcome; `verified` names only properties that passed."""
     blocking: list[Item] = []
@@ -234,6 +252,11 @@ def classify(
         else:
             for issue in answer_key.issues[:50] or ("incomplete answer key",):  # type: ignore[attr-defined]
                 blocking.append(Item("answer_key", "answer_key_mismatch", issue))
+    if quality is not None:
+        b, w, v = quality_items(quality)
+        blocking += b
+        warnings += w
+        verified += v
     if duplicates is None:
         warnings.append(
             Item(
@@ -340,6 +363,7 @@ def produce(
     from ..preflight import preflight_interior, read_interior_artifacts, report_bytes
     from ..project import load_project
     from .candidates import replacement_candidates
+    from .quality import check_interior, write_report
 
     loaded = load_project(project_path)
     project = loaded.project
@@ -412,6 +436,10 @@ def produce(
         write_preflight_report(report_bytes(interior.report), project.book.id, directory, source)
         step("answer_key")
         answer_key = check_answer_key(written.pdf)
+        step("quality")
+        identity = str(build.manifest["interior_identity"])
+        quality = check_interior(project, loaded.source_path, build.pdf, spec, identity, True)
+        write_report(quality, directory, source)
 
         cover_report = None
         cover_error: str | None = None
@@ -449,7 +477,13 @@ def produce(
 
         step("validation")
         validation = classify(
-            interior.report, cover_report, project.cover is not None, duplicates, photos, answer_key
+            interior.report,
+            cover_report,
+            project.cover is not None,
+            duplicates,
+            photos,
+            answer_key,
+            quality,
         )
         if cover_error:
             validation = Validation(

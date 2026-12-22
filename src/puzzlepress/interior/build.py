@@ -41,6 +41,8 @@ MANIFEST_VERSION = 1
 PDF_NAME = "interior.pdf"
 MANIFEST_NAME = "interior.json"
 PREFLIGHT_NAME = "preflight.json"
+QUALITY_DATA_NAME = "quality-report.json"
+QUALITY_PAGE_NAME = "quality-report.md"
 
 
 @dataclass(frozen=True)
@@ -381,29 +383,48 @@ def write_interior(build: InteriorBuild, output: Path, source_directory: Path) -
 
 
 def write_preflight_report(data: bytes, book_id: str, output: Path, source_directory: Path) -> Path:
-    """Atomically replace preflight.json beside an interior this book owns.
+    """Atomically replace preflight.json beside an interior this book owns."""
+    files = {PREFLIGHT_NAME: data}
+    return _write_beside(files, "preflight report", book_id, output, source_directory)[0]
 
-    The report is written only next to an existing manifest naming the same
-    book; it never creates an output directory or touches the PDF or manifest.
+
+def write_quality_report(
+    data: bytes, page: bytes, book_id: str, output: Path, source_directory: Path
+) -> Path:
+    """Replace quality-report.json and .md beside an interior; returns the page to read."""
+    files = {QUALITY_DATA_NAME: data, QUALITY_PAGE_NAME: page}
+    return _write_beside(files, "quality report", book_id, output, source_directory)[1]
+
+
+def _write_beside(
+    files: dict[str, bytes], what: str, book_id: str, output: Path, source_directory: Path
+) -> list[Path]:
+    """Replace report files only next to an existing manifest naming the same book.
+
+    This never creates an output directory or touches the PDF or manifest.
     """
     directory = check_output_directory(output, source_directory)
-    manifest, target = directory / MANIFEST_NAME, directory / PREFLIGHT_NAME
+    manifest = directory / MANIFEST_NAME
     if not directory.is_dir() or not manifest.is_file() or manifest.is_symlink():
         raise _output_issue("output_missing", "No interior manifest to report beside.")
     _check_ownership(directory, book_id)
-    if target.is_symlink() or (target.exists() and not target.is_file()):
-        raise _output_issue("output_collision", f"Refusing to replace {PREFLIGHT_NAME}.")
-    staged: Path | None = None
+    targets = [directory / name for name in files]
+    for target in targets:
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise _output_issue("output_collision", f"Refusing to replace {target.name}.")
+    staged: list[Path] = []
     try:
-        staged = _stage(directory, data, ".preflight.tmp")
-        os.replace(staged, target)
-        staged = None
+        for data in files.values():
+            staged.append(_stage(directory, data, ".report.tmp"))
+        for path, target in zip(tuple(staged), targets, strict=True):
+            os.replace(path, target)
+            staged.remove(path)
     except OSError as error:
-        raise _output_issue("write_failed", f"Cannot write preflight report: {error}") from error
+        raise _output_issue("write_failed", f"Cannot write {what}: {error}") from error
     finally:
-        if staged is not None:
-            staged.unlink(missing_ok=True)
-    return target
+        for path in staged:
+            path.unlink(missing_ok=True)
+    return targets
 
 
 def style_currency(manifest: dict[str, object], project: Project) -> str | None:

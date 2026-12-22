@@ -101,6 +101,10 @@
     }
   ],
   "profile": "paperback-8.5x11",
+  "quality": {
+    "state": "missing",
+    "report": null
+  },
   "state": "missing",
   "report": null,
   "preview": null

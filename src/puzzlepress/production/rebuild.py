@@ -28,6 +28,7 @@ from ..interior.spec import PrintSpecification
 from ..models import Project
 from ..preflight import preflight_interior, read_interior_artifacts
 from ..preflight import report_bytes as interior_report_bytes
+from .quality import check_interior, write_report
 
 
 class SourceChanged(Exception):
@@ -108,6 +109,11 @@ def _run(
                 write_preflight_report(
                     interior_report_bytes(result.report), project.book.id, directory, source
                 )
+                if expected is not None:
+                    identity = str(expected.manifest["interior_identity"])
+                    judged = check_interior(project, source, expected.pdf, spec, identity, False)
+                    before_write()
+                    write_report(judged, directory, source)
             except InteriorError as error:
                 failed = "the interior build" if action == "build_interior" else "preflight"
                 results.append(

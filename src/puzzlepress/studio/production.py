@@ -17,13 +17,13 @@ from puzzlepress.interior.build import check_output_directory
 from puzzlepress.interior.spec import PROFILES
 from puzzlepress.models import Project
 from puzzlepress.preflight import read_interior_artifacts
+from puzzlepress.preflight.context import built_profile
 from puzzlepress.production.artifacts import assess
 from puzzlepress.production.guidance import overview
 from puzzlepress.production.rebuild import SourceChanged, rebuild
 from puzzlepress.project import resolve_output_directory
 from puzzlepress.publishing import evaluate_readiness
 
-from .printing import _built_profile
 from .service import StudioError, StudioService
 
 LOCK_WAIT = 60.0
@@ -109,7 +109,7 @@ class ProductionService:
             assessment = assess(
                 project, evaluate_readiness(project, source, directory), source, directory
             )
-            profile = (project.printing.profile if project.printing else None) or _built_profile(
+            profile = (project.printing.profile if project.printing else None) or built_profile(
                 read_interior_artifacts(directory).manifest
             )
             spec = PROFILES[profile or DEFAULT_PROFILE]

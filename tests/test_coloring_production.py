@@ -33,6 +33,8 @@ TOP_LEVEL = {
     "publishing-readiness.json",
     "publishing-validation.json",
     "publishing-validation.md",
+    "quality-report.json",
+    "quality-report.md",
 }
 PACKAGE = {
     "cover-preflight.json",

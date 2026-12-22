@@ -63,6 +63,11 @@ class InteriorBuildRequest(BuildRequest):
     profile: str | None = None
 
 
+class InteriorCheckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pdf: str  # SHA-256 of the interior the caller sees.
+
+
 class ProjectCreateRequest(BaseModel):
     """A new book. Python validates every value; the browser only collects them."""
 
@@ -367,6 +372,18 @@ def create_app(
     @app.post("/api/projects/{key}/interior/build")
     def build_interior(key: str, body: InteriorBuildRequest) -> dict[str, object]:
         return printing.build(key, body.revision, body.profile)
+
+    @app.post("/api/projects/{key}/interior/quality")
+    def check_interior(key: str, body: InteriorCheckRequest) -> dict[str, object]:
+        return printing.check(key, body.pdf)
+
+    @app.get("/api/projects/{key}/interior/quality/page")
+    def quality_page(key: str) -> Response:
+        return Response(
+            printing.quality_page(key),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="quality-report.md"'},
+        )
 
     @app.post("/api/projects/{key}/draft/interior")
     def draft_interior(key: str, body: DraftRequest) -> dict[str, object]:

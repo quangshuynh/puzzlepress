@@ -12,9 +12,11 @@ changed, and they equal the values Linux CI computed for version 1's run.
 Intentional policy changes since the baseline are recorded, never written over it, in
 `tests/fixtures/golden/migrations.json`: each names its reason, the report changes,
 and every pinned value it changes with the value before (which must still be the
-baseline's) and after (which the engine must now produce exactly). Everything a
-migration does not name must still equal the baseline. Interval 8's migration is
-interior preflight ruleset 5 (the verified KDP 8.5 x 11 white maximum, 590).
+baseline's, or null for a file the baseline does not have) and after (which the engine
+must now produce exactly). A migration whose reports depend on one more library adds it
+to the recorded toolchain. Everything a migration does not name must still equal the
+baseline. Interval 8's migration is interior preflight ruleset 5 (the verified KDP
+8.5 x 11 white maximum, 590). Interval 12's adds the quality report to every build.
 """
 
 import json
@@ -41,12 +43,15 @@ def migrated(pinned: dict) -> dict:
     data = json.loads(json.dumps(pinned))
     for migration in json.loads(MIGRATIONS.read_bytes())["migrations"]:
         assert migration["from_baseline_version"] == pinned["baseline_version"]
+        added = migration.get("toolchain", {})
+        assert not added.keys() & data["toolchain"].keys()
+        data["toolchain"] |= added
         for path, change in migration["changes"].items():
             *parents, leaf = path.strip("/").split("/")
             node = data
             for key in parents:
                 node = node[key]
-            assert node[leaf] == change["was"], f"{path} is not the baseline's value"
+            assert node.get(leaf) == change["was"], f"{path} is not the baseline's value"
             node[leaf] = change["now"]
     return data
 
@@ -118,9 +123,10 @@ def test_pdf_files_match(pinned, current):
 def test_every_output_matches(pinned, current):
     """PDFs, manifests and reports are byte-identical under the recorded toolchain, apart
     from exactly the values a recorded migration changes (to exactly its new values)."""
-    if toolchain() != pinned["toolchain"]:
+    expected = migrated(pinned)
+    if toolchain() != expected["toolchain"]:
         pytest.skip(
-            f"PDF bytes were pinned under {pinned['toolchain']}; installed {toolchain()}. "
+            f"Outputs were pinned under {expected['toolchain']}; installed {toolchain()}. "
             "Only source-only outputs are compared."
         )
-    assert _differences(migrated(pinned), current) == []
+    assert _differences(expected, current) == []
