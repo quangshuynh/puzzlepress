@@ -5468,6 +5468,19 @@ button.primary.danger {
   display: grid;
   gap: var(--space-3);
 }
+.produce > section {
+  margin-top: 0;
+}
+.produce .section-heading {
+  margin-bottom: 0;
+}
+.produce h3 {
+  margin-top: 0;
+}
+.produce h3 .status,
+.produce p .status + .status {
+  margin-left: 8px;
+}
 .produce-run,
 .produce-release {
   border: 1px solid var(--line);
@@ -5479,8 +5492,9 @@ button.primary.danger {
 .produce-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  padding-left: 1.2em;
+  gap: 2px 18px;
+  padding-left: 0;
+  list-style-position: inside;
 }
 .produce-steps li[aria-current='true'] {
   font-weight: 600;
@@ -5492,9 +5506,11 @@ button.primary.danger {
   overflow-wrap: anywhere;
 }
 .produce-findings {
-  display: grid;
-  gap: var(--space-1);
   margin-bottom: var(--space-2);
+}
+.produce-release summary {
+  width: fit-content;
+  padding: 6px 0;
 }
 
 /* ---------------------------------------------------------- Interval 8: production jobs */

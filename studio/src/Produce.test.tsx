@@ -149,6 +149,13 @@ test('starting a job shows Python steps and counted progress, then the verified 
   ).toEqual(['interior', 'interior preflight', 'release verify', 'release swap']);
 }, 15000); // Three one-second polls, plus a busy machine's margin.
 
+test('the page opens at its top: only a job that ends takes the focus', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json(done));
+  render(<Produce project={project} dirty={false} />);
+  await screen.findByText('Every file verified');
+  expect(document.activeElement).toBe(document.body);
+});
+
 test('no number is shown for a step Python did not count', async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
     json(running({ progress: { stage: 'interior', done: null, total: null } })),

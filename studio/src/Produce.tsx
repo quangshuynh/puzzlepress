@@ -207,13 +207,16 @@ export function Produce({ project, dirty }: { project: Project; dirty: boolean }
       controller.abort();
     };
   }, [active, poll]);
-  const finished = status?.run && !active;
+  // Only a job that ends while the page is open moves the focus to its result.
+  const followed = useRef(false);
   useEffect(() => {
-    if (finished) {
+    if (active) followed.current = true;
+    else if (followed.current) {
+      followed.current = false;
       setConfirming(false);
       heading.current?.focus();
     }
-  }, [finished]);
+  }, [active]);
   useEffect(() => {
     if (confirming) confirmButton.current?.focus();
   }, [confirming]);
