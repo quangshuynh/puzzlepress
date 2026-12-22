@@ -577,13 +577,38 @@ def test_a_section_may_hold_several_pages_of_text(garden):
     assert [entry.title for entry in listed][-2:] == ["Glossary", "Colophon"]
 
 
-@pytest.mark.parametrize("kind", ["title_page", "copyright_page", "contents", "notes"])
-def test_other_pages_appear_once(garden, kind):
+@pytest.mark.parametrize(
+    ("kind", "name"),
+    [
+        ("title_page", "title page"),
+        ("copyright_page", "copyright page"),
+        ("contents", "contents page"),
+        ("notes", "notes page"),
+    ],
+)
+def test_other_pages_appear_once(garden, kind, name):
     section = "back_matter" if kind == "notes" else "front_matter"
     fields = {"copyright_page": {"text": "x"}, "contents": {"title": "C"}, "notes": {"title": "N"}}
     pages = [{"kind": kind, **fields.get(kind, {})}] * 2
-    found = issues(composed(garden, {**MINIMAL, section: pages}))
-    assert (f"composition.{section}.1.kind", "duplicate_kind") in found
+    found = validate_project(composed(garden, {**MINIMAL, section: pages})).issues
+    (repeated,) = [i for i in found if i.code == "duplicate_kind"]
+    assert repeated.path == f"composition.{section}.1.kind"
+    assert repeated.message == f"A book has one {name}. Remove this one."
+
+
+@pytest.mark.parametrize(
+    ("front", "mistake"),
+    [
+        ([{"kind": "about", "title": "T", "text": "x"}] * 9, ("composition.front_matter", "count")),
+        ([{"kind": "bogus"}], ("composition.front_matter.0.kind", "kind")),
+        ({"kind": "title_page"}, ("composition.front_matter", "count")),
+    ],
+)
+def test_front_pages_with_a_mistake_are_not_called_missing_as_well(garden, front, mistake):
+    roman = {"page_numbers": {"scheme": "roman_front_matter"}}
+    assert issues(composed(garden, {**MINIMAL, **roman, "front_matter": front})) == {mistake}
+    missing = {("composition.page_numbers.scheme", "requires_front_matter")}
+    assert issues(composed(garden, {**MINIMAL, **roman, "front_matter": []})) == missing
 
 
 def test_a_section_holds_a_bounded_number_of_pages(garden):

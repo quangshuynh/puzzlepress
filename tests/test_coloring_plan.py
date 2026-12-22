@@ -123,6 +123,13 @@ def test_invalid_coloring_compositions_are_reported(tmp_path, change, expected):
     assert expected in codes(data)
 
 
+def test_front_pages_with_a_mistake_are_not_called_missing_as_well(tmp_path):
+    data = coloring_data(tmp_path)
+    data["composition"]["page_numbers"] = {"scheme": "roman_front_matter"}
+    data["composition"]["front_matter"] = [{"kind": "bogus"}]
+    assert codes(data) == [("composition.front_matter.0.kind", "kind")]
+
+
 def test_word_search_composition_rejects_coloring_settings():
     composed = load_project(Path("books/composition-demo")).project
     data = composed.to_dict()

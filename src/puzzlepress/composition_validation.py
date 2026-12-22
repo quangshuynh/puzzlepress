@@ -85,12 +85,7 @@ def validate_composition(
         if "running_heads" in root
         else None
     )
-    if numbers.scheme is NumberingScheme.ROMAN_FRONT_MATTER and not front:
-        reader.issue(
-            f"{path}.page_numbers.scheme",
-            "requires_front_matter",
-            "Roman front-matter numbering requires at least one front-matter page.",
-        )
+    _require_front_matter(reader, numbers, root.get("front_matter"), f"{path}.page_numbers")
     if layout is PuzzleLayout.SPREAD and puzzles_start is SectionStart.RECTO and dividers is None:
         reader.issue(
             f"{path}.puzzles.start",
@@ -208,6 +203,19 @@ def _body(reader: _Reader, value: object, path: str) -> str:
     return value.strip()
 
 
+def _require_front_matter(
+    reader: _Reader, numbers: PageNumberPolicy, listed: object, path: str
+) -> None:
+    """`listed` is the source's front matter as written: pages with a mistake have their own
+    messages and are not called missing as well."""
+    if numbers.scheme is NumberingScheme.ROMAN_FRONT_MATTER and not listed:
+        reader.issue(
+            f"{path}.scheme",
+            "requires_front_matter",
+            "Roman front-matter numbering requires at least one front-matter page.",
+        )
+
+
 def _matter(
     reader: _Reader, raw: object, path: str, kinds: tuple[MatterKind, ...]
 ) -> list[MatterItem]:
@@ -231,7 +239,12 @@ def _matter(
         fields = MATTER_FIELDS[kind]
         data = reader.mapping(entry, item_path, {"kind", *fields})
         if kind in seen and kind not in TEXT_KINDS:
-            reader.issue(f"{item_path}.kind", "duplicate_kind", f"Only one {kind.value} page.")
+            name = kind.value.replace("_", " ").removesuffix(" page")
+            reader.issue(
+                f"{item_path}.kind",
+                "duplicate_kind",
+                f"A book has one {name} page. Remove this one.",
+            )
         seen.add(kind)
         if kind is MatterKind.TITLE_PAGE and i:
             reader.issue(item_path, "order", "The title page must be the first page.")
@@ -403,12 +416,7 @@ def _coloring_composition(value: object) -> tuple[Composition | None, tuple[Vali
         _flag(reader, data.get("show_artwork", True), f"{numbers_path}.show_artwork"),
         _flag(reader, data.get("show_title_pages", True), f"{numbers_path}.show_title_pages"),
     )
-    if numbers.scheme is NumberingScheme.ROMAN_FRONT_MATTER and not front:
-        reader.issue(
-            f"{numbers_path}.scheme",
-            "requires_front_matter",
-            "Roman front-matter numbering requires at least one front-matter page.",
-        )
+    _require_front_matter(reader, numbers, value.get("front_matter"), numbers_path)
     if reader.issues:
         return None, tuple(reader.issues)
     return (
