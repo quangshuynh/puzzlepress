@@ -147,6 +147,12 @@ test('generation failure displays errors without a fake grid or quality pass', (
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Show solution' })).not.toBeInTheDocument();
   expect(screen.getByText(/Grid quality checks are unavailable/)).toBeInTheDocument();
+  // What to do about it, and where.
+  expect(screen.getByText(/larger grid, more directions or fewer words/i)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Open the puzzle' })).toHaveAttribute(
+    'href',
+    `/books/${project.key}/edit?puzzle=${result.id}`,
+  );
 });
 
 test('empty project library is useful', async () => {

@@ -62,7 +62,7 @@ def test_run_writes_every_artifact_and_is_reproducible(books) -> None:
 def test_validation_is_sorted_and_never_claims_more_than_checked(books) -> None:
     root, _, release, source, count = books
     result = produce(source, root / "run c", [release], expected_puzzles=count)
-    validation = json.loads((root / "run c" / "publishing-validation.json").read_text())
+    validation = json.loads((root / "run c" / "publishing-validation.json").read_bytes())
     assert set(validation) >= {"blocking", "warnings", "manual_review", "verified"}
     assert any(i["code"] == "physical_proof" for i in validation["manual_review"])
     assert "Nothing here is a KDP approval" in validation["note"]
@@ -105,6 +105,7 @@ def test_output_owned_by_another_book_is_refused(books) -> None:
 def test_missing_cover_and_no_previous_book_are_reported() -> None:
     validation = classify(None, None, False, None, None, None)
     assert [i.code for i in validation.blocking] == ["cover_not_configured"]
+    assert "Cover page" in validation.blocking[0].message
     assert [i.code for i in validation.warnings] == ["no_previous_book"]
     assert validation.verified == ()
 

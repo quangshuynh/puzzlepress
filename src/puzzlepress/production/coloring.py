@@ -482,7 +482,12 @@ def classify_coloring(
         verified += found[2]
     if project.cover is None:
         blocking.append(
-            Item("cover", "cover_not_configured", "No cover is configured; KDP needs one.")
+            Item(
+                "cover",
+                "cover_not_configured",
+                "The book has no cover yet, and KDP needs one. Design it on Studio's Cover page, "
+                "or add `cover` to book.yaml.",
+            )
         )
     else:
         if cover_error:

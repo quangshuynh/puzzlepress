@@ -172,8 +172,15 @@ export function Inspector({
         <section className="notice error">
           <h3>Generation failed</h3>
           <Issues issues={result.errors} />
-          <p>The engine kept the authored words, dimensions, and search limits.</p>
-          <p>Review the source configuration on disk before trying again.</p>
+          <p>
+            Your words, grid size and limits were kept as they are. A larger grid, more directions
+            or fewer words make room; another grid may already do.
+          </p>
+          <p>
+            <a href={`/books/${project.key}/edit?puzzle=${encodeURIComponent(result.id)}`}>
+              Open the puzzle
+            </a>
+          </p>
           {result.failure_stats && (
             <p>
               {result.failure_stats.attempts} attempts · {result.failure_stats.restarts} restarts

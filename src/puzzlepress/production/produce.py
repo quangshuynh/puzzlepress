@@ -233,7 +233,12 @@ def classify(
             )
     if not cover_configured:
         blocking.append(
-            Item("cover", "cover_not_configured", "No cover is configured; KDP needs one.")
+            Item(
+                "cover",
+                "cover_not_configured",
+                "The book has no cover yet, and KDP needs one. Design it on Studio's Cover page, "
+                "or add `cover` to book.yaml.",
+            )
         )
     elif cover_report is not None:
         b, w, m = _preflight_items("cover_preflight", cover_report)

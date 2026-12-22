@@ -18,6 +18,7 @@ from .project import load_project
 from .publication import (
     ARTWORK_BLANK_REASON,
     REVERSE_BLANK_REASON,
+    SPREAD_BLANK_REASON,
     PageKind,
     PlanPage,
     PublicationPlan,
@@ -92,6 +93,8 @@ def _entry(page: PlanPage, plan: PublicationPlan) -> str:
             return "Blank: coloring page starts on recto"
         if page.blank_reason == "divider_recto_start":
             return f"Blank: {'section' if coloring else 'theme'} divider starts on recto"
+        if page.blank_reason == SPREAD_BLANK_REASON:
+            return "Blank: puzzle spread starts on verso"
         before = page.blank_before.value.replace("_", " ") if page.blank_before else "?"
         return f"Blank: {before} start on recto"
     if page.artwork is not None:
@@ -101,6 +104,8 @@ def _entry(page: PlanPage, plan: PublicationPlan) -> str:
         return f"{'Section' if coloring else 'Theme'} divider: {page.divider.title}"
     if page.puzzle is not None:
         ref = page.puzzle
+        if page.kind is PageKind.PUZZLE_WORDS:
+            return f"Word list for puzzle {ref.ordinal}: {ref.title} [{ref.id}]"
         where = f"; solution p. {label(page.solution_page)}" if page.solution_page else ""
         return f"Puzzle {ref.ordinal}: {ref.title} [{ref.id}]{where}"
     if page.solutions:
