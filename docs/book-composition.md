@@ -119,7 +119,8 @@ theme name), `text`, `quote` and `attribution` (the author's words; nothing is
 supplied). Each theme's puzzles must be consecutive in publication order
 (`themes_not_contiguous`); a listed theme no puzzle uses is `unknown_theme`. With
 `start: recto`, one blank with reason `divider_recto_start` precedes a divider
-that would fall on a verso. Dividers belong to the puzzles section and are
+that would fall on a verso; with `start: any` a spread's own blank may follow a
+divider that falls there. Dividers belong to the puzzles section and are
 counted but never print a page number; they change
 the page count, so the cover must be rebuilt. Without `dividers`, plans and
 identities are unchanged. Divider styling (layout, tint, photograph) is the

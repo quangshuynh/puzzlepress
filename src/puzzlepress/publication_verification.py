@@ -335,12 +335,10 @@ def _check_dividers(pages: tuple[PlanPage, ...], project: Project, fail: _Fail) 
         )
         if actual != expected:
             fail(path, "divider", "Divider text differs from the composition.")
-        following = pages[page.index] if page.index < len(pages) else None
-        if (
-            following is None
-            or following.puzzle is None
-            or following.puzzle.theme != page.divider.theme
-        ):
+        after = pages[page.index : page.index + 2]
+        if len(after) == 2 and after[0].blank_reason == SPREAD_BLANK_REASON:
+            after = after[1:]  # The blank that puts a spread's word list on a left page.
+        if not after or after[0].puzzle is None or after[0].puzzle.theme != page.divider.theme:
             fail(path, "divider", "A divider must directly precede its theme's first puzzle.")
         if dividers.start is SectionStart.RECTO and page.side is not Side.RECTO:
             fail(path, "recto", "Dividers must start on a recto page.")

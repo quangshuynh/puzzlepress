@@ -493,6 +493,23 @@ def test_spread_with_dividers_aligns_and_verifies():
             assert page.side is Side.VERSO
 
 
+def test_a_divider_on_a_left_page_is_followed_by_a_blank_then_the_spread():
+    # Dividers may start on either side; a word list may not. The blank between them is
+    # the planner's own, so the plan check must accept it and the book must build.
+    data = book(layout="spread", dividers={"start": "any", "themes": []}, puzzles=3).to_dict()
+    del data["composition"]["front_matter"][1:]
+    project = validate_project(data).require_project()
+    built = build(project)
+    plan = built.plan
+    kinds = [page.kind for page in plan.pages[1:4]]
+    assert kinds == [PageKind.DIVIDER, PageKind.BLANK, PageKind.PUZZLE_WORDS]
+    assert plan.pages[2].blank_reason == SPREAD_BLANK_REASON
+    assert verify_publication_plan(plan, project, built.report).valid
+    moved = [replace(page, divider=None) if page.index == 2 else page for page in plan.pages]
+    broken = replace(plan, pages=tuple(moved))
+    assert not verify_publication_plan(broken, project, built.report).valid
+
+
 def test_spread_recto_start_without_dividers_is_refused():
     data = book().to_dict()
     data["composition"]["puzzles"] = {"start": "recto", "layout": "spread"}
