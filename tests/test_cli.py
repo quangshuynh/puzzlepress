@@ -1,11 +1,13 @@
+import json
+import os
 import subprocess
 import sys
 
 import pytest
 
-from puzzlepress import __version__, build_identity, load_project
+from puzzlepress import __version__, build_identity, dump_project, load_project
 from puzzlepress.cli import main
-from tests.helpers import installed_puzzlepress
+from tests.helpers import demo_variant, installed_puzzlepress
 
 
 def run_cli(*args):
@@ -39,6 +41,73 @@ def test_validate_and_inspect(example_path):
         build_identity(load_project(example_path).project),
     ):
         assert expected in result.stdout
+
+
+@pytest.mark.parametrize("command", ["book plan", "book audit", "inspect", "publish validate"])
+def test_a_title_the_terminal_cannot_show_is_escaped_not_a_crash(tmp_path, command):
+    """Output that is piped on Windows has a small character set; so has an old console."""
+
+    def rename(data):
+        data["book"]["title"] = "From \u0391 to \u03a9"
+        data["word_search"]["puzzles"][0]["title"] = "\u0391 Greek Start"
+
+    book = tmp_path / "book.yaml"
+    book.write_text(dump_project(demo_variant(rename)), encoding="utf-8")
+    result = subprocess.run(
+        [sys.executable, "-m", "puzzlepress", *command.split(), str(book)],
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "ascii"},
+    )
+    assert b"Traceback" not in result.stderr
+    assert result.stdout
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "puzzle inventory {book}",
+        "puzzle compare {book} --json",
+        "book produce {book} --output {out} --json",
+        "book plan {book} --json",
+    ],
+)
+def test_printed_json_is_plain_ascii_whatever_the_terminal_shows(tmp_path, command):
+    """An escape for a character the terminal lacks is not JSON unless JSON wrote it."""
+
+    def rename(data):
+        data["book"]["title"] = "Caf\u00e9 \u201cOne\u201d"
+        data["word_search"]["puzzles"][0]["title"] = "At the Caf\u00e9 \u201cOne\u201d"
+
+    book = tmp_path / "source" / "book.yaml"
+    book.parent.mkdir()
+    book.write_text(dump_project(demo_variant(rename)), encoding="utf-8")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "puzzlepress",
+            *(part.format(book=book, out=tmp_path / "out") for part in command.split()),
+        ],
+        capture_output=True,
+        env={**os.environ, "PYTHONIOENCODING": "ascii"},
+    )
+    printed = json.dumps(json.loads(result.stdout), ensure_ascii=False)
+    assert "Caf\u00e9" in printed or "inventory" not in command  # The others hold no titles.
+
+
+def test_a_stopped_production_names_the_page_and_the_puzzle(tmp_path, capsys):
+    def rename(data):
+        data["word_search"]["puzzles"][1]["title"] = "Harbour \u2713"
+
+    book = tmp_path / "source" / "book.yaml"
+    book.parent.mkdir()
+    project = demo_variant(rename, puzzles=3)
+    book.write_text(dump_project(project), encoding="utf-8")
+    assert main(["book", "produce", str(book), "--output", str(tmp_path / "out")]) == 1
+    error = capsys.readouterr().err
+    assert "Production stopped at layout:" in error
+    assert "no character for \u2713 in 'Harbour \u2713'" in error
+    assert "page " in error and "puzzle, p2, puzzle_title" in error
 
 
 @pytest.mark.parametrize(

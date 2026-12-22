@@ -249,7 +249,7 @@ def run_build_command(args: argparse.Namespace) -> int:
             )
         print(f"Interior build failed at {error.stage}; no interior was written.", file=sys.stderr)
         for issue in error.issues:
-            print(f"  {_describe_issue(issue)}", file=sys.stderr)
+            print(f"  {describe_issue(issue)}", file=sys.stderr)
         return 1
     manifest = build.manifest
     if args.json:
@@ -297,7 +297,7 @@ def run_build_command(args: argparse.Namespace) -> int:
             print(f"Quality: {headline(report.errors, report.warnings)}")
             print(f"Quality report: {page}")
     for warning in build.layout.warnings:
-        print(f"Warning: {_describe_issue(warning)}", file=sys.stderr)
+        print(f"Warning: {describe_issue(warning)}", file=sys.stderr)
     if report is not None and report.errors:
         print("The interior was written, but the check found errors in it:", file=sys.stderr)
         print_problems(report)
@@ -320,7 +320,7 @@ def run_preflight_command(args: argparse.Namespace) -> int:
         )
     except InteriorError as error:
         for issue in error.issues:
-            print(f"Preflight failed: {_describe_issue(issue)}", file=sys.stderr)
+            print(f"Preflight failed: {describe_issue(issue)}", file=sys.stderr)
         return 1
     result = preflight_interior(
         loaded.project,
@@ -384,7 +384,7 @@ def run_preflight_command(args: argparse.Namespace) -> int:
     return 0 if report.kdp_ready and not write_failed else 1
 
 
-def _describe_issue(issue: "LayoutIssue") -> str:
+def describe_issue(issue: "LayoutIssue") -> str:
     where = [
         f"page {issue.page}" if issue.page is not None else None,
         f"pdf page {issue.physical_page}" if issue.physical_page is not None else None,
@@ -393,5 +393,6 @@ def _describe_issue(issue: "LayoutIssue") -> str:
         issue.region,
     ]
     context = ", ".join(part for part in where if part)
-    measured = f" (actual {issue.actual}; required {issue.required})" if issue.actual else ""
+    required = f"; required {issue.required}" if issue.required else ""
+    measured = f" (actual {issue.actual}{required})" if issue.actual else ""
     return f"[{issue.code}] {issue.message}{measured}" + (f" [{context}]" if context else "")

@@ -92,7 +92,8 @@ def _make_thresholds(args: argparse.Namespace) -> object:
 
 
 def _dump(data: object) -> None:
-    print(json.dumps(data, ensure_ascii=False, sort_keys=True, indent=2))
+    """JSON in plain ASCII: a console or a pipe cannot spoil it, whatever it can show."""
+    print(json.dumps(data, ensure_ascii=True, sort_keys=True, indent=2))
 
 
 def run_inventory(args: argparse.Namespace) -> int:
@@ -113,7 +114,7 @@ def run_inventory(args: argparse.Namespace) -> int:
         target.write_text(text, encoding="utf-8", newline="\n")
         print(f"Inventory: {target}")
     else:
-        sys.stdout.write(text)
+        _dump(inventory.to_dict())
         return 0 if inventory.coverage.complete else 1
     c = inventory.coverage
     print(
@@ -148,11 +149,14 @@ def run_compare(args: argparse.Namespace) -> int:
         write_file(directory, "duplicate-report.json", report_json(report).encode())
         write_file(directory, "duplicate-report.md", report_markdown(report).encode())
     if args.json:
-        sys.stdout.write(report_json(report))
+        _dump(report.to_dict())
     else:
         sys.stdout.write(report_markdown(report))
     if not args.previous:
-        print("No --previous book given: only repeats within this book were checked.")
+        print(
+            "No --previous book given: only repeats within this book were checked.",
+            file=sys.stderr if args.json else sys.stdout,
+        )
     return 0 if report.clean or (not args.previous and not report.matches) else 1
 
 
@@ -194,6 +198,7 @@ def run_photos(args: argparse.Namespace) -> int:
 
 
 def run_produce(args: argparse.Namespace) -> int:
+    from .book_cli import describe_issue
     from .cover.issues import CoverError
     from .interior import InteriorError
     from .production.produce import produce, validation_markdown
@@ -211,7 +216,7 @@ def run_produce(args: argparse.Namespace) -> int:
     except (InteriorError, CoverError) as error:
         print(f"Production stopped at {error.stage}:", file=sys.stderr)
         for issue in error.issues:
-            print(f"  [{issue.code}] {issue.message}", file=sys.stderr)
+            print(f"  {describe_issue(issue)}", file=sys.stderr)
         return 1
     for note in result.notes:  # Only after an interrupted earlier run.
         print(f"Recovered: {note}", file=sys.stderr)

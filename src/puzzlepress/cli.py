@@ -1,6 +1,7 @@
 """Terminal presentation only; all project behavior lives in reusable APIs."""
 
 import argparse
+import io
 import sys
 from collections.abc import Sequence
 
@@ -19,7 +20,16 @@ from .validation import ProjectError
 from .wordsearch import WordSearchError
 
 
+def _tolerant_terminal() -> None:
+    """Titles and words keep their Unicode; a console, or a pipe on Windows, that cannot
+    show a character gets an escape instead of a crash after the work is done."""
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="backslashreplace")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
+    _tolerant_terminal()
     parser = argparse.ArgumentParser(
         prog="puzzlepress",
         description="Plan books, validate projects, generate word searches, build interiors "
