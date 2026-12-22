@@ -28,22 +28,24 @@ import copy
 import hashlib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
 from .content_validation import _Reader
+from .cover.geometry import DESIGN_INSET
 from .cover.variables import LIVE_VARIABLES
 from .cover_config import (
     METADATA_ROLES,
+    SMALLEST_SCALED,
     CoverConfig,
     CoverFont,
     CoverImage,
     Crop,
 )
 from .cover_design import PhotoElement, Region, TextBoxElement
-from .cover_richtext import is_rich
-from .cover_validation import HEX_COLOR, LAYER_ID, _fonts, validate_cover
+from .cover_richtext import MAX_SIZE, is_rich
+from .cover_validation import HEX_COLOR, LAYER_ID, TYPE_SCALE, _fonts, validate_cover
 from .errors import ValidationIssue
 from .models import Project
 
@@ -57,6 +59,7 @@ MAX_SLOTS = 4
 IDENTITY_PREFIX = "pp1-cover-template-sha256-"
 # The reference trim template coordinates are authored against (8.5 x 11 in).
 REFERENCE_TRIM = (612.0, 792.0)
+PAGE_REGIONS = ("back", "front")
 BINDINGS = (
     "title",
     "subtitle",
@@ -275,19 +278,93 @@ class SlotPhoto:
     crop: Crop
 
 
-def _scale(element: dict[str, object], sx: float, sy: float, spine: float) -> None:
-    box = element.get("box")
-    if isinstance(box, dict):
-        if box.get("width") == "spine":
-            box["x"], box["width"] = 0.0, round(spine, 2)
-        elif sx != 1.0:
-            box["x"], box["width"] = round(box["x"] * sx, 2), round(box["width"] * sx, 2)
-        if sy != 1.0:
-            box["y"], box["height"] = round(box["y"] * sy, 2), round(box["height"] * sy, 2)
-    for end in ("from", "to"):
-        point = element.get(end)
-        if isinstance(point, dict) and (sx != 1.0 or sy != 1.0):
-            point["x"], point["y"] = round(point["x"] * sx, 2), round(point["y"] * sy, 2)
+def _on_page(value: float, length: float, other: float) -> float:
+    """Where a coordinate drawn on a page `length` long belongs on one `other` long.
+
+    The bleed and the margin the cover's own type keeps are the same size on every page,
+    so there a coordinate keeps its distance from the edge. What lies between them scales.
+    """
+    if value <= DESIGN_INSET:
+        return value
+    if value >= length - DESIGN_INSET:
+        return other - (length - value)
+    scale = (other - 2 * DESIGN_INSET) / (length - 2 * DESIGN_INSET)
+    return DESIGN_INSET + (value - DESIGN_INSET) * scale
+
+
+@dataclass(frozen=True)
+class _Refit:
+    """Moves a design from the page it was drawn on to another page (points)."""
+
+    drawn_on: tuple[float, float]
+    page: tuple[float, float]
+    spine: float | None = None  # Replaces "spine" as a box width.
+    keeping: bool = False  # Towards the reference page, to undo `design` exactly.
+
+    @property
+    def _scales(self) -> tuple[float, float]:
+        return self.page[0] / self.drawn_on[0], self.page[1] / self.drawn_on[1]
+
+    def type_size(self, size: float) -> float:
+        """Type is set smaller with its page, down to a readable size, and never larger
+        than drawn."""
+        sx, sy = self._scales
+        if self.keeping:
+            return min(round(size * max(sx, sy, 1.0), 4), MAX_SIZE)
+        scaled = round(size * min(sx, sy, 1.0), 1)
+        return max(scaled, min(size, SMALLEST_SCALED))
+
+    def element(self, element: dict[str, object]) -> None:
+        (width, height), (new_width, new_height) = self.drawn_on, self.page
+        places = 4 if self.keeping else 2
+        # Only the front and back are as wide as the page; the wrap and spine are not.
+        on_page = element.get("region") in PAGE_REGIONS
+
+        def x(value: float) -> float:
+            if on_page:
+                return _on_page(value, width, new_width)
+            return value * new_width / width
+
+        def y(value: float) -> float:
+            return _on_page(value, height, new_height)
+
+        box = element.get("box")
+        if isinstance(box, dict):
+            if box.get("width") == "spine":
+                if self.spine is not None:
+                    box["x"], box["width"] = 0.0, round(self.spine, 2)
+            elif new_width != width:
+                left, right = x(box["x"]), x(box["x"] + box["width"])
+                box["x"], box["width"] = round(left, places), round(right - left, places)
+            if new_height != height:
+                low, high = y(box["y"]), y(box["y"] + box["height"])
+                box["y"], box["height"] = round(low, places), round(high - low, places)
+        for end in ("from", "to"):
+            point = element.get(end)
+            if isinstance(point, dict) and self.page != self.drawn_on:
+                point["x"] = round(x(point["x"]), places)
+                point["y"] = round(y(point["y"]), places)
+        if element.get("type") == "text":
+            self.styles([element])
+            rich = element.get("rich")
+            if isinstance(rich, dict):
+                self.styles([run for block in rich["blocks"] for run in block["runs"]])
+
+    def type_setting(self, setting: object) -> dict[str, object]:
+        """The cover's `type` with the preset type set to suit the page."""
+        data = dict(setting) if isinstance(setting, Mapping) else {}
+        sx, sy = self._scales
+        scale = data.pop("scale", 1.0)
+        if self.keeping:
+            scale = min(round(scale * max(sx, sy, 1.0), 2), TYPE_SCALE[1])
+        else:
+            scale = max(round(scale * min(sx, sy, 1.0), 2), TYPE_SCALE[0])
+        return data if scale == 1.0 else {**data, "scale": scale}
+
+    def styles(self, styles: Iterable[object]) -> None:
+        for style in styles:
+            if isinstance(style, dict) and isinstance(style.get("size"), (int, float)):
+                style["size"] = self.type_size(style["size"])
 
 
 def instantiate(
@@ -299,7 +376,7 @@ def instantiate(
 ) -> tuple[dict[str, object], tuple[int, ...]]:
     """The template as a version 3 cover section, and the required slots left unfilled."""
     design = copy.deepcopy(dict(template.design))
-    sx, sy = trim[0] / REFERENCE_TRIM[0], trim[1] / REFERENCE_TRIM[1]
+    refit = _Refit(REFERENCE_TRIM, trim, spine_width)
     filled = {index + 1: photo for index, photo in enumerate(photos)}
     missing: list[int] = []
     elements: list[dict[str, object]] = []
@@ -307,7 +384,7 @@ def instantiate(
         needs = element.pop("requires_slot", None)
         if isinstance(needs, int) and needs not in filled:
             continue
-        _scale(element, sx, sy, spine_width)
+        refit.element(element)
         kind = element.get("type")
         if kind == "photo":
             slot = int(element.pop("slot"))  # type: ignore[call-overload]
@@ -344,14 +421,16 @@ def instantiate(
         elements.append(element)
     cover: dict[str, object] = {
         "version": 3,
-        "type": design.get("type", {}),
+        "type": refit.type_setting(design.get("type")),
         "legibility": design.get("legibility", "none"),
         "spine_text": design.get("spine_text", "auto"),
         "regions": design.get("regions"),
         "elements": elements,
     }
-    if design.get("text"):
-        cover["text"] = design["text"]
+    text_styles = design.get("text")
+    if isinstance(text_styles, dict) and text_styles:
+        cover["text"] = text_styles
+        refit.styles(text_styles.values())
     if template.fonts:
         cover["fonts"] = [font.to_dict() for font in template.fonts]
     return cover, tuple(missing)
@@ -710,8 +789,12 @@ def template_from_cover(
     name: str,
     description: str,
     spine_width: float,
+    trim: tuple[float, float] = REFERENCE_TRIM,
 ) -> CoverTemplate:
     """The project's cover design as a custom template, without the book's identity.
+
+    `trim` is the page the cover was drawn on; the template keeps the design for the
+    reference page, so applying it to the same size gives the same design back.
 
     Photographs become numbered slots; book words in text boxes become bindings;
     display-text overrides, visibility, back-cover copy and extra layers stay with
@@ -727,6 +810,7 @@ def template_from_cover(
     designed = cover if cover.designed else convert_to_regions(cover)
     data = designed.to_dict()
     values = template_values(project)
+    refit = _Refit(trim, REFERENCE_TRIM, keeping=True)
     slots: dict[str, int] = {}
     elements: list[dict[str, object]] = []
     for element, raw in zip(designed.elements, data["elements"], strict=True):  # type: ignore[call-overload]
@@ -751,14 +835,16 @@ def template_from_cover(
             and abs(float(box["width"]) - spine_width) < 0.01
         ):
             box["width"] = "spine"
+        refit.element(item)
         elements.append(item)
     styles: dict[str, dict[str, object]] = {}
     for role, layer in designed.text:
         style = {k: v for k, v in layer.to_dict().items() if k not in ("text", "visible")}
+        refit.styles([style])
         if style:
             styles[role.value] = style
     design: dict[str, object] = {
-        "type": data["type"],
+        "type": refit.type_setting(data["type"]),
         "legibility": data["legibility"],
         "spine_text": data["spine_text"],
         "regions": data["regions"],

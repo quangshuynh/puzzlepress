@@ -41,6 +41,7 @@ from puzzlepress.cover_template_store import (
     save_template,
     unique_id,
 )
+from puzzlepress.interior.spec import DEFAULT_PROFILE, PROFILES
 
 from .covering import (
     BUNDLED_FONTS,
@@ -267,14 +268,15 @@ class TemplateService:
         _, directory = self.covers._folders(key, project)
         try:
             facts = read_interior_facts(directory, project, require_current=False)
-            spine = cover_geometry(
-                facts.page_count, facts.trim_width, facts.trim_height, facts.paper
-            ).spine_width
+            trim = facts.trim_width, facts.trim_height
+            spine = cover_geometry(facts.page_count, *trim, facts.paper).spine_width
         except CoverError:
             spine = 0.0  # No interior yet: spine boxes keep their authored width.
+            chosen = PROFILES[project.printing.profile if project.printing else DEFAULT_PROFILE]
+            trim = chosen.trim.width, chosen.trim.height
         try:
             template = template_from_cover(
-                project, unique_id(source, _slug(title)), title, about, spine
+                project, unique_id(source, _slug(title)), title, about, spine, trim
             )
             saved = save_template(source, template)
         except TemplateError as error:

@@ -283,13 +283,19 @@ def _crop(reader: _Reader, raw: object, path: str) -> Crop:
     )
 
 
+# The upper bound leaves room for a small page's design kept as a template for a large one.
+TYPE_SCALE = (0.5, 3.0)
+
+
 def _type(reader: _Reader, raw: object, path: str) -> CoverType:
-    data = reader.mapping(raw, path, {"style", "position", "align", "tone"})
+    data = reader.mapping(raw, path, {"style", "position", "align", "tone", "scale"})
+    scale = _bounded(reader, data.get("scale", 1.0), f"{path}.scale", *TYPE_SCALE)
     return CoverType(
         _choice(reader, data.get("style", "editorial"), f"{path}.style", CoverStyle),
         _choice(reader, data.get("position", "top"), f"{path}.position", TitlePosition),
         _choice(reader, data.get("align", "center"), f"{path}.align", TextAlign),
         _choice(reader, data.get("tone", "light"), f"{path}.tone", TextTone),
+        1.0 if scale is None else scale,
     )
 
 

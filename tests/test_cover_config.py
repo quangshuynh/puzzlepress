@@ -73,6 +73,18 @@ def test_full_cover_round_trips_through_canonical_yaml():
     assert parse_project(dump_project(project)) == project
 
 
+def test_type_scale_is_recorded_only_when_it_changes_anything():
+    def cover(value):
+        return demo_variant(with_cover(value)).cover
+
+    plain = cover(MINIMAL).to_dict()
+    assert cover({**MINIMAL, "type": {"scale": 1}}).to_dict() == plain
+    assert "scale" not in plain["type"]
+    scaled = cover({**MINIMAL, "type": {"scale": 0.6}})
+    assert scaled.to_dict()["type"]["scale"] == 0.6
+    assert cover(scaled.to_dict()) == scaled
+
+
 def test_cover_never_changes_build_identity():
     plain = demo_variant()
     covered = demo_variant(with_cover(MINIMAL))
@@ -155,6 +167,8 @@ def test_crop_bounds_are_inclusive():
         ({**MINIMAL, "layout": "collage"}, [("cover.layout", "choice")]),
         ({**MINIMAL, "type": {"style": "script"}}, [("cover.type.style", "choice")]),
         ({**MINIMAL, "type": {"x": 1}}, [("cover.type.x", "unknown_field")]),
+        ({**MINIMAL, "type": {"scale": 0.4}}, [("cover.type.scale", "range")]),
+        ({**MINIMAL, "type": {"scale": "big"}}, [("cover.type.scale", "number")]),
         ({**MINIMAL, "legibility": "glow"}, [("cover.legibility", "choice")]),
         ({**MINIMAL, "spine_text": "always"}, [("cover.spine_text", "choice")]),
         ({**MINIMAL, "background": "red"}, [("cover.background", "color")]),

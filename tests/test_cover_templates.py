@@ -10,6 +10,7 @@ import pytest
 
 from puzzlepress.cover.build import render_cover
 from puzzlepress.cover.geometry import cover_geometry
+from puzzlepress.cover.model import CoverPhoto, CoverShape
 from puzzlepress.cover_config import TextRole
 from puzzlepress.cover_design import PhotoElement, ShapeElement, TextBoxElement
 from puzzlepress.cover_template import (
@@ -136,14 +137,100 @@ def test_templates_follow_the_spine_and_scale_coordinates_to_the_trim():
         cover = apply_template(band, book(), spine(pages), TRIM).cover
         (element,) = [e for e in cover.elements if e.id == "spine-band"]
         assert element.box.width == pytest.approx(spine(pages), abs=0.005)
-    half = apply_template(band, book(), spine(), (TRIM[0] / 2, TRIM[1] / 2)).cover
     full = apply_template(band, book(), spine(), TRIM).cover
-    first = next(e for e in full.elements if e.id == "front-frame")
-    scaled = next(e for e in half.elements if e.id == "front-frame")
-    assert scaled.box.width == pytest.approx(first.box.width / 2, abs=0.01)
+    first = next(e for e in full.elements if e.id == "front-frame").box
+    half = apply_template(band, book(), spine(), (TRIM[0] / 2, TRIM[1] / 2)).cover
+    scaled = next(e for e in half.elements if e.id == "front-frame").box
+    # Margins keep their size, so a frame stays as far from the trim as it was drawn.
+    assert (scaled.x, scaled.y) == (first.x, first.y) == (30, 30)
+    right, top = scaled.x + scaled.width, scaled.y + scaled.height
+    assert (TRIM[0] / 2 - right, TRIM[1] / 2 - top) == pytest.approx((30, 30), abs=0.02)
+
+
+def test_the_middle_of_a_design_scales_between_fixed_margins():
+    rule = {
+        "id": "rule",
+        "type": "line",
+        "region": "front",
+        "from": {"x": 36, "y": 396},
+        "to": {"x": 306, "y": 756},
+        "color": "#1d2a44",
+        "width": 2,
+    }
+    kept = template_from_cover(
+        book(photo=False, cover={"elements": [rule]}), "mine", "Mine", "", spine()
+    )
+    cover = apply_template(kept, book(photo=False), spine(), (inches(5), inches(8))).cover
+    (line,) = cover.elements
+    # The middle of the page stays the middle; the 0.5 in margin stays 0.5 in.
+    assert (line.start.x, line.start.y) == (36, 288)
+    assert (line.end.x, line.end.y) == (180, 540)
 
 
 # ------------------------------------------------------------------ applying
+
+
+def on_size(template_id: str, width: float, height: float):
+    """A built-in applied to a book of another page size, and what its cover reports."""
+    size = inches(width), inches(height)
+    width_of_spine = cover_geometry(95, *size, Paper.WHITE).spine_width
+    built = book()
+    built = replace(
+        built, cover=apply_template(builtin(template_id), built, width_of_spine, size).cover
+    )
+    interior = replace(facts(95, Paper.WHITE), trim_width=size[0], trim_height=size[1])
+    photos = {PHOTO.info.sha256: PHOTO, OTHER.info.sha256: OTHER}
+    result = render_cover(built, interior, photos, allow_layout_issues=True)
+    return built.cover, result
+
+
+@pytest.mark.parametrize("size", [(5, 8), (8.25, 6), (8.27, 11.69)])
+def test_what_runs_off_the_page_still_does_on_other_sizes(size):
+    """Bleed is 0.125 in on every size: it never scales with the page."""
+    width, height = (inches(side) for side in size)
+    energy, _ = on_size("motorsport-energy", *size)
+    elements = {element.id: element for element in energy.elements}
+    photo, block = elements["front-photo"].box, elements["back-block"].box
+    assert (photo.x, photo.x + photo.width) == pytest.approx((0, width + 9), abs=0.02)
+    assert (block.x, block.y) == (-9, -9)
+    assert block.x + block.width == pytest.approx(width + 9, abs=0.02)
+    puzzles, _ = on_size("classic-puzzle-collection", *size)
+    band = {element.id: element for element in puzzles.elements}["front-band"].box
+    assert band.y + band.height == pytest.approx(height + 9, abs=0.02)
+
+
+@pytest.mark.parametrize("template_id", BUILTIN_ORDER)
+@pytest.mark.parametrize("size", [(5, 8), (5.06, 7.81), (6, 9), (8.25, 6), (8.27, 11.69)])
+def test_every_builtin_renders_cleanly_on_small_landscape_and_large_pages(template_id, size):
+    cover, result = on_size(template_id, *size)
+    assert result.layout_issues == () and result.layout.warnings == ()
+    assert all(e.size >= 9 for e in cover.elements if isinstance(e, TextBoxElement))
+
+
+def meetings(result):
+    """Which book text each drawn element lies under."""
+    layout = result.layout
+    drawn = [
+        (item.role, getattr(item, "region", None) or item.bounds)
+        for item in layout.stack
+        if isinstance(item, CoverPhoto | CoverShape)
+    ]
+    return {
+        (text.role, role)
+        for text in layout.texts
+        if ":" not in text.role  # Book text; a text box belongs to the art.
+        for role, box in drawn
+        if text.bounds.overlaps(box, 0.01)
+    }
+
+
+@pytest.mark.parametrize("template_id", BUILTIN_ORDER)
+def test_book_text_keeps_clear_of_the_art_it_clears_on_a_letter_page(template_id):
+    """A design scales with its page, and so does the type set around it."""
+    _, letter = on_size(template_id, 8.5, 11)
+    for size in ((5, 8), (6, 9), (8.25, 6), (7, 10)):
+        _, other = on_size(template_id, *size)
+        assert meetings(other) <= meetings(letter), size
 
 
 def test_applying_keeps_book_identity_overrides_back_text_extras_and_photos():
@@ -336,6 +423,50 @@ def test_saving_a_cover_as_a_template_drops_the_book_identity(tmp_path):
     cover = apply_template(template, other, spine(), TRIM).cover
     (tag,) = [e for e in cover.elements if e.id == "tag"]
     assert tag.text == "Garden Word Search, volume one"
+
+
+@pytest.mark.parametrize("size", [(6, 9), (8.25, 6), (8.27, 11.69)])
+def test_a_template_saved_from_another_page_size_fits_that_size_again(size):
+    """Templates are kept for an 8.5 x 11 in page, whatever page they were drawn on."""
+    small = inches(size[0]), inches(size[1])
+    tag = {
+        "id": "tag",
+        "type": "text",
+        "region": "front",
+        "box": {"x": 36, "y": 90, "width": 220, "height": 80},
+        "text": "Volume one",
+        "size": 12.5,
+    }
+    band = {
+        "id": "band",
+        "type": "rect",
+        "region": "front",
+        "box": {"x": -9, "y": -9, "width": small[0] + 18, "height": 60},
+        "fill": "#1d2a44",
+        "stroke": None,
+    }
+    rule = {
+        "id": "rule",
+        "type": "line",
+        "region": "back",
+        "from": {"x": 36, "y": 100},
+        "to": {"x": 200, "y": 100},
+        "color": "#1d2a44",
+        "width": 2,
+    }
+    title = {"title": {"size": 30}}
+    built = book(
+        photo=False,
+        cover={"elements": [band, tag, rule], "text": title, "type": {"scale": 0.85}},
+    )
+    kept = template_from_cover(built, "mine", "Mine", "", spine(), small)
+    again = apply_template(kept, built, spine(), small).cover
+    assert again.elements == built.cover.elements
+    assert again.layer(TextRole.TITLE).size == 30 and again.type == built.cover.type
+    # On the page the template is kept for, the same design fills the larger page.
+    letter = apply_template(kept, built, spine(), TRIM).cover
+    edge = {element.id: element for element in letter.elements}["band"].box
+    assert (edge.x, edge.x + edge.width) == pytest.approx((-9, TRIM[0] + 9), abs=0.02)
 
 
 def test_custom_store_save_duplicate_rename_and_delete(tmp_path):

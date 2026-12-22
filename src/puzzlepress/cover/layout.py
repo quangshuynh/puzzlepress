@@ -15,6 +15,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from ..cover_config import (
+    SMALLEST_SCALED,
     CoverConfig,
     CoverLayoutKind,
     CoverStyle,
@@ -96,6 +97,27 @@ class Preset:
     body_pitch: float
     imprint_face: CoverFace
     imprint_size: float
+
+    def scaled(self, scale: float) -> "Preset":
+        """Front and back type `scale` times the size, never made too small to read.
+
+        The spine keeps its size: it already fits the spine it is set on.
+        """
+        if scale == 1.0:
+            return self
+
+        def size(value: float) -> float:
+            return max(round(value * scale, 1), min(value, SMALLEST_SCALED))
+
+        return replace(
+            self,
+            title_max=size(self.title_max),
+            title_min=size(self.title_min),
+            subtitle_size=size(self.subtitle_size),
+            author_size=size(self.author_size),
+            body_size=size(self.body_size),
+            imprint_size=size(self.imprint_size),
+        )
 
 
 PRESETS = {
@@ -953,7 +975,7 @@ def _layout_cover(
     `photo` is the decoded photograph (versions 1 and 2) or every photograph the
     configuration places, keyed by SHA-256.
     """
-    preset = PRESETS[config.type.style]
+    preset = PRESETS[config.type.style].scaled(config.type.scale)
     color = LIGHT if config.type.tone is TextTone.LIGHT else DARK
     media = geometry.media
     front, front_boxes = _front(copy, preset, config, geometry.front_design, color, fonts)
