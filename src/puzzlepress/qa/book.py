@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from ..interior.spec import PrintSpecification
 from ..models import Project
-from . import file_checks, page_checks, print_checks, puzzle_checks
+from . import file_checks, page_checks, print_checks, promise_checks, puzzle_checks
 from .evidence import Evidence, gather
 from .model import Area, Check, Finding, Outcome, Problem
 from .reader import UnreadablePdf
@@ -30,6 +30,7 @@ RULES = (
     Rule("page_numbers", Area.PAGES, "Page numbers", page_checks.page_numbers),
     Rule("references", Area.PAGES, "Page references", page_checks.references),
     Rule("printed_text", Area.PAGES, "Printed text", page_checks.printed_text),
+    Rule("promises", Area.PAGES, "Promises in the text", promise_checks.promises),
     Rule("puzzle_count", Area.PUZZLES, "Puzzles and answers", puzzle_checks.puzzle_count),
     Rule("word_lists", Area.PUZZLES, "Word lists", puzzle_checks.word_lists),
     Rule("letter_grids", Area.PUZZLES, "Letter grids", puzzle_checks.letter_grids),

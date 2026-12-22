@@ -144,22 +144,22 @@ def _singular(word: str) -> str:
     return word
 
 
-_UNITS = {
+UNITS = {
     "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8,
     "nine": 9, "ten": 10, "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14,
     "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18, "nineteen": 19,
 }  # fmt: skip
-_TENS = {
+TENS = {
     "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70,
     "eighty": 80, "ninety": 90,
 }  # fmt: skip
 _NUMBER = (
     r"(?:a|one)\s+hundred|\d{1,4}|(?:"
-    + "|".join(_TENS)
+    + "|".join(TENS)
     + r")(?:[\s-](?:"
-    + "|".join(list(_UNITS)[:9])
+    + "|".join(list(UNITS)[:9])
     + r"))?|(?:"
-    + "|".join(_UNITS)
+    + "|".join(UNITS)
     + r")"
 )
 # Up to two descriptive words between the number and the noun, never words that
@@ -168,12 +168,18 @@ _GAP = (
     r"(?:[\s-]+(?!(?:in|of|per|from|with|on|each|the|a|an|and|or|to|for|by|words?|"
     r"letters?|pages?|solutions?)\b)[a-z]+){0,2}"
 )
-PUZZLE_CLAIM = re.compile(
-    # A dimension ("14 x 14 grid") is not a count.
-    rf"(?<![x×]\s)(?<![x×])\b({_NUMBER})\b(?!\s?[x×])"
-    rf"{_GAP}[\s-]+(?:word[\s-]?search(?:es)?|puzzles?|grids?)\b",
-    re.IGNORECASE,
+_PUZZLES = r"(?:word[\s-]?search(?:es)?|puzzles?|grids?)\b"
+# A dimension ("14 x 14 grid", "13 by 13 grids") is not a count.
+_COUNT = rf"(?<![x×]\s)(?<![x×])(?<!\bby\s)\b({_NUMBER})\b(?!\s?[x×])"
+PUZZLE_CLAIM = re.compile(rf"{_COUNT}{_GAP}[\s-]+{_PUZZLES}", re.IGNORECASE)
+# A title may list what its puzzles are about between the number and the noun
+# ("75 Coast, Harbour & Lighthouse Puzzles"): any run of capitalised words, but never
+# across a word that changes what is counted ("60 Minutes of Puzzles").
+_TITLED = (
+    r"(?:,?\s+(?!(?i:in|of|per|from|with|on|each|the|a|an|or|to|for|by|words?|letters?|"
+    r"pages?|solutions?)\b)(?:[A-Z][\w'’-]*|&|and)){1,14}"
 )
+TITLE_CLAIM = re.compile(rf"(?i:{_COUNT}){_TITLED}\s+(?i:{_PUZZLES})")
 SOLUTIONS = re.compile(r"\b(?:solutions?|answer\s+keys?|answers)\b", re.IGNORECASE)
 # Coloring descriptions count drawings ("40 coloring pages", "twenty designs").
 DRAWING_CLAIM = re.compile(
@@ -189,7 +195,7 @@ def number_value(text: str) -> int:
         return int(words[0])
     if words[-1] == "hundred":
         return 100
-    return sum(_TENS.get(w, 0) + _UNITS.get(w, 0) for w in words)
+    return sum(TENS.get(w, 0) + UNITS.get(w, 0) for w in words)
 
 
 def drawing_claims(text: str) -> list[tuple[str, int]]:
@@ -198,8 +204,31 @@ def drawing_claims(text: str) -> list[tuple[str, int]]:
 
 
 def puzzle_claims(text: str) -> list[tuple[str, int]]:
-    """Each (phrase, number) in which the description counts its puzzles."""
-    return [(m.group(0), number_value(m.group(1))) for m in PUZZLE_CLAIM.finditer(text)]
+    """Each (phrase, number) in which a title or description counts its puzzles."""
+    found = {m.start(): m for m in TITLE_CLAIM.finditer(text)}
+    found |= {m.start(): m for m in PUZZLE_CLAIM.finditer(text)}
+    return [(m.group(0), number_value(m.group(1))) for _, m in sorted(found.items())]
+
+
+# A count after one of these words is part of the book, not the whole ("the last two
+# parts", "each of three levels"); "one ... at a time" is not a count at all.
+PARTIAL = re.compile(
+    r"\b(?:last|first|next|final|other|these|those|of|every|each|per|top|bottom|middle)\s*$",
+    re.IGNORECASE,
+)
+
+
+def whole_claims(text: str, claims: list[tuple[str, int]]) -> list[tuple[str, int]]:
+    """The claims that count the whole book, in the order the text makes them."""
+    kept: list[tuple[str, int]] = []
+    start = 0
+    for phrase, number in claims:
+        at = text.find(phrase, start)
+        start = at + len(phrase) if at >= 0 else start
+        if number <= 1 or (at >= 0 and PARTIAL.search(text[max(0, at - 12) : at])):
+            continue
+        kept.append((phrase, number))
+    return kept
 
 
 def count_claims(text: str, nouns: str) -> list[tuple[str, int]]:

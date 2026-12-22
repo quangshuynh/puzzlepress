@@ -54,26 +54,6 @@ def cover_texts(project: Project) -> tuple[str, ...]:
     return tuple(found)
 
 
-# A count after one of these words is part of the book, not the whole ("the last two
-# parts", "each of three levels"); "one ... at a time" is not a count at all.
-PARTIAL = re.compile(
-    r"\b(?:last|first|next|final|other|these|those|of|every|each|per|top|bottom|middle)\s*$",
-    re.IGNORECASE,
-)
-
-
-def _whole(value: str, claims: list[tuple[str, int]]) -> list[tuple[str, int]]:
-    kept: list[tuple[str, int]] = []
-    start = 0
-    for phrase, number in claims:
-        at = value.find(phrase, start)
-        start = at + len(phrase) if at >= 0 else start
-        if number <= 1 or (at >= 0 and PARTIAL.search(value[max(0, at - 12) : at])):
-            continue
-        kept.append((phrase, number))
-    return kept
-
-
 def _claims(project: Project, facts: BookFacts) -> list[Recommendation]:
     fields: list[tuple[str, str, str]] = [
         ("book.title", project.book.title, "settings"),
@@ -100,7 +80,7 @@ def _claims(project: Project, facts: BookFacts) -> list[Recommendation]:
         for label, nouns, actual, exact in checks:
             if not actual:
                 continue
-            for phrase, number in _whole(value, text.count_claims(value, nouns)):
+            for phrase, number in text.whole_claims(value, text.count_claims(value, nouns)):
                 if number not in actual:
                     shown = " or ".join(str(n) for n in sorted(set(actual)))
                     (mismatches if exact else questions).append(
@@ -109,11 +89,11 @@ def _claims(project: Project, facts: BookFacts) -> list[Recommendation]:
         # The publishing ruleset already checks counts in the KDP description.
         if path != "publishing.description":
             if facts.puzzles is not None:
-                for phrase, number in _whole(value, text.puzzle_claims(value)):
+                for phrase, number in text.whole_claims(value, text.puzzle_claims(value)):
                     if number != facts.puzzles:
                         mismatches.append(f"'{phrase}' but the book has {facts.puzzles} puzzles")
             if facts.drawings is not None:
-                for phrase, number in _whole(value, text.drawing_claims(value)):
+                for phrase, number in text.whole_claims(value, text.drawing_claims(value)):
                     if number != facts.drawings:
                         mismatches.append(
                             f"'{phrase}' but the book has {facts.drawings} coloring pages"
