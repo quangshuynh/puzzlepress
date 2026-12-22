@@ -1019,6 +1019,7 @@ function Summary({ status, d }: { status: PublishingStatus; d: Draft }) {
   const book = d.saved.source!.book;
   const cover = print?.cover;
   const [trimWidth, trimHeight] = print?.trim_in ?? [8.5, 11];
+  const page = { aspectRatio: `${trimWidth} / ${trimHeight}` };
   const preview = status.cover_preview;
   const tone = (ok: boolean) => (ok ? 'pass' : 'fail');
   return (
@@ -1028,7 +1029,7 @@ function Summary({ status, d }: { status: PublishingStatus; d: Draft }) {
       </h3>
       <div className="publishing-front">
         {preview && cover ? (
-          <div className="front-window" style={{ aspectRatio: `${trimWidth} / ${trimHeight}` }}>
+          <div className="front-window" style={page}>
             <img
               src={`/api/projects/${encodeURIComponent(d.key)}/cover/preview?size=preview&pdf=${preview.pdf_sha256}`}
               alt={`Front cover of ${book.title}, from the built cover.pdf`}
@@ -1040,7 +1041,7 @@ function Summary({ status, d }: { status: PublishingStatus; d: Draft }) {
             />
           </div>
         ) : (
-          <div className="front-window empty">
+          <div className="front-window empty" style={page}>
             <p className="small muted">No current cover.pdf to show.</p>
           </div>
         )}

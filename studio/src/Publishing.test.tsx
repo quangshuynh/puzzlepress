@@ -315,6 +315,15 @@ test('the front cover keeps the shape of the book', async () => {
   expect(parseFloat(cover.style.top)).toBeCloseTo((-0.125 / 9) * 100, 3);
 });
 
+test('the place for a cover keeps the shape of the book too', async () => {
+  const status = structuredClone(blocked) as unknown as PublishingStatus;
+  Object.assign(status.readiness.print!, { trim_in: [6, 9], cover: null });
+  status.cover_preview = null;
+  setup({ status });
+  const note = await screen.findByText('No current cover.pdf to show.');
+  expect(note.parentElement).toHaveStyle({ aspectRatio: '6 / 9' });
+});
+
 test('a finding about the book details leads to Settings, where they are edited', async () => {
   const status = structuredClone(blocked) as unknown as PublishingStatus;
   status.readiness.findings.push({

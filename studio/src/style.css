@@ -2869,7 +2869,6 @@ summary:hover {
   max-width: none;
 }
 .front-window.empty {
-  aspect-ratio: 8.5 / 11;
   display: grid;
   place-items: center;
   padding: 12px;
