@@ -26,6 +26,7 @@ from ..identity import IDENTITY_VERSION
 from ..interior.build import check_output_directory
 from ..interior.issues import InteriorError
 from ..preflight.engine import ruleset_for as interior_ruleset_for
+from ..renaming import replace_when_free
 from .identity import canonical
 from .provenance import provenance_record
 from .readiness import PublishingReadinessReport, readiness_bytes
@@ -336,12 +337,12 @@ def write_package(
         _owned(target, package.book_id)
         if target.exists():
             retired = staged.with_name(staged.name + "-old")
-            os.replace(target, retired)
+            replace_when_free(target, retired)
         try:
-            os.replace(staged, target)
+            replace_when_free(staged, target)
         except OSError:
             if retired is not None:
-                os.replace(retired, target)
+                replace_when_free(retired, target)
                 retired = None
             raise
     except InteriorError as error:

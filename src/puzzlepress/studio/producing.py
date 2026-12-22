@@ -32,7 +32,6 @@ import os
 import subprocess
 import sys
 import threading
-import time
 import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -47,6 +46,7 @@ from puzzlepress.production.limits import DEFAULT_MEMORY_MB
 from puzzlepress.production.lock import lock_held
 from puzzlepress.production.release import pending_recovery
 from puzzlepress.project import resolve_output_directory
+from puzzlepress.renaming import replace_when_free
 
 from .service import StudioError, StudioService
 
@@ -54,10 +54,6 @@ LOGGER = logging.getLogger(__name__)
 MANIFEST = "production.json"
 STARTING_GRACE = 30.0  # Seconds a worker not started by this Studio may take to lock.
 LOG_LIMIT = 1024 * 1024  # worker.log keeps at most its last megabyte.
-# Windows refuses to replace a file another process has open (a reader of the log, an
-# indexer): the bound retries briefly instead of leaving the log unbounded.
-LOG_REPLACE_ATTEMPTS = 40
-LOG_REPLACE_PAUSE = 0.05
 STEP_LABELS = {
     "interior": "Building the interior PDF",
     "interior_preflight": "Checking the interior",
@@ -143,16 +139,11 @@ def _bound_log(path: Path) -> None:
     except OSError:
         LOGGER.warning("Could not bound %s", path)
         return
-    for attempt in range(LOG_REPLACE_ATTEMPTS):
-        try:
-            os.replace(staged, path)
-            return
-        except PermissionError:
-            if attempt + 1 < LOG_REPLACE_ATTEMPTS:
-                time.sleep(LOG_REPLACE_PAUSE)
-        except OSError:
-            break
-    LOGGER.warning("Could not bound %s", path)
+    try:
+        replace_when_free(staged, path)
+        return
+    except OSError:
+        LOGGER.warning("Could not bound %s", path)
     try:
         staged.unlink()
     except OSError:

@@ -14,11 +14,11 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
 import tempfile
 from pathlib import Path
 
+from ..renaming import replace_when_free
 from .produce import KIND, MANIFEST_NAME, _fail
 
 
@@ -67,17 +67,24 @@ def verify_release(directory: Path) -> dict[str, object]:
 
 def swap_in(staged: Path, release: Path, backup_prefix: str) -> None:
     """Put the verified `staged` directory in place of `release`; the previous release
-    survives until the new one is in place."""
+    survives until the new one is in place. Waits briefly for a program that is reading one."""
     if not release.exists():
-        os.replace(staged, release)
+        replace_when_free(staged, release)
         return
     backup = Path(tempfile.mkdtemp(prefix=backup_prefix, dir=release.parent))
     backup.rmdir()
-    os.replace(release, backup)
     try:
-        os.replace(staged, release)
+        replace_when_free(release, backup)
+    except PermissionError as error:
+        raise _fail(
+            "write_failed",
+            "The previous output is in use, so the new one was not put in place. Close any of "
+            "its files that are open in another program, then produce again.",
+        ) from error
+    try:
+        replace_when_free(staged, release)
     except OSError as error:
-        os.replace(backup, release)
+        replace_when_free(backup, release)
         raise _fail("write_failed", f"Could not put the new output in place: {error}") from error
     shutil.rmtree(backup, ignore_errors=True)
 
@@ -108,7 +115,7 @@ def recover(
     entries = sorted(parent.iterdir())
     backups = [p for p in entries if _ours(p, parent, backup_prefix) and _owned(p, book_id)]
     if not release.exists() and len(backups) == 1:
-        os.replace(backups[0], release)
+        replace_when_free(backups[0], release)
         notes.append("Restored the previous output, which an interrupted run had moved aside.")
         backups = []
     for path in backups:

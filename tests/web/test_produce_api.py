@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from puzzlepress import renaming
 from puzzlepress.production import jobs
 from puzzlepress.production.lock import production_lock
 from puzzlepress.studio import producing
@@ -680,7 +681,7 @@ def _flaky_replace(monkeypatch: pytest.MonkeyPatch, refusals: int | None) -> lis
         real(source, target)  # type: ignore[arg-type]
 
     monkeypatch.setattr(producing.os, "replace", replace)
-    monkeypatch.setattr(producing, "LOG_REPLACE_PAUSE", 0.0)
+    monkeypatch.setattr(renaming, "PAUSE", 0.0)
     return calls
 
 
@@ -705,6 +706,6 @@ def test_a_log_that_stays_open_is_kept_whole_and_leaves_no_staged_copy(
     log.write_bytes(original)
     calls = _flaky_replace(monkeypatch, None)
     producing._bound_log(log)  # Bounded attempts, then gives up with a warning.
-    assert len(calls) == producing.LOG_REPLACE_ATTEMPTS
+    assert len(calls) == renaming.ATTEMPTS
     assert log.read_bytes() == original
     assert sorted(p.name for p in tmp_path.iterdir()) == [jobs.LOG_NAME]
