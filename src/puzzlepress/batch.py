@@ -31,6 +31,15 @@ from .wordsearch import (
 )
 from .wordsearch.validation import normalize_seed
 
+FOUND_TWICE = (
+    "A listed word can be found in a second place, so a reader may circle the wrong one. Draw "
+    "another grid for this puzzle (a new variant)."
+)
+KEPT_OUT = (
+    "The grid spells a word this book keeps out. Draw another grid for this puzzle (a new "
+    "variant), or replace the listed word it is part of."
+)
+
 
 @dataclass(frozen=True)
 class ContentAnalysis:
@@ -177,7 +186,9 @@ def _analyze_content(
             findings.append(
                 QualityFinding(
                     "word_reuse",
-                    "Word exceeds configured reuse limit.",
+                    f"This word is in {len(item.puzzle_ids)} puzzles; the book allows "
+                    f"{content.quality.max_word_reuse}. Replace it in some of them, or raise "
+                    "max_word_reuse.",
                     item.puzzle_ids,
                     (item.word,),
                 )
@@ -198,7 +209,7 @@ def _analyze_content(
             findings.append(
                 QualityFinding(
                     "duplicate_targets",
-                    "Puzzles use identical normalized target sets.",
+                    "These puzzles list the same words. Replace the words of one.",
                     (left.id, right.id),
                     similarity.shared_words,
                 )
@@ -207,7 +218,8 @@ def _analyze_content(
             findings.append(
                 QualityFinding(
                     "similar_targets",
-                    "Target Jaccard similarity meets the configured threshold.",
+                    f"These puzzles share {len(similarity.shared_words)} of their "
+                    f"{len(forms[left.id] | forms[right.id])} words. Replace some in one of them.",
                     (left.id, right.id),
                     similarity.shared_words,
                 )
@@ -219,7 +231,8 @@ def _analyze_content(
             findings.append(
                 QualityFinding(
                     "similar_grids",
-                    "Grid agreement meets the configured threshold.",
+                    f"{similarity.grid_agreement:.0%} of the letters in these two grids are the "
+                    "same. Draw another grid for one of them (a new variant).",
                     (left.id, right.id),
                 )
             )
@@ -256,15 +269,15 @@ def generate_puzzle(
         raise RuntimeError(f"Generated puzzle failed verification: {verification.issues!r}")
     quality = analyze_word_search(puzzle, content.quality.prohibited_words)
     findings: list[QualityFinding] = []
-    for code, scan in (
-        ("accidental_target", quality.accidental_targets),
-        ("prohibited_word", quality.prohibited),
+    for code, scan, message in (
+        ("accidental_target", quality.accidental_targets, FOUND_TWICE),
+        ("prohibited_word", quality.prohibited, KEPT_OUT),
     ):
         if scan.occurrences:
             findings.append(
                 QualityFinding(
                     code,
-                    "Grid contains flagged word occurrences; inspect coordinates.",
+                    message,
                     (definition.id,),
                     tuple(sorted({o.word for o in scan.occurrences})),
                 )
@@ -273,7 +286,8 @@ def generate_puzzle(
             findings.append(
                 QualityFinding(
                     "scan_truncated",
-                    f"{code} scan reached its report limit; screening is incomplete.",
+                    "This grid has more of these words than a report lists "
+                    f"({len(scan.occurrences)}), so some are missing here ({code}).",
                     (definition.id,),
                 )
             )

@@ -336,3 +336,40 @@ def test_batch_cli_usage_error():
         check=False,
     )
     assert result.returncode == 2
+
+
+def test_each_finding_says_what_to_do_about_it(garden):
+    data = garden.to_dict()
+    content = data["word_search"]
+    first, second = content["puzzles"][:2]
+    second.update({key: first[key] for key in ("bank", "target_ids", "difficulty")})
+    content["quality"].update(
+        max_word_reuse=1,
+        grid_similarity_threshold=0.01,
+        prohibited_words=[content["banks"][0]["entries"][0]["display"]],
+    )
+    found = {
+        f.code: f.message for f in generate_batch(validate_project(data).require_project()).findings
+    }
+    assert (
+        found["duplicate_targets"] == "These puzzles list the same words. Replace the words of one."
+    )
+    assert found["word_reuse"] == (
+        "This word is in 2 puzzles; the book allows 1. Replace it in some of them, or raise "
+        "max_word_reuse."
+    )
+    assert found["prohibited_word"].startswith("The grid spells a word this book keeps out.")
+    assert "Draw another grid for one of them" in found["similar_grids"]
+
+
+def test_puzzles_that_share_most_words_say_how_many(garden):
+    data = garden.to_dict()
+    content = data["word_search"]
+    first, second = content["puzzles"][:2]
+    second.update(bank=first["bank"], target_ids=first["target_ids"][:-1])
+    content["quality"]["target_similarity_threshold"] = 0.5
+    shared = len(first["target_ids"]) - 1
+    found = {
+        f.code: f.message for f in generate_batch(validate_project(data).require_project()).findings
+    }
+    assert found["similar_targets"].startswith(f"These puzzles share {shared} of their ")

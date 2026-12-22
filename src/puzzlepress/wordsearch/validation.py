@@ -39,11 +39,17 @@ def normalize_targets(entries: Sequence[TargetEntry]) -> tuple[Target, ...]:
         path = f"targets.{index}"
         if not isinstance(entry.id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", entry.id):
             issues.append(
-                ValidationIssue(f"{path}.id", "id", "Use 1..64 ASCII letters/digits/_/-.")
+                ValidationIssue(
+                    f"{path}.id", "id", "Use 1 to 64 letters, digits, hyphens or underscores (A-Z)."
+                )
             )
         elif entry.id in ids:
             issues.append(
-                ValidationIssue(f"{path}.id", "duplicate_id", "Target IDs must be unique.")
+                ValidationIssue(
+                    f"{path}.id",
+                    "duplicate_id",
+                    f"{entry.id} is already used. Every ID in this list must be different.",
+                )
             )
         else:
             ids.add(entry.id)
@@ -52,28 +58,22 @@ def normalize_targets(entries: Sequence[TargetEntry]) -> tuple[Target, ...]:
             or not 1 <= len(entry.display) <= 200
             or not re.fullmatch(r"[A-Za-z ]+", entry.display)
         ):
-            issues.append(
-                ValidationIssue(
-                    f"{path}.display", "characters", "Use 1..200 ASCII letters and spaces only."
-                )
-            )
+            message = "Use only the letters A to Z and spaces."
+            if entry.display is None or entry.display == "":
+                message = "Write a word here, using only the letters A to Z and spaces."
+            issues.append(ValidationIssue(f"{path}.display", "characters", message))
             continue
         display = entry.display.strip(" ")
         search = display.replace(" ", "").upper()
         if not search:
-            issues.append(ValidationIssue(f"{path}.display", "empty", "A target needs letters."))
+            message = "Write a word here; spaces alone cannot be hidden."
+            issues.append(ValidationIssue(f"{path}.display", "empty", message))
         elif len(search) > MAX_SEARCH_LETTERS:
-            issues.append(
-                ValidationIssue(
-                    f"{path}.display", "length", f"Use at most {MAX_SEARCH_LETTERS} letters."
-                )
-            )
+            message = f"Use at most {MAX_SEARCH_LETTERS} letters; {display} has {len(search)}."
+            issues.append(ValidationIssue(f"{path}.display", "length", message))
         elif search in forms:
-            issues.append(
-                ValidationIssue(
-                    f"{path}.display", "duplicate_search", "Search forms must be unique."
-                )
-            )
+            message = f"{display.upper()} is already in this list."
+            issues.append(ValidationIssue(f"{path}.display", "duplicate_search", message))
         else:
             forms.add(search)
             targets.append(Target(entry.id, display, search))
@@ -92,7 +92,9 @@ def normalize_config(config: GenerationConfig) -> GenerationConfig:
     ):
         if type(value) is not int or not low <= value <= high:
             issues.append(
-                ValidationIssue(f"config.{name}", "range", f"Use an integer {low}..{high}.")
+                ValidationIssue(
+                    f"config.{name}", "range", f"Use a whole number from {low} to {high}."
+                )
             )
     if (
         not config.directions
@@ -100,7 +102,9 @@ def normalize_config(config: GenerationConfig) -> GenerationConfig:
         or len(set(config.directions)) != len(config.directions)
     ):
         issues.append(
-            ValidationIssue("config.directions", "directions", "Enable distinct Direction values.")
+            ValidationIssue(
+                "config.directions", "directions", "Choose at least one direction, each once."
+            )
         )
     avoid: tuple[str, ...] = ()
     if type(config.version) is not int or config.version not in GENERATION_VERSIONS:

@@ -252,7 +252,7 @@ def test_invalid_words_are_findings_with_the_engine_message() -> None:
     report = evaluate(pools("O-RING", "4WD", "CAFÉ", "A" * 51))
     invalid = [f for f in report.findings if f.rule.code == "word_invalid"]
     assert [f.actual for f in invalid] == ["O-RING", "4WD", "CAFÉ", "A" * 51]
-    assert "ASCII letters and spaces" in invalid[0].message
+    assert "letters A to Z and spaces" in invalid[0].message
     assert "at most 50 letters" in invalid[3].message
     assert report.state is State.NEEDS_CONTENT
     assert report.document.vocabulary[0].entries[-4].word == "O-RING"  # Never replaced.

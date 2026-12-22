@@ -124,6 +124,10 @@
           "now": "c46a3f4eecc33d73eee118480f30bf517f71eb3cf54c0792d1da99518ec2e0a7",
           "was": null
         },
+        "/books/cover-demo/batch/stdout_sha256": {
+          "now": "6aa91f49507c47384871fdbf098915c01de43b6108761f0a419897789e50a204",
+          "was": "dea57ef59d3cf561ef0b9db507b0b191efbed92b7b0ba95c52bb6aa1eb2522af"
+        },
         "/books/cover-demo/interior_build/stdout_sha256": {
           "now": "363968960460ee725463950e43224924dc8f9de0afca7803d66ab25202fa03b4",
           "was": "700aa6eef0de28585b388d62e6e6f51cbf35ee4517d36b9b6402556e3742a21b"
@@ -159,6 +163,10 @@
         "/books/cover-demo/produce_files/quality-report.md": {
           "now": "5d405d6257594c2766c6f060468ffde61bdf862dad4917b8b403796495a78858",
           "was": null
+        },
+        "/books/publishing-demo/batch/stdout_sha256": {
+          "now": "86f175c0a401598427021b76c583ff8a3cd381eef18a31180b067e917c97296d",
+          "was": "35e6043942a96430d71a11902e9dae975a780087a4f37a386cb620b9589b6ae4"
         },
         "/books/publishing-demo/interior_build/stdout_sha256": {
           "now": "0c0c31c722d0b8e5dd5ec5bfe45baeb34687ed148aebe1d09af6c8a134830054",
@@ -235,7 +243,7 @@
       },
       "from_baseline_version": 3,
       "id": "interval-12-quality-report",
-      "reason": "Interval 12: every build now judges the finished interior with checks that are independent of the engine and saves the result beside it.",
+      "reason": "Interval 12: every build now judges the finished interior with checks that are independent of the engine and saves the result beside it. The batch report's findings say what to do about each.",
       "report_changes": [
         "book build and book produce write quality-report.json and quality-report.md",
         "book build prints the verdict and the report's path",
@@ -244,7 +252,7 @@
       "toolchain": {
         "pypdfium2": "5.14.0"
       },
-      "unchanged": "Every PDF, build/interior/cover identity, manifest, plan, batch, validation, preflight report and publish output."
+      "unchanged": "Every PDF, build/interior/cover identity, manifest, plan, generated grid, validation, preflight report and publish output."
     }
   ]
 }

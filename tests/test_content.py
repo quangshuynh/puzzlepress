@@ -175,3 +175,70 @@ def test_issue_paths_match_authored_fields(garden):
         "word_search.banks.0.entries.1.display",
         "word_search.quality.prohibited_words.1",
     } <= paths
+
+
+# ------------------------------------------------------------------ one mistake, one message
+
+
+def problems(garden, *path, value):
+    data = garden.to_dict()
+    change(data["word_search"], path, value)
+    return [(i.path, i.code, i.message) for i in validate_project(data).issues]
+
+
+def test_a_mistake_in_a_shared_bank_or_level_is_reported_once(garden):
+    (word,) = problems(garden, "banks", 0, "entries", 0, "display", value="NA\u00cfVE")
+    assert word == (
+        "word_search.banks.0.entries.0.display",
+        "characters",
+        "Use only the letters A to Z and spaces.",
+    )
+    (level,) = problems(garden, "profiles", 0, "width", value=0)
+    assert level[:2] == ("word_search.profiles.0.width", "range")
+
+
+def test_a_repeated_id_is_reported_at_the_id(garden):
+    first = garden.word_search.puzzles[0].id
+    assert problems(garden, "puzzles", 1, "id", value=first) == [
+        (
+            "word_search.puzzles.1.id",
+            "duplicate_id",
+            f"{first} is already used. Every ID in this list must be different.",
+        )
+    ]
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "message"),
+    [
+        (("puzzles", 0, "bank"), "nowhere", "The book has no word bank with the ID nowhere."),
+        (
+            ("puzzles", 0, "difficulty"),
+            "expert",
+            "The book has no difficulty profile with the ID expert.",
+        ),
+        (
+            ("puzzles", 0, "target_ids", 0),
+            "gone",
+            "The word bank {bank} has no word with the ID gone.",
+        ),
+        (("puzzles", 0, "target_ids"), [], "List 1 to 100 words; there are 0."),
+        (("puzzles", 0, "target_ids"), "ROSE", "Expected a list."),
+        (("puzzles", 0, "title"), "  ", "This cannot be empty."),
+        (("puzzles", 0, "title"), "x" * 201, "Use at most 200 characters; this has 201."),
+        (("puzzles", 0, "title"), 7, "Expected text."),
+        (("puzzles", 0, "title"), "\ud800", "This contains characters that are not valid text."),
+    ],
+)
+def test_messages_say_what_is_missing_or_too_long(garden, path, value, message):
+    bank = garden.word_search.puzzles[0].bank
+    assert message.format(bank=bank) in [m for _, _, m in problems(garden, *path, value=value)]
+
+
+def test_two_entries_that_spell_the_same_word_are_named(garden):
+    first = garden.word_search.banks[0].entries[0]
+    ((path, code, message),) = problems(
+        garden, "banks", 0, "entries", 1, "display", value=first.display.lower()
+    )
+    assert (path, code) == ("word_search.banks.0.entries.1.display", "duplicate_search")
+    assert message == f"{first.display.upper()} is already in this list."
