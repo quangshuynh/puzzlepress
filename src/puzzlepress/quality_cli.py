@@ -117,7 +117,7 @@ def run_quality(args: argparse.Namespace) -> int:
             binary.write(report_json(report))
             binary.flush()
     else:
-        print(f"Quality: {headline(report)}")
+        print(f"Quality: {headline(report.errors, report.warnings)}")
         for check in report.checks:
             if check.outcome in (Outcome.PASSED, Outcome.NOT_APPLICABLE):
                 continue

@@ -99,16 +99,20 @@ def publishing_project(
     puzzles: int | None = 16,
     cover: bool = True,
     photo: bytes | None = None,
+    edit=None,
     **overrides: object,
 ):
     """A disposable book with interior (and cover) built, ready unless overridden.
 
-    Returns (source directory, output directory). 16 puzzles give 29 pages.
+    Returns (source directory, output directory). 16 puzzles give 29 pages. `edit` changes
+    the book data before it is confirmed and built.
     """
     from puzzlepress import load_project
     from puzzlepress.cover.build import build_cover, write_cover
 
     def mutate(data: dict) -> None:
+        if edit:
+            edit(data)
         with_publishing(data, **overrides)
 
     source, output = cover_project(root, data=photo, puzzles=puzzles, mutate=mutate)

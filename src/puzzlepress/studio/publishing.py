@@ -14,6 +14,7 @@ from pathlib import Path
 from puzzlepress.interior import InteriorError
 from puzzlepress.interior.build import check_output_directory
 from puzzlepress.models import Project
+from puzzlepress.production.quality import checked_package
 from puzzlepress.project import resolve_output_directory
 from puzzlepress.publishing import (
     PackageError,
@@ -133,13 +134,13 @@ class PublishingService:
             source, directory = self._folders(key, project)
             report = evaluate_readiness(project, source, directory)
             try:
-                package = assemble_package(report)
+                package = checked_package(report, self.store.source(key))
                 written = write_package(package, directory, source, archive=archive)
             except PackageError as error:
-                return {
-                    "export": {"success": False, "code": error.code, "message": str(error)},
-                    **self._status(key),
-                }
+                failed: dict[str, object] = {"code": error.code, "message": str(error)}
+                if error.problems:
+                    failed["problems"] = list(error.problems)
+                return {"export": {"success": False, **failed}, **self._status(key)}
             return {
                 "export": {
                     "success": True,

@@ -1198,6 +1198,20 @@ function Readiness({
           <div role="alert" className="notice error">
             <h4>No package was written</h4>
             <p>{status.export.message}</p>
+            {status.export.problems && (
+              <>
+                <ul>
+                  {status.export.problems.map((problem) => (
+                    <li key={problem}>{problem}</li>
+                  ))}
+                </ul>
+                <p>
+                  <a href={`/books/${encodeURIComponent(status.key)}/print`}>
+                    See the pages in Print proof
+                  </a>
+                </p>
+              </>
+            )}
           </div>
         )}
         {done && (

@@ -936,6 +936,7 @@ export interface PublishingStatus {
     success: boolean;
     code?: string;
     message?: string;
+    problems?: string[];
     identity?: string;
     archive?: boolean;
     files?: { name: string; sha256: string; bytes: number; purpose: string }[];

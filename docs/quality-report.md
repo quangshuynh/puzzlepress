@@ -14,7 +14,8 @@ puzzlepress book quality PROJECT --reproduce --json --no-write
 
 `book quality` exits 1 when the report has errors. `book produce` always writes the full
 report and stops on an error, on a check that could not be made, or on a second build
-that differs.
+that differs. Exporting the [publishing package](publishing.md#package) makes the same
+checks on the file it packs, except the second build, and stops the same way.
 
 ## How it stays independent
 

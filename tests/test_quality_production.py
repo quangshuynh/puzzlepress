@@ -107,6 +107,6 @@ def test_a_coloring_book_is_judged_too(coloring):
     outcomes = {check["id"]: check["outcome"] for check in data["checks"]}
     assert data["complete"] is True and data["errors"] == 0
     assert outcomes["reproducible"] == outcomes["page_order"] == "passed"
-    assert outcomes["solvable"] == outcomes["difficulty"] == "not_applicable"
+    assert not {"solvable", "difficulty"} & outcomes.keys()  # It has no puzzles.
     assert DATA in {name for name, _, _ in coloring.files}
     assert items(coloring.validation.blocking) == []

@@ -191,14 +191,15 @@ def _inspect(loaded: LoadedProject, args: argparse.Namespace) -> int:
 
 
 def _package(loaded: LoadedProject, args: argparse.Namespace) -> int:
+    from .production.quality import checked_package
     from .publishing import evaluate_readiness
-    from .publishing.package import PackageError, assemble_package, write_package
+    from .publishing.package import PackageError, write_package
 
     source = loaded.source_path.parent
     output = _directory(loaded, args.output)
     report = evaluate_readiness(loaded.project, source, output)
     try:
-        package = assemble_package(report)
+        package = checked_package(report, loaded.source_path)
         written = write_package(package, output, source, archive=args.zip)
     except PackageError as error:
         if args.json:
@@ -211,6 +212,7 @@ def _package(loaded: LoadedProject, args: argparse.Namespace) -> int:
                         "blocking": [
                             f.to_dict() for f in report.findings if f.severity.value == "error"
                         ],
+                        "pages": list(error.problems),
                     }
                 )
             )
@@ -218,6 +220,10 @@ def _package(loaded: LoadedProject, args: argparse.Namespace) -> int:
         for finding in report.findings:
             if finding.severity.value == "error":
                 print(_show(finding), file=sys.stderr)
+        for problem in error.problems:
+            print(f"  {problem}", file=sys.stderr)
+        if error.problems:
+            print("Run `puzzlepress book quality` for the whole report.", file=sys.stderr)
         return 1
     warnings = [f for f in report.findings if f.severity.value == "warning"]
     if args.json:

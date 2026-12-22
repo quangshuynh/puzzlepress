@@ -18,7 +18,8 @@ function setup({
   status = blocked as object,
   source = project as object,
   draft = draftCheck as object,
-}: { status?: object; source?: object; draft?: object } = {}) {
+  result = exported as object,
+}: { status?: object; source?: object; draft?: object; result?: object } = {}) {
   let saved = structuredClone(source) as typeof project;
   const calls: Call[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
@@ -26,7 +27,7 @@ function setup({
     const body = options?.body ? JSON.parse(String(options.body)) : {};
     calls.push({ url: path, body });
     if (path.endsWith('/draft/publishing')) return new Response(JSON.stringify(draft));
-    if (path.endsWith('/publishing/export')) return new Response(JSON.stringify(exported));
+    if (path.endsWith('/publishing/export')) return new Response(JSON.stringify(result));
     if (path.endsWith('/publishing')) return new Response(JSON.stringify(status));
     if (path.endsWith('/draft/save')) {
       saved = { ...saved, source: body.source as typeof saved.source, revision: 'sha256-new' };
@@ -250,6 +251,21 @@ test('exports the saved revision and summarizes the files without claiming submi
   expect(screen.getByText(/It has not been uploaded or submitted/)).toBeVisible();
   const checklist = screen.getByLabelText('KDP upload checklist');
   expect(checklist.textContent).toContain('Nothing on this list has been done in KDP');
+});
+
+test('an export refused for its printed pages names each error and leads to them', async () => {
+  const problem = '“Solutions begin on page 61”, but the answers begin on page 27.';
+  const message = 'The page check found 1 error in the printed pages.';
+  const refused = { success: false, code: 'page_errors', message, problems: [problem] };
+  setup({ status: ready, result: { ...ready, export: refused } });
+  await screen.findByText('Package ready for manual KDP submission.');
+  await userEvent.click(within(readiness()).getByRole('button', { name: 'Export package' }));
+  const notice = await screen.findByRole('alert');
+  expect(notice).toHaveTextContent(message);
+  expect(within(notice).getByRole('listitem')).toHaveTextContent(problem);
+  expect(
+    within(notice).getByRole('link', { name: 'See the pages in Print proof' }),
+  ).toHaveAttribute('href', '/books/publishing-demo/print');
 });
 
 test('stale cover states say why and link to Cover', async () => {

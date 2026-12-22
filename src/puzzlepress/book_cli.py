@@ -289,7 +289,7 @@ def run_build_command(args: argparse.Namespace) -> int:
         if report is not None:
             from .qa.report import headline
 
-            print(f"Quality: {headline(report)}")
+            print(f"Quality: {headline(report.errors, report.warnings)}")
             print(f"Quality report: {page}")
     for warning in build.layout.warnings:
         print(f"Warning: {_describe_issue(warning)}", file=sys.stderr)

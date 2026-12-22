@@ -2,17 +2,28 @@
 
 The checks live in `qa`, which reads nothing but the PDF and the source. This module
 connects them to the builds: it compares with a second build, writes the report through the
-interior's writer and sorts what it found for a production run.
+interior's writer, sorts what it found for a production run and holds back the package of a
+book with an error on its pages.
 """
 
+import hashlib
 from pathlib import Path
+from typing import Any
 
-from ..interior.build import QUALITY_PAGE_NAME, write_quality_report
-from ..interior.spec import PrintSpecification
+from ..identity import build_identity
+from ..interior.build import QUALITY_DATA_NAME, QUALITY_PAGE_NAME, write_quality_report
+from ..interior.spec import PrintSpecification, book_spec
 from ..models import Project
+from ..preflight.context import built_profile
+from ..publishing import (
+    PackageError,
+    PublishingPackage,
+    PublishingReadinessReport,
+    assemble_package,
+)
 from ..qa.book import inspect_book
-from ..qa.model import Finding, Outcome, Severity
-from ..qa.report import QualityReport, report_json, report_markdown
+from ..qa.model import Finding, Outcome, Severity, counted
+from ..qa.report import QualityReport, report_json, report_markdown, saved_report
 from ..qa.reproduce import built_again
 
 MOST_LISTED = 5  # Problems of one check repeated in the production findings.
@@ -44,10 +55,63 @@ def write_report(report: QualityReport, directory: Path, source_directory: Path)
     )
 
 
-def findings(report: QualityReport, severity: Severity) -> list[tuple[str, str]]:
-    """(check, message) for each problem; long lists end with a count."""
+def saved_quality(
+    project: Project, pdf: bytes | None, directory: Path
+) -> tuple[str, dict[str, Any] | None]:
+    """The report saved in `directory` and whether it is about `pdf` built from this source.
+
+    "missing", "stale" or "current". It tells what an earlier check found, never a verdict to
+    act on: whatever writes a release or a package judges the pages again.
+    """
+    path = directory / QUALITY_DATA_NAME
+    try:
+        data = path.read_bytes() if path.is_file() and not path.is_symlink() else None
+    except OSError:
+        data = None
+    report = saved_report(data) if data is not None else None
+    if report is None:
+        return "missing", None
+    current = (
+        pdf is not None
+        and report["pdf"]["sha256"] == hashlib.sha256(pdf).hexdigest()
+        and report["source"]["build_identity"] == build_identity(project)
+    )
+    return ("current" if current else "stale"), report
+
+
+def checked_package(report: PublishingReadinessReport, source_path: Path) -> PublishingPackage:
+    """The package of a ready book whose printed pages hold no error. Raises PackageError.
+
+    Readiness covers the book's details and the KDP rules; this covers what a reader sees,
+    measured now on the very bytes being packaged. It does not build the book a second time.
+    """
+    package = assemble_package(report)
+    interior = report.interior_bytes()
+    assert interior is not None  # assemble_package refuses a report without them.
+    pdf, manifest = interior
+    spec = book_spec(report.project.printing, built_profile(manifest))
+    judged = check_interior(report.project, source_path, pdf, spec, None, reproduce=False)
+    problems = tuple(m for _, m in findings(judged, Severity.ERROR, without=("reproducible",)))
+    if problems:
+        message = (
+            f"The page check found {counted(judged.errors, 'error')} in the printed pages."
+            if judged.errors
+            else "The page check could not be completed."
+        )
+        raise PackageError("page_errors", message, problems)
+    return package
+
+
+def findings(
+    report: QualityReport, severity: Severity, without: tuple[str, ...] = ()
+) -> list[tuple[str, str]]:
+    """(check, message) for each problem; `without` names checks to leave out.
+
+    Long lists end with a count."""
     found: list[tuple[str, str]] = []
     for check in report.checks:
+        if check.id in without:
+            continue
         if check.outcome is Outcome.NOT_EVALUATED and severity is Severity.ERROR:
             found.append((check.id, f"Not evaluated: {check.summary}"))
         messages = [

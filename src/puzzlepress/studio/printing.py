@@ -19,7 +19,6 @@ from puzzlepress.engines.registry import word_search_publication
 from puzzlepress.identity import build_identity
 from puzzlepress.interior import DEFAULT_PROFILE, InteriorError, build_interior, write_interior
 from puzzlepress.interior.build import (
-    QUALITY_DATA_NAME,
     QUALITY_PAGE_NAME,
     answer_layouts,
     check_output_directory,
@@ -41,10 +40,10 @@ from puzzlepress.preflight import (
 from puzzlepress.preflight.context import built_profile
 from puzzlepress.preflight.engine import ruleset_for
 from puzzlepress.preflight.rules import ink_bounds, kdp_safe_area
-from puzzlepress.production.quality import check_interior, write_report
+from puzzlepress.production.quality import check_interior, saved_quality, write_report
 from puzzlepress.project import resolve_output_directory
 from puzzlepress.publication import PageKind, PublicationPlan
-from puzzlepress.qa.report import QualityReport, saved_report
+from puzzlepress.qa.report import QualityReport
 
 from .editing import DraftStore
 from .history import HistoryService
@@ -145,7 +144,8 @@ class PrintService:
         if project.printing is not None:
             # The book's own choice (Settings); builds use it and Print proof shows it.
             base["authored_profile"] = project.printing.profile
-        base["quality"] = _quality(project, artifacts, directory)
+        state, report = saved_quality(project, artifacts.pdf, directory)
+        base["quality"] = {"state": state, "report": report}
         if artifacts.pdf is None and artifacts.manifest is None:
             return {**base, "state": "missing", "report": None, "preview": None}
         cache_key = (
@@ -410,22 +410,6 @@ def _answers(
         "first_page": pages[0].index if pages else None,
         "choices": [fit.to_dict() for fit in answer_layouts(project, spec, publication)],
     }
-
-
-def _quality(project: Project, artifacts: InteriorArtifacts, directory: Path) -> dict[str, object]:
-    """The saved quality report, and whether it judged this file built from this source."""
-    path = directory / QUALITY_DATA_NAME
-    try:
-        data = path.read_bytes() if path.is_file() and not path.is_symlink() else None
-    except OSError:
-        data = None
-    report = saved_report(data) if data is not None else None
-    if report is None:
-        return {"state": "missing", "report": None}
-    current = report["pdf"]["sha256"] == _digest(artifacts.pdf) and report["source"][
-        "build_identity"
-    ] == build_identity(project)
-    return {"state": "current" if current else "stale", "report": report}
 
 
 def _digest(data: bytes | None) -> str:

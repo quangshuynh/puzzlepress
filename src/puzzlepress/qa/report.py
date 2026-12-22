@@ -184,15 +184,16 @@ def saved_report(data: bytes) -> dict[str, Any] | None:
 # ---------------------------------------------------------------- the page for people
 
 
-def headline(report: QualityReport) -> str:
+def headline(errors: int, warnings: int) -> str:
     """The verdict in one sentence."""
-    found = [counted(report.errors, "error")] if report.errors else []
-    found += [counted(report.warnings, "warning")] if report.warnings else []
-    if report.verdict is Verdict.FAILED:
-        return f"Not ready to print: {' and '.join(found)}."
-    if report.verdict is Verdict.WARNINGS:
-        return f"No errors; {found[0]} to look at."
-    return "No problems found."
+    if errors:
+        more = f" and {counted(warnings, 'warning')}" if warnings else ""
+        return f"Not ready to print: {counted(errors, 'error')}{more}."
+    return (
+        f"No errors; {counted(warnings, 'warning')} to look at."
+        if warnings
+        else ("No problems found.")
+    )
 
 
 def report_markdown(report: QualityReport) -> bytes:
@@ -204,7 +205,8 @@ def _lines(report: QualityReport) -> Iterator[str]:
     yield ""
     skipped = [check for check in report.checks if check.outcome is Outcome.NOT_EVALUATED]
     were = "check was" if len(skipped) == 1 else "checks were"
-    yield f"**{headline(report)}**" + (f" {len(skipped)} {were} not run." if skipped else "")
+    summary = headline(report.errors, report.warnings)
+    yield f"**{summary}**" + (f" {len(skipped)} {were} not run." if skipped else "")
     yield ""
     yield (
         "The finished PDF was opened with a second PDF reader, rendered page by page and "

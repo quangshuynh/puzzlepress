@@ -293,7 +293,10 @@ says approved, accepted, guaranteed or verified.
 ## Package
 
 `publish package` assembles only from a ready report, using the exact bytes
-readiness inspected, and writes `<output>/publishing/`:
+readiness inspected. It then judges the printed pages in those bytes with the
+[quality report's checks](quality-report.md), except the second build, and refuses with
+`page_errors` when a page has an error; a saved report is never trusted. It writes
+`<output>/publishing/`:
 
 | File | Why |
 | --- | --- |
@@ -361,7 +364,8 @@ All commands read the project's output directory or `--output DIR`.
   configuration and the exported package's state. `--json` prints exactly the
   readiness report. Exit 0 when the package is ready. Read-only.
 - `publish package PROJECT [--output DIR] [--zip] [--json]`: write the package when
-  ready; otherwise list blocking findings and write nothing. Exit 0 written.
+  ready and no printed page has an error; otherwise list what blocks it and write
+  nothing. Exit 0 written.
 
 Exit **1** for expected validation or readiness failures, **2** for usage. No
 command opens a network connection (tested with sockets disabled).

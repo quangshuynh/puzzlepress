@@ -30,7 +30,9 @@ from ..planning import evaluate_plan, read_planning
 from ..preflight.model import Outcome
 from ..proofing import ProofKind, current_artifacts, evaluate_proofs, read_proofs
 from ..publishing import PublishingReadinessReport, evaluate_readiness
+from ..qa.report import headline
 from .artifacts import Assessment, assess
+from .quality import saved_quality
 
 
 @dataclass(frozen=True)
@@ -272,6 +274,40 @@ def _preflight_item(
     )
 
 
+def _pages_item(project: Project, readiness: PublishingReadinessReport, directory: Path) -> Item:
+    interior = readiness.interior_bytes()
+    state, report = saved_quality(project, interior[0] if interior else None, directory)
+    if interior is None:
+        status, detail = "blocking", "No interior to check yet."
+    elif report is None or state == "missing":
+        status, detail = "needs_attention", "This interior has not been checked yet."
+    elif state == "stale":
+        status, detail = "needs_attention", "The saved report describes an earlier file."
+    else:
+        errors, warnings = int(report["errors"]), int(report["warnings"])
+        status = "blocking" if errors else "needs_attention" if warnings else "completed"
+        detail = headline(errors, warnings)
+    return Item(
+        "page_quality",
+        "Printed pages",
+        status,
+        "internal",
+        status == "blocking",
+        "Every finished page, read and rendered by a second PDF reader and held against the "
+        "book's source.",
+        "Preflight measures the file; this looks at what a reader will see. An export checks "
+        "the pages again and stops at an error.",
+        {
+            "completed": None,
+            "blocking": "Build the interior in Print."
+            if interior is None
+            else "Open Print and correct each error.",
+        }.get(status, "Open Print to read the report or check the pages again."),
+        "print",
+        detail,
+    )
+
+
 def overview(project: Project, source: Path, directory: Path) -> dict[str, object]:
     """The consolidated publishing overview. Reads only; writes nothing."""
     readiness = evaluate_readiness(project, source, directory)
@@ -320,6 +356,7 @@ def overview(project: Project, source: Path, directory: Path) -> dict[str, objec
             _messages(readiness, "interior_warnings"),
             assessment.state("interior").state == "stale",
         ),
+        _pages_item(project, readiness, directory),
     ]
     cover_state = assessment.state("cover").state
     items.append(

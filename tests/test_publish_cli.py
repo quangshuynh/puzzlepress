@@ -128,6 +128,27 @@ def test_package_writes_the_verified_package(capsysbinary, ready, no_network):
     assert code == 0 and b"Nothing has been uploaded or submitted." in text
 
 
+def broken_promise(data):
+    data["composition"]["front_matter"][2]["text"] = "Solutions begin on page 61."
+
+
+def test_package_refuses_a_book_whose_pages_have_an_error(capsysbinary, tmp_path):
+    source, output = publishing_project(tmp_path, edit=broken_promise)
+    assert evaluate_readiness(load_project(source).project, source, output).package_ready
+    argv = ("publish", "package", str(source), "--output", str(output))
+    code, out, err = run(capsysbinary, *argv)
+    assert code == 1 and out == b""
+    text = err.decode()
+    assert "No package was written: The page check found 1 error in the printed pages." in text
+    assert "“Solutions begin on page 61”, but the answers begin on page" in text
+    assert "puzzlepress book quality" in text
+    assert not (output / "publishing").exists()
+    code, out, _ = run(capsysbinary, *argv, "--json")
+    failure = json.loads(out)
+    assert code == 1 and failure["code"] == "page_errors"
+    assert failure["pages"][0].startswith("“Solutions begin on page 61”")
+
+
 def test_usage_errors_exit_2(capsysbinary):
     with pytest.raises(SystemExit) as caught:
         main(["publish"])

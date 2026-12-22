@@ -33,6 +33,7 @@ WATCHED = (
     "interior.pdf",
     "interior.json",
     "preflight.json",
+    "quality-report.json",
     "cover.pdf",
     "cover.json",
     "cover-preflight.json",

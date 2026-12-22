@@ -56,8 +56,9 @@ ZIP_DATE = (1980, 1, 1, 0, 0, 0)
 class PackageError(Exception):
     """An expected package failure: not ready, unsafe output or a failed write."""
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, problems: tuple[str, ...] = ()) -> None:
         self.code = code
+        self.problems = problems  # What exactly is wrong, where the message only counts it.
         super().__init__(message)
 
 

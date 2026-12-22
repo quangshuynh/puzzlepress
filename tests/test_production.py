@@ -1,5 +1,6 @@
 """Artifact assessment, dependency-aware rebuilds and the publishing overview."""
 
+import json
 import shutil
 
 import pytest
@@ -229,6 +230,30 @@ def test_overview_keeps_engine_checks_human_decisions_and_external_steps_apart(t
     assert stages["proof_reviewed"] is False and stages["published"] is None
     assert "Amazon KDP reviews and decides" in data["statement"]
     assert len(data["proofing"]) == 10
+
+
+def test_overview_shows_what_the_page_check_found(tmp_path):
+    source, output = _publishing_demo(tmp_path)
+
+    def pages():
+        data = overview(load_project(source).project, source, output)
+        return next(i for i in data["items"] if i["code"] == "page_quality")
+
+    found = pages()
+    assert found["status"] == "needs_attention"  # Among them the demo's placeholder notice.
+    assert found["detail"] == "No errors; 4 warnings to look at."
+    report = output / "quality-report.json"
+    saved = json.loads(report.read_bytes())
+    report.write_text(json.dumps(saved | {"errors": 1, "verdict": "failed"}), encoding="utf-8")
+    assert (pages()["status"], pages()["blocks_export"]) == ("blocking", True)
+    report.write_text(json.dumps(saved | {"warnings": 0, "verdict": "passed"}), encoding="utf-8")
+    assert (pages()["status"], pages()["detail"]) == ("completed", "No problems found.")
+    saved["pdf"]["sha256"] = "0" * 64
+    report.write_text(json.dumps(saved), encoding="utf-8")
+    assert pages()["detail"] == "The saved report describes an earlier file."
+    report.unlink()
+    assert pages()["status"] == "needs_attention"
+    assert pages()["detail"] == "This interior has not been checked yet."
 
 
 def test_overview_never_selects_answers(tmp_path):
