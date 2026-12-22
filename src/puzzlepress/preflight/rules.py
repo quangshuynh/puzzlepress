@@ -836,9 +836,7 @@ def _min_pages(r: PreflightRule, ctx: Context) -> Check:
     Scope.KDP,
     Category.PAGE,
     "Maximum page count",
-    "Page count is within KDP's black-ink maximum for the trim on the profile's paper "
-    "(8.5 x 11 and 8.5 x 8.5 in: 590 white, 550 cream; 6 x 9 and 8 x 10 in: 828 white, "
-    "776 cream).",
+    "Page count is within KDP's black-ink maximum for the trim on the profile's paper.",
     MARGINS,
 )
 def _max_pages(r: PreflightRule, ctx: Context) -> Check:
