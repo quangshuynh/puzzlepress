@@ -44,8 +44,8 @@ def page_size(e: Evidence) -> Finding:
             )
     expected = f"{trim} plus bleed" if e.spec.bleed else trim
     choose = (
-        "Build the interior again. If you want this size, choose it as the book's trim size "
-        "on the Print page (print.profile in book.yaml) first."
+        "Build the interior again. If you want this size, choose it for the book first "
+        "(Settings page, or print.profile in book.yaml)."
     )
     for found, numbers in wrong.items():
         if len(numbers) == len(e.pages):

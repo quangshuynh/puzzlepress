@@ -16,8 +16,8 @@ from .model import Basis, Category, LevelFacts, Priority, Recommendation
 
 REDRAW = "A new variant number draws another grid for one puzzle."
 SPREAD = (
-    " generation_version: 2 draws every grid anew and spreads the words over the level's "
-    "directions."
+    " Version 2 of the grid rules (Puzzles page, or generation_version: 2 in book.yaml) draws "
+    "every grid anew and spreads the words over the level's directions."
 )
 
 

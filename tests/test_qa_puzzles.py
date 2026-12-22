@@ -22,6 +22,9 @@ from puzzlepress.qa.model import Outcome
 from puzzlepress.qa.puzzle_checks import too_few_directions
 from puzzlepress.qa.words import covered, occurrences
 
+# How advice names the setting that puts every word in one place, in Studio and in the file.
+GRID_RULES = "version 2 of the grid rules (Puzzles page, or generation_version: 2 in book.yaml)"
+
 
 def grids(edit, page=None, index=0):
     """An edit of one letter grid: the `index`-th on a PDF page, or every grid."""
@@ -131,7 +134,7 @@ def test_a_word_that_can_be_found_twice_is_a_warning():
     assert [(p.page, p.message) for p in check.problems] == [
         (6, "CRAB can be found 2 times in puzzle 1.")
     ]
-    assert "generation_version: 2" in check.problems[0].remedy
+    assert GRID_RULES in check.problems[0].remedy
 
 
 def test_a_generation_2_book_promises_one_place_for_every_word():
@@ -346,6 +349,7 @@ def test_words_that_all_run_one_way_are_a_warning():
         (p.page, p.message) for p in check.problems
     ]
     assert check.outcome is Outcome.WARNING
+    assert GRID_RULES in check.problems[0].remedy
 
 
 def test_a_level_whose_puzzles_differ_widely_is_a_warning():

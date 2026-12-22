@@ -20,9 +20,9 @@ REDRAW = (
     "Draw another grid for this puzzle (“Try another grid” on the Puzzles page, or a new "
     "variant number in book.yaml)."
 )
-ONE_PLACE = (
-    "To rule this out for the whole book, choose generation_version: 2, which draws every grid "
-    "anew."
+RULE_THIS_OUT = (
+    "To rule this out for the whole book, choose version 2 of the grid rules (Puzzles page, or "
+    "generation_version: 2 in book.yaml), which draws every grid anew."
 )
 Step = tuple[int, int]
 DIRECTIONS: dict[Step, str] = {
@@ -204,10 +204,10 @@ def ordered(steps: Iterable[Step]) -> list[Step]:
 
 def one_solution(e: Evidence) -> Finding:
     """Whether a listed word can be found in a second place, which no answer shows."""
-    if e.project.word_search and e.project.word_search.generation_version > 1:
+    if _version_two(e):
         severity, remedy = Severity.ERROR, REBUILD  # The book rules it out.
     else:
-        severity, remedy = Severity.WARNING, f"{REDRAW} {ONE_PLACE}"
+        severity, remedy = Severity.WARNING, f"{REDRAW} {RULE_THIS_OUT}"
     problems: list[Problem] = []
     words = 0
     for item, grid in _found(e.puzzles):
@@ -223,6 +223,12 @@ def one_solution(e: Evidence) -> Finding:
     if not words:
         return Finding.not_evaluated("No letter grid could be read.")
     return Finding(f"Each of {counted(words, 'word')} can be found in one place only.", problems)
+
+
+def _version_two(e: Evidence) -> bool:
+    """Whether the book draws its grids by the rules that keep each word in one place and
+    spread the words over their level's directions."""
+    return e.project.word_search is not None and e.project.word_search.generation_version > 1
 
 
 def _own_places(grid: PrintedGrid, search: str, others: Sequence[str]) -> list[Span]:
@@ -538,6 +544,7 @@ def word_reuse(e: Evidence) -> Finding:
 def difficulty(e: Evidence) -> Finding:
     problems: list[Problem] = []
     counts: dict[str, list[int]] = {}
+    redraw = REDRAW if _version_two(e) else f"{REDRAW} {RULE_THIS_OUT}"
     for item in e.puzzles:
         counts.setdefault(item.puzzle.level, []).append(len(item.puzzle.words))
     for item, _ in _found(e.puzzles):
@@ -551,7 +558,7 @@ def difficulty(e: Evidence) -> Finding:
                 f"{len(puzzle.steps)} directions."
             )
             problems.append(
-                Problem(message, REDRAW, Severity.WARNING, page=_page(item), puzzle=puzzle.id)
+                Problem(message, redraw, Severity.WARNING, page=_page(item), puzzle=puzzle.id)
             )
     for level, words in counts.items():
         least, most = min(words), max(words)

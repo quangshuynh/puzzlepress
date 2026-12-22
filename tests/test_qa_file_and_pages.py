@@ -65,7 +65,9 @@ def test_the_wrong_trim_size_is_said_once_with_both_sizes():
     ((page, message),) = problems(report, "page_size")
     assert page is None
     assert message == "Every page is 8.5 x 11 in, but this book is set to print at 6 x 9 in."
-    assert "Print" in report.check("page_size").problems[0].remedy
+    assert "Settings page, or print.profile in book.yaml" in (
+        report.check("page_size").problems[0].remedy
+    )
 
 
 def test_one_odd_page_is_named():
