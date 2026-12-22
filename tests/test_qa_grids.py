@@ -154,6 +154,45 @@ def test_word_list_columns_are_not_mistaken_for_a_grid():
     assert len(page.cells) == 8
 
 
+def test_page_numbers_at_equal_steps_are_not_a_grid():
+    """The numbers of a contents page, and those beside four answers, sit on a lattice."""
+
+    def draw(canvas):
+        for n, title in enumerate(("Alpha", "Beta", "Gamma", "Delta")):
+            canvas.drawRightString(60, 300 - 30 * n, str(2 * n + 1))
+            text(canvas, 80, 300 - 30 * n, title)
+        for n, place in enumerate(((200, 300), (260, 300), (200, 240), (260, 240))):
+            text(canvas, *place, str(n + 3), size=9)
+
+    page = printed(draw)
+    assert page.grids == ()
+    assert [c.text for c in page.cells][:3] == ["1", "Alpha", "3"]
+    assert len(page.cells) == 12
+
+
+def test_a_list_of_single_letter_titles_is_not_a_grid():
+    """An alphabet book's contents page: A, B, C ... beside their page numbers."""
+
+    def draw(canvas):
+        for n, title in enumerate("ABCDEF"):
+            text(canvas, 40, 300 - 30 * n, str(10 + n))
+            text(canvas, 80, 300 - 30 * n, title)
+
+    page = printed(draw)
+    assert page.grids == ()
+    assert [c.text for c in page.cells][1::2] == list("ABCDEF")
+
+
+@pytest.mark.parametrize("rows", [("CATSXO",), tuple("CATSXO")])
+def test_a_grid_of_one_line_is_still_a_grid(rows):
+    def draw(canvas):
+        letters(canvas, rows)
+        text(canvas, 100, 60, "CATS")
+
+    (grid,) = printed(draw).grids
+    assert grid.rows == rows
+
+
 def test_answer_marks_and_strong_letters_are_read():
     marked = {(0, 0), (1, 0), (2, 0), (1, 1), (2, 2), (3, 3)}
 

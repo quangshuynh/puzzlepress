@@ -2,7 +2,8 @@
 
 A letter grid is a lattice: single letters of one size at equal steps across and
 down. Nothing about the puzzle is assumed, so a missing row, a shifted letter or a
-grid of the wrong size is seen as printed.
+grid of the wrong size is seen as printed. Digits never make a grid: page numbers
+often stand at equal steps too.
 """
 
 from collections import Counter
@@ -12,7 +13,7 @@ from itertools import pairwise
 from statistics import median
 
 from .reader import Page, Rect, Shape
-from .text import Cell, strings
+from .text import SAME_LINE, Cell, strings
 from .words import Position
 
 MIN_STEP = 1.2  # Letters of a grid are at least this many type sizes apart.
@@ -66,9 +67,16 @@ def read_page(page: Page) -> PrintedPage:
     cells = strings(page.glyphs)
     letters: dict[float, list[Cell]] = {}
     for cell in cells:
-        if len(cell.text) == 1:
+        if len(cell.text) == 1 and cell.text.isalpha():
             letters.setdefault(round(cell.size, 1), []).append(cell)
-    found = [lattice for group in letters.values() for lattice in _lattices(group)]
+    single = {id(cell) for group in letters.values() for cell in group}
+    text = [cell for cell in cells if id(cell) not in single]
+    found = [
+        lattice
+        for group in letters.values()
+        for lattice in _lattices(group)
+        if not lattice.beside(text)
+    ]
     used = {id(cell) for lattice in found for cell in lattice.cells.values()}
     marks: list[int] = []
     grids: list[PrintedGrid] = []
@@ -107,6 +115,16 @@ class _Lattice:
     def middle(self) -> float:
         """How far above the baseline the letters' centres sit."""
         return median((c.ink.bottom + c.ink.top) / 2 - c.baseline for c in self.cells.values())
+
+    def beside(self, text: Sequence[Cell]) -> bool:
+        """Whether this is one column or row of a list, with other text on its lines."""
+        if self.columns > 1 and self.height > 1:
+            return False
+        return any(
+            abs(letter.baseline - cell.baseline) <= SAME_LINE
+            for letter in self.cells.values()
+            for cell in text
+        )
 
     def mark(self, shape: Shape) -> Mark | None:
         """The answer this shape outlines, or None when it is not an answer mark."""
