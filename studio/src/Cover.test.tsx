@@ -310,10 +310,9 @@ test('a stale built cover says why', async () => {
 
 test('field errors from Python attach to the crop controls', async () => {
   setup({ invalid: true });
-  await waitFor(() =>
-    expect(screen.getByLabelText(/^Zoom$/)).toHaveAttribute('aria-invalid', 'true'),
-  );
-  expect(screen.getByText(/Expected a value from 1 to 4/)).toBeVisible();
+  // The message first: looking up a label in the whole page is too slow to poll.
+  expect(await screen.findByText(/Expected a value from 1 to 4/)).toBeVisible();
+  expect(screen.getByLabelText(/^Zoom$/)).toHaveAttribute('aria-invalid', 'true');
 });
 
 test('a book without a cover starts from a chosen or imported photograph', async () => {
