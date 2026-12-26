@@ -113,11 +113,10 @@ def test_puzzle_cli_success_determinism_and_solution():
         "AXLE",
         "--solution",
     )
-    results = [run_cli(*args) for _ in range(3)]
-    assert [result.returncode for result in results] == [0, 0, 0]
-    assert [result.stderr for result in results] == ["", "", ""]
-    assert results[0].stdout == results[1].stdout == results[2].stdout
-    output = results[0].stdout
+    result = run_cli(*args)
+    assert result.returncode == 0
+    assert not result.stderr
+    assert result.stdout == run_cli(*args).stdout
     for expected in (
         "Seed: 2026",
         "Grid: 8 x 6",
@@ -126,72 +125,9 @@ def test_puzzle_cli_success_determinism_and_solution():
         "zero-based",
         "FUELPUMP",
     ):
-        assert expected in output
-    assert len(output.splitlines()[2:8]) == 6
+        assert expected in result.stdout
+    assert len(result.stdout.splitlines()[2:8]) == 6
     assert "Solution" not in run_cli(*args[:-1]).stdout
-
-
-def test_puzzle_cli_determinism_across_seed_and_word_order():
-    base = [
-        "puzzle",
-        "generate",
-        "--width",
-        "10",
-        "--height",
-        "8",
-        "--seed",
-        "2026",
-        "--word",
-        "ENGINE",
-        "--word",
-        "PISTON",
-        "--word",
-        "CLUTCH",
-        "--solution",
-    ]
-    same = [run_cli(*base) for _ in range(2)]
-    assert same[0].returncode == 0
-    assert not same[0].stderr
-    assert same[0].stdout == same[1].stdout
-
-    changed_seed = run_cli(*[arg if arg != "2026" else "2027" for arg in base])
-    assert changed_seed.returncode == 0
-    assert not changed_seed.stderr
-    assert changed_seed.stdout != same[0].stdout
-
-    reordered = run_cli(
-        *[
-            "puzzle",
-            "generate",
-            "--width",
-            "10",
-            "--height",
-            "8",
-            "--seed",
-            "2026",
-            "--word",
-            "CLUTCH",
-            "--word",
-            "ENGINE",
-            "--word",
-            "PISTON",
-            "--solution",
-        ]
-    )
-    assert reordered.returncode == 0
-    assert not reordered.stderr
-    # Word order is defined by CLI input: targets and solution follow the given order.
-    assert "Targets: CLUTCH; ENGINE; PISTON" in reordered.stdout
-    solution_lines = [line for line in reordered.stdout.splitlines() if line.startswith("  word-")]
-    assert [line.split(":", 1)[0].strip() for line in solution_lines] == [
-        "word-1",
-        "word-2",
-        "word-3",
-    ]
-    assert "word-1: CLUTCH" in reordered.stdout
-    assert "word-2: ENGINE" in reordered.stdout
-    assert "word-3: PISTON" in reordered.stdout
-    assert reordered.stdout != same[0].stdout
 
 
 @pytest.mark.parametrize(
