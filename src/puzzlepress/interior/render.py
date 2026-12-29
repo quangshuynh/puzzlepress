@@ -60,7 +60,7 @@ def render_pdf(layout: InteriorLayout, images: EncodedImages | None = None) -> b
         pagesize=size,
         invariant=True,
         pageCompression=True,
-        initialFontName=font_name(Face.REGULAR),  # type: ignore[arg-type]  # stub says float
+        initialFontName=font_name(Face.REGULAR),
     )
     # KDP asks for no metadata: write empty descriptive fields, not library defaults.
     canvas.setTitle("")
