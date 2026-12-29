@@ -218,7 +218,7 @@ def render_cover_pdf(layout: CoverLayout, photos: Sequence[EncodedPhoto]) -> byt
         pagesize=(g.media.width, g.media.height),
         invariant=True,
         pageCompression=True,
-        initialFontName=font_name(CoverFace.SANS),  # type: ignore[arg-type]  # stub says float
+        initialFontName=font_name(CoverFace.SANS),
     )
     # KDP asks for no metadata: write empty descriptive fields, not library defaults.
     canvas.setTitle("")

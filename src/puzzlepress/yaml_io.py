@@ -29,7 +29,7 @@ class _ProjectLoader(yaml.SafeLoader):
         for key, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
     }
 
-    def compose_node(self, parent: Node | None, index: Any) -> Node | None:
+    def compose_node(self, parent: Node | None, index: Any) -> Node:
         if self.check_event(AliasEvent):
             raise yaml.MarkedYAMLError(
                 problem="YAML aliases are not supported.",
