@@ -21,6 +21,7 @@ import os
 import secrets
 import socket
 import sys
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -35,6 +36,7 @@ LOCK_VERSION = 1
 _WINDOWS_LOCK_OFFSET = 1 << 30
 _RECORD_LIMIT = 4096
 _BINARY = getattr(os, "O_BINARY", 0)
+_MAKERS_PATIENCE = 2.0  # Seconds the run that made the file waits for one that only looks.
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,17 @@ def _try_lock(fd: int) -> bool:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except OSError:
         return False
+    return True
+
+
+def _lock_own_file(fd: int) -> bool:
+    """Lock the file this run has just made. Another run may have opened and locked it in
+    between; finding no record it gives up at once, so this one waits a moment."""
+    deadline = time.monotonic() + _MAKERS_PATIENCE
+    while not _try_lock(fd):
+        if time.monotonic() > deadline:
+            return False
+        time.sleep(0.02)
     return True
 
 
@@ -189,7 +202,7 @@ def production_lock(path: Path) -> Iterator[HeldLock]:
             except FileNotFoundError:
                 continue  # Its holder just removed it; try to create it again.
             existed = True
-        if not _try_lock(fd):
+        if not (_try_lock(fd) if existed else _lock_own_file(fd)):
             try:
                 holder, _ = _read_record(fd)
             except OSError:

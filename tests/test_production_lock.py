@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from puzzlepress.errors import ProjectError
+from puzzlepress.production import lock as module
 from puzzlepress.production.lock import production_lock, read_lock
 
 HOLDER = """
@@ -138,3 +139,22 @@ def test_word_search_production_takes_the_same_lock(tmp_path: Path) -> None:
     result = produce(DEMO, output)
     assert result.notes == () and (output / "production.json").is_file()
     assert sorted(p.name for p in tmp_path.iterdir() if p.name.startswith(".")) == []
+
+
+def test_the_run_that_made_the_lock_file_outlasts_one_that_only_looked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Another run can open and lock the new, still empty file first. It is refused and lets
+    go at once; if the maker gave up too, the empty file would block the book for good."""
+    path = tmp_path / ".out.produce.lock"
+    attempts = []
+    take = module._try_lock
+
+    def taken_at_first(fd: int) -> bool:
+        attempts.append(fd)
+        return len(attempts) > 2 and take(fd)
+
+    monkeypatch.setattr(module, "_try_lock", taken_at_first)
+    with production_lock(path):
+        assert len(attempts) == 3
+    assert not path.exists()
