@@ -93,11 +93,11 @@
           "was": "bf72a9ebfd911d7664ab6e7791d1cc9d5373d708a7ebad90f6a0663cb24bbc77"
         },
         "/books/composition-demo/interior_files/quality-report.json": {
-          "now": "18eb6f4cefbf66bf60affd20132d043998d67ee6cbbb59e6d24ec3c063a3d370",
+          "now": "4348e14dda64b45873cc6d3ad5455c6e6f0d71bcd4af4e47bfafd139f3fa34db",
           "was": null
         },
         "/books/composition-demo/interior_files/quality-report.md": {
-          "now": "fae3e96700e5435f5f6d4efd5de615f97d2e88f3995ea36e0cc52e957b202f09",
+          "now": "062bc7472094229637ea82b02fc792331422fe83b5ab5a24985d5c520a8f2b0e",
           "was": null
         },
         "/books/composition-demo/interior_preflight/stdout_sha256": {
@@ -105,7 +105,7 @@
           "was": "5d937a58dccba1de3641a085cac7bcdfc472f6ca92c7928ef4a1bb6db2b73377"
         },
         "/books/composition-demo/produce/stdout_sha256": {
-          "now": "bbb9472031a6d6c4594b90d07a4c496f949d58081b706476861e513101043b60",
+          "now": "a599ac1e2daba2cc9bac16a0819497bd9b08c60177f29772fc4131178e85be64",
           "was": "5933f8dbd677d1848bd4d3619c28e159a2d0a64f9442a3bde2ef19c21a3e3cd0"
         },
         "/books/composition-demo/produce_files/answer-key.md": {
@@ -117,7 +117,7 @@
           "was": "5d937a58dccba1de3641a085cac7bcdfc472f6ca92c7928ef4a1bb6db2b73377"
         },
         "/books/composition-demo/produce_files/production.json": {
-          "now": "6ec6be061ccb7f625e5635ab4769aef29b0c92d584258bfc4234bc4263d44039",
+          "now": "b1a6b4787e1e8199e4db52c278521de3c30d410a521f24884e9749f1813cbc50",
           "was": "007936b3bcc5fbcdc0673a385a044cd9c4ed740643d4429ac080cecd77d501fc"
         },
         "/books/composition-demo/produce_files/publishing-validation.json": {
@@ -129,11 +129,11 @@
           "was": "f7d1541745a770b44385e3d7fb89b2ab9250526dd962b91318fa2db4bee92e26"
         },
         "/books/composition-demo/produce_files/quality-report.json": {
-          "now": "c8085d0b995c494dfb12741bdaa8918ca97380aa7cdbec78e8d25ca8a6e11dfb",
+          "now": "aa04d71fbeca67a16a023ee11a16dc2c9f066341e784e39d05e72d9dbed8555f",
           "was": null
         },
         "/books/composition-demo/produce_files/quality-report.md": {
-          "now": "0f4992ccd60908445956c1c3a2a41255f3300beaf1d1fef4a9dc9691e22b2227",
+          "now": "68abd219176dbaf6fb90a529c8254cc4b8285c8ac7f26c7601db8e8e95b7cdbc",
           "was": null
         },
         "/books/cover-demo/interior_build/stdout_sha256": {
@@ -141,11 +141,11 @@
           "was": "700aa6eef0de28585b388d62e6e6f51cbf35ee4517d36b9b6402556e3742a21b"
         },
         "/books/cover-demo/interior_files/quality-report.json": {
-          "now": "85e44babf8cba99bed3b4773ddc0aa2f8e6f6d20df0862a49275fc8a2ff40bde",
+          "now": "d14cef17b065d1ae5bf1c78bf47fdd83d78be7758ce8d1c4a5bb4f7e270ed425",
           "was": null
         },
         "/books/cover-demo/interior_files/quality-report.md": {
-          "now": "40f49eaa5be019fa4b4e0558b08a20709b233ce707cd6268599f741167727ad2",
+          "now": "81270b67c414c33b0429a2c4deb1cfd3e7e36d8f082b1170a31b741301589b6a",
           "was": null
         },
         "/books/cover-demo/interior_preflight/stdout_sha256": {
@@ -153,7 +153,7 @@
           "was": "1cd9e467445322195a7aca0aef9e699905b354800d87b6f9ecf3c038f0fb9753"
         },
         "/books/cover-demo/produce/stdout_sha256": {
-          "now": "3ed00d4006753aa48959291c90c1a76111874fbe2e944b2bbb6f502cb815a064",
+          "now": "feaaefc0db66634c95567515c2ddc066d3c72a8c1558b3313449a1230784e080",
           "was": "8cc2870c82d9255476d96cf44b33abb2d5b19bbd20e15663a3330016028262d0"
         },
         "/books/cover-demo/produce_files/answer-key.md": {
@@ -165,7 +165,7 @@
           "was": "1cd9e467445322195a7aca0aef9e699905b354800d87b6f9ecf3c038f0fb9753"
         },
         "/books/cover-demo/produce_files/production.json": {
-          "now": "9e4182ce6cfdf95ab5fe81657c24494e1df923d1c24e946ef3973ea029f23ab5",
+          "now": "3a51696d98af3d3e810f9e90a40d56b30e79e05475d1fe2ce13fbb81d68f0507",
           "was": "3d659cea3a9c9aad64831dccacf41d2161ff366a7947d48c62669333e43ac012"
         },
         "/books/cover-demo/produce_files/publishing-validation.json": {
@@ -177,11 +177,11 @@
           "was": "a386ff0c9d2dea82639239838815ec7c268f8f17e0ecebbe40d0abfedd41cd1f"
         },
         "/books/cover-demo/produce_files/quality-report.json": {
-          "now": "59e9c17a7f67186960757cfe469e45d5feee5feb5d73f6853cf1489add9b3651",
+          "now": "3b71d0c83ec091092284fcf98eaeeaa9b45f2233ad686e986674cdc1530cfbe9",
           "was": null
         },
         "/books/cover-demo/produce_files/quality-report.md": {
-          "now": "6625858d3a847026dca51dbbe757194d6323cfae72138e7a804b22d8462a3d00",
+          "now": "b9d88deea0c98c85aa793790a99b0021621c725175885e28f43deccf96e5bcac",
           "was": null
         },
         "/books/publishing-demo/interior_build/stdout_sha256": {
@@ -189,11 +189,11 @@
           "was": "87cc080bb5d45eb67e1fc92a1ce6c37ff544467f1ba541506ee6dfd08ba6b28a"
         },
         "/books/publishing-demo/interior_files/quality-report.json": {
-          "now": "1e5a835dee6d1026da796d42dae378f8f68a66140d122a461fb6dd38362402ee",
+          "now": "f0685fb22f5d5e80821ec8ed0243977bf0b8ec79f20fa3cfc2113526de1669ce",
           "was": null
         },
         "/books/publishing-demo/interior_files/quality-report.md": {
-          "now": "c2f64b01188b950792f391e216c5dc8b25c478d4e051e1e8d076fc41ff9ff0af",
+          "now": "3cddc7c5180ffb3221345212d75cd6bf7cae8a57dcf863ad9d0d101163b81f33",
           "was": null
         },
         "/books/publishing-demo/interior_preflight/stdout_sha256": {
@@ -201,7 +201,7 @@
           "was": "26a6e70f522a312d4e0481864ca03871dbc0abf7f84826543c2c02a9db8aadef"
         },
         "/books/publishing-demo/produce/stdout_sha256": {
-          "now": "49606210cd8c28641f7cd225a3519616d905f0bce817a2aae03bea51b6e43527",
+          "now": "9655765b61b08c79e228a177788fa020ebe8bb5191326d74ce8111a54113c0c7",
           "was": "8b1a7e4534cab49cfa4c74af77834ece4f6b87d45a16a82b5cb0773e5fb77739"
         },
         "/books/publishing-demo/produce_files/answer-key.md": {
@@ -213,7 +213,7 @@
           "was": "26a6e70f522a312d4e0481864ca03871dbc0abf7f84826543c2c02a9db8aadef"
         },
         "/books/publishing-demo/produce_files/production.json": {
-          "now": "9f66ef56cf63c2c014bceade6bee2e9f20144dbebdac011369de327027fd8e8f",
+          "now": "796514a324ebd8efdb8b473f0868a91c5e0cc7c092100c306460aee959a81323",
           "was": "46eb28ba6da10afe4c9ccb01d64da7283e795d0623558c73ebdee83ae2881ce6"
         },
         "/books/publishing-demo/produce_files/publishing-validation.json": {
@@ -225,11 +225,11 @@
           "was": "a386ff0c9d2dea82639239838815ec7c268f8f17e0ecebbe40d0abfedd41cd1f"
         },
         "/books/publishing-demo/produce_files/quality-report.json": {
-          "now": "228807af48855d99a31c9be4ed5245bdfad7123853a42dbaad24f4f470b47333",
+          "now": "4996d5b975dda561de10506e960817f36b0ff4d6337994408710a76b99bf1ada",
           "was": null
         },
         "/books/publishing-demo/produce_files/quality-report.md": {
-          "now": "393e1826cf31923930cf8c23c6bdf2fcd1fae6316c70a7e8765f0cf76b3f9fda",
+          "now": "852215d1c704fa4d6f058db79e4bccf07b90e911dd7ffd9bdd41665da0b54300",
           "was": null
         },
         "/books/publishing-demo/publish_inspect/stdout_sha256": {
@@ -241,11 +241,11 @@
           "was": "f33bc784fcd3b75f27ffdf1372d2e3d13090b2b1cad186ff53ba729a12e580b3"
         },
         "/books/synthetic-production/interior_files/quality-report.json": {
-          "now": "2be9b804ef996f5948ea33f1f133fb3364b916cac4701921263e612939399b34",
+          "now": "3717cd0d5cff3b38a3ca793896cb44f7f327adc3471a31ba967e84cf710adbc5",
           "was": null
         },
         "/books/synthetic-production/interior_files/quality-report.md": {
-          "now": "2ddab88969b0c2e5df26953fd612a6ba5beaa3ca789618562fa47a3ccb185882",
+          "now": "7158b9d0d214c63f319be197fc06221ba7e4c51ae1956e8d2e97168de94a561d",
           "was": null
         },
         "/books/synthetic-production/interior_preflight/stdout_sha256": {
@@ -253,7 +253,7 @@
           "was": "1c5a072a1b6d20b7aff3d58b6c7f865b65f8b12b63e6a918e7106ac36c067e42"
         },
         "/books/synthetic-production/produce/stdout_sha256": {
-          "now": "d1d9d50f075e20bd5969416ba1417b890437967bb95a1028f4f57ed06e6244d8",
+          "now": "6e69cc295a132cc620ed33ebe244475e90373b78d23db5ae96e699d56d396546",
           "was": "e79d845a2cb7603261aab63229bf3e3c10188b2f97775a6ae0180243ab64d1b0"
         },
         "/books/synthetic-production/produce_files/answer-key.md": {
@@ -265,7 +265,7 @@
           "was": "1c5a072a1b6d20b7aff3d58b6c7f865b65f8b12b63e6a918e7106ac36c067e42"
         },
         "/books/synthetic-production/produce_files/production.json": {
-          "now": "f7e78d0375ea24600a98099d4477b29fe032814510c0e8547cfbd73f4fb7a441",
+          "now": "f49610ef6b7c315bb68f1b5e4a7e235199d4cb44eec992662ce33f40a3b0ba10",
           "was": "73141a1c67c82dbb7c53a9fb5d461bd1d04cce0bcfb7bf8be31e6e738437c955"
         },
         "/books/synthetic-production/produce_files/publishing-validation.json": {
@@ -277,11 +277,11 @@
           "was": "23348e003a43a65b8fd3dae2617ca2c8128084b4d835f100509280187f1fbbd0"
         },
         "/books/synthetic-production/produce_files/quality-report.json": {
-          "now": "39e9bbe4be5d296edead2b76a40ce1089674debfbf199346658545032fe0e92e",
+          "now": "406b660b324447414055b3005d7c8abf74c34560a29e5b8224628e20557ddfc9",
           "was": null
         },
         "/books/synthetic-production/produce_files/quality-report.md": {
-          "now": "978a2d9b3be42ccfeb2cecd7f83dc955295066fdeb7068f9edc9a306424e02e6",
+          "now": "da0612c557174e9a93a0418cd3269776c234ba63c135bb39927c6f020bad4d86",
           "was": null
         },
         "/books/synthetic-production/publish_inspect/stdout_sha256": {
@@ -303,7 +303,8 @@
         "preflight.json describes the maximum page count without a list of page sizes"
       ],
       "reworded": {
-        "A listed word can be found in a second place, so a reader may circle the wrong one. Draw another grid for this puzzle (a new variant).": "Grid contains flagged word occurrences; inspect coordinates."
+        "A listed word can be found in a second place, so a reader may circle the wrong one. Draw another grid for this puzzle (a new variant).": "Grid contains flagged word occurrences; inspect coordinates.",
+        "COD is part of HADDOCK read backwards, so every grid of this puzzle holds it twice. Replace one of them.": "Grid contains flagged word occurrences; inspect coordinates."
       },
       "toolchain": {
         "pypdfium2": "5.14.0"
