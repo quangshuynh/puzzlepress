@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { request } from './api';
+import { ApiError, request } from './api';
 import type { Draft } from './draft';
 import { counted, Field, SelectField, type Content, type Source } from './editor-fields';
 import { LetterGrid } from './Puzzles';
@@ -51,7 +51,9 @@ export function useRedraw(d: Draft, puzzle: Definition | undefined) {
       );
       if (!controller.signal.aborted) setComparison(answer);
     } catch (err) {
-      if (!controller.signal.aborted) setError((err as Error).message);
+      if (controller.signal.aborted) return;
+      setError((err as Error).message);
+      if (err instanceof ApiError && err.issues.length) d.refuse(err);
     } finally {
       if (!controller.signal.aborted) setDrawing(false);
     }
@@ -63,6 +65,8 @@ export function useRedraw(d: Draft, puzzle: Definition | undefined) {
     opener,
     draw,
     close: () => {
+      active.current?.abort();
+      setDrawing(false);
       setComparison(undefined);
       opener.current?.focus();
     },
@@ -241,7 +245,21 @@ export function WholeBookGrids({
         new AbortController().signal,
         { source: draft },
       );
-      d.change(answer.source);
+      // Only the grids: the author may have gone on writing while they were drawn.
+      const drawn = new Map(
+        answer.source.word_search?.puzzles.map((puzzle) => [puzzle.id, puzzle.variant ?? 0]),
+      );
+      d.change((current) => ({
+        ...current,
+        ...(current.word_search && {
+          word_search: {
+            ...current.word_search,
+            puzzles: current.word_search.puzzles.map((puzzle) =>
+              withVariant(puzzle, drawn.get(puzzle.id) ?? puzzle.variant ?? 0),
+            ),
+          },
+        }),
+      }));
       const same = answer.kept.length;
       setMessage(
         `Drew new grids for ${counted(answer.redrawn.length, 'puzzle')}; ` +

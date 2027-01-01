@@ -27,8 +27,9 @@ export function BookMix({
   const unordered = !split.length && ordered.some((puzzle, index) => puzzle !== puzzles[index]);
   const movable = !split.length && rows.length > 1;
 
-  const cell = (count: number, theme: string, level: string) => {
+  const cell = (count: number, theme: string | undefined, level: string) => {
     if (!count) return <span className="muted">0</span>;
+    if (theme === undefined) return count; // The list cannot show only puzzles without one.
     const of = [level, count === 1 ? 'puzzle' : 'puzzles'].filter(Boolean).join(' ');
     return (
       <button
@@ -72,9 +73,9 @@ export function BookMix({
               <tr key={row.theme}>
                 <th scope="row">{row.theme || 'No theme'}</th>
                 {levels.map((level) => (
-                  <td key={level}>{cell(row.levels[level] ?? 0, row.theme, level)}</td>
+                  <td key={level}>{cell(row.levels[level] ?? 0, row.theme || undefined, level)}</td>
                 ))}
-                <td>{cell(row.count, row.theme, '')}</td>
+                <td>{cell(row.count, row.theme || undefined, '')}</td>
                 {movable && (
                   <td className="mix-order">
                     {([-1, 1] as const).map((by) => (

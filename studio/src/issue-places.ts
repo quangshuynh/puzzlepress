@@ -67,6 +67,24 @@ export function placeOf(path: string, source: Source): Place {
   if (top === 'print' && parts[0] === 'margins')
     return { label: detail('Page margins', field(parts[1])), section: 'settings' };
   if (top === 'word_search') return { label: wordSearch(parts, source), section: 'edit' };
+  if (top === 'coloring') {
+    const [group, index, ...rest] = parts;
+    const last = field(rest.at(-1) ?? (isIndex(index) ? undefined : index));
+    if (group === 'artwork')
+      return {
+        label: detail(isIndex(index) ? `Drawing ${Number(index) + 1}` : 'Artwork', last),
+        section: 'artwork',
+      };
+    return {
+      label: detail(
+        group === 'pages' && isIndex(index)
+          ? `Coloring page entry ${Number(index) + 1}`
+          : `Coloring ${group ?? 'book'}`,
+        last,
+      ),
+      section: 'pages',
+    };
+  }
   if (top === 'composition') {
     const own = ON_INTERIOR.find(([start]) => path === start || path.startsWith(`${start}.`));
     const rest = own ? path.slice(own[0].length + 1).split('.') : parts.slice(1);
@@ -78,7 +96,7 @@ export function placeOf(path: string, source: Source): Place {
         part + (index ? `, item ${Number(index) + 1}` : ''),
         isIndex(last) ? '' : field(last),
       ),
-      section: own ? 'interior' : 'book',
+      section: source.coloring ? 'pages' : own ? 'interior' : 'book',
     };
   }
   const page = PAGES[top];

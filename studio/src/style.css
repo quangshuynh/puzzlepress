@@ -3497,8 +3497,15 @@ summary:hover {
     min-height: 44px;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 760px) {
   .editor-toolbar {
+    position: static;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* With the page size beside its button the heading is too tall to stay over a proof. */
+@media (max-width: 1200px) {
+  .print-heading {
     position: static;
     grid-template-columns: minmax(0, 1fr);
   }

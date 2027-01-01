@@ -10,8 +10,9 @@ import {
   themeRows,
   unusedWords,
   usesOf,
+  withPuzzles,
 } from './content-edits';
-import type { Content } from './editor-fields';
+import type { Content, Source } from './editor-fields';
 import type { Definition } from './types';
 
 const puzzle = (id: string, theme: string, difficulty: string, ...target_ids: string[]) =>
@@ -128,4 +129,24 @@ test('a puzzle is filled up to what its level usually holds, never with a word t
   // No other puzzle to go by: up to twelve.
   const alone = { ...CONTENT, puzzles: [CONTENT.puzzles[0]!] };
   expect(nextUnused(alone, alone.puzzles[0]!)).toEqual(['kelp', 'gull']);
+});
+
+test('a theme page follows its theme to a new name, and only then', () => {
+  const source = {
+    word_search: CONTENT,
+    composition: {
+      puzzles: { dividers: { start: 'any', themes: [{ theme: 'Shore', title: 'By the sea' }] } },
+    },
+  } as unknown as Source;
+  const pages = (rename: (p: Definition, i: number) => string) =>
+    withPuzzles(
+      source,
+      PUZZLES.map((p, i) => ({ ...p, theme: rename(p, i) })),
+    ).composition!.puzzles.dividers!.themes;
+  expect(pages((p) => (p.theme === 'Shore' ? 'Coast' : p.theme))).toEqual([
+    { theme: 'Coast', title: 'By the sea' },
+  ]);
+  // One puzzle moved, or the theme split in two: the page stays what the author wrote.
+  expect(pages((p, i) => (i === 0 ? 'Coast' : p.theme))[0]!.theme).toBe('Shore');
+  expect(pages((p, i) => (p.theme === 'Shore' ? `Coast ${i}` : p.theme))[0]!.theme).toBe('Shore');
 });

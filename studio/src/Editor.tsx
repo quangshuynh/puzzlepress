@@ -3,6 +3,7 @@ import { Inspector, Quality } from './Puzzles';
 import type { Definition } from './types';
 import { Empty, Status } from './ui';
 import { ContentEditor } from './ContentEditor';
+import { withPuzzles } from './content-edits';
 import { DraftToolbar, type Draft } from './draft';
 
 import { BookMix, ChangeListed } from './book-mix';
@@ -76,10 +77,12 @@ export function Editor({ d }: { d: Draft }) {
   }
   function updatePuzzle(patch: Partial<Definition>) {
     if (!draft.word_search) return;
-    content({
-      ...draft.word_search,
-      puzzles: draft.word_search.puzzles.map((p, i) => (i === selected ? { ...p, ...patch } : p)),
-    });
+    change(
+      withPuzzles(
+        draft,
+        draft.word_search.puzzles.map((p, i) => (i === selected ? { ...p, ...patch } : p)),
+      ),
+    );
   }
   const ws = draft.word_search;
   const puzzle = ws?.puzzles[selected];
@@ -128,10 +131,12 @@ export function Editor({ d }: { d: Draft }) {
             profiles={ws.profiles.map((profile) => profile.id)}
             onChangeListed={(indexes, patch) => {
               const changed = new Set(indexes);
-              content({
-                ...ws,
-                puzzles: ws.puzzles.map((p, i) => (changed.has(i) ? { ...p, ...patch } : p)),
-              });
+              change(
+                withPuzzles(
+                  draft,
+                  ws.puzzles.map((p, i) => (changed.has(i) ? { ...p, ...patch } : p)),
+                ),
+              );
               // Stay with the puzzles that were changed instead of an emptied list.
               if (theme && patch.theme) setTheme(patch.theme);
               if (level && patch.difficulty) setLevel(patch.difficulty);
@@ -279,6 +284,7 @@ export function Editor({ d }: { d: Draft }) {
                     value={puzzle.id}
                     issues={issues}
                     onChange={(id) => updatePuzzle({ id })}
+                    hint="The grid is drawn from it: another ID gives another grid."
                   />
                   <Field
                     label="Theme"

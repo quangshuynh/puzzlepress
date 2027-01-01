@@ -20,7 +20,10 @@ export interface Draft {
   preview?: Generation;
   plan?: PlanResult;
   epoch: number;
-  change: (next: Source) => void;
+  /** A new draft, or what to do to the draft as it is when a slow answer arrives. */
+  change: (next: Source | ((current: Source) => Source)) => void;
+  /** An answer that refused the draft: its problems are listed like those of a validation. */
+  refuse: (error: Error) => void;
   /** The place of a problem the author asked to see; the page that has it goes there. */
   shown?: { path: string };
   show: (path: string | undefined) => void;
@@ -49,6 +52,7 @@ export function useDraft(
   const [epoch, setEpoch] = useState(0);
   const [shown, setShown] = useState<{ path: string }>();
   const version = useRef(0);
+  const latest = useRef(draft);
   const active = useRef<AbortController | null>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved.source);
   useEffect(() => {
@@ -73,6 +77,7 @@ export function useDraft(
 
   function reset(next: Source, text: string) {
     version.current++;
+    latest.current = next;
     setDraft(next);
     setPreview(undefined);
     setPlan(undefined);
@@ -80,15 +85,22 @@ export function useDraft(
     setError(undefined);
     setMessage(text);
   }
-  function accept(next: Project) {
+  function refuse(err: Error) {
+    setError(err);
+    setIssues(err instanceof ApiError ? err.issues : []);
+    setMessage('The operation did not complete. Your draft is retained.');
+  }
+  function accept(next: Project, kept: boolean) {
     if (!next.source || !next.revision || !next.validation?.valid)
       throw new ApiError(
         'Studio received an incomplete saved project. Reload to review.',
         'malformed_response',
       );
     setSaved(next);
-    reset(structuredClone(next.source), '');
-    setEpoch((n) => n + 1);
+    if (!kept) {
+      reset(structuredClone(next.source), '');
+      setEpoch((n) => n + 1);
+    }
     onSaved(next);
   }
   async function run(action: DraftAction, done?: string) {
@@ -109,7 +121,15 @@ export function useDraft(
           ? undefined
           : { source: draft, ...(action === 'save' ? { revision: saved.revision } : {}) },
       );
-      if (controller.signal.aborted || version.current !== current) return;
+      if (controller.signal.aborted) return;
+      if (version.current !== current) {
+        // The file was written: the newer draft goes on from it, or it could never be saved.
+        if (action === 'save') {
+          accept(data as Project, true);
+          setMessage('Saved. What you changed since is not saved yet.');
+        }
+        return;
+      }
       if (action === 'preview') {
         const result = data as Generation;
         if (!result.report?.puzzles || !result.solution_cells || !result.verification)
@@ -136,16 +156,14 @@ export function useDraft(
           );
         setMessage('Draft is valid. Python accepted the proposed project.');
       } else {
-        accept(data as Project);
+        accept(data as Project, false);
         setMessage(
           action === 'save' ? 'Saved and reloaded from source.' : 'Saved source reloaded.',
         );
       }
     } catch (err) {
       if (!controller.signal.aborted && version.current === current) {
-        setError(err as Error);
-        setIssues(err instanceof ApiError ? err.issues : []);
-        setMessage('The operation did not complete. Your draft is retained.');
+        refuse(err as Error);
       }
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -165,7 +183,12 @@ export function useDraft(
     epoch,
     shown,
     show: (path) => setShown(path === undefined ? undefined : { path }),
-    change: (next) => reset(next, 'Draft changed. Validate or preview to check these edits.'),
+    change: (next) =>
+      reset(
+        typeof next === 'function' ? next(latest.current) : next,
+        'Draft changed. Validate or preview to check these edits.',
+      ),
+    refuse,
     run,
     revert: () => {
       if (window.confirm('Discard unsaved edits and return to the source you opened?')) {

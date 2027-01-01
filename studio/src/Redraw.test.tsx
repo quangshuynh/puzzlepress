@@ -282,3 +282,47 @@ test('a puzzle whose grid would change cannot be marked reviewed before saving',
   fireEvent.change(screen.getByLabelText('Project seed'), { target: { value: '9' } });
   expect(screen.getByRole('button', { name: 'Mark reviewed' })).toBeDisabled();
 });
+
+test('what was typed while the others were redrawn is kept', async () => {
+  const redrawn = structuredClone(projectData.source);
+  Object.assign(redrawn.word_search.puzzles[1], { variant: 1 });
+  const calls = setup({
+    '/reviews': () => ({ body: reviews({ flowers: { state: 'reviewed' } }) }),
+    '/draft/redraw-others': () => {
+      fireEvent.change(screen.getByLabelText('Puzzle title'), { target: { value: 'Typed' } });
+      return { body: { source: redrawn, redrawn: ['herbs'], kept: ['flowers'] } };
+    },
+  });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const user = userEvent.setup();
+  await user.click(await screen.findByText('Grids for the whole book'));
+  await user.click(screen.getByRole('button', { name: 'Redraw puzzles not yet reviewed' }));
+  await screen.findByText(/Drew new grids for 1 puzzle/);
+  expect(screen.getByLabelText('Puzzle title')).toHaveValue('Typed');
+  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith('/save'))).toBe(true));
+  const [first, second] = source(calls.find((c) => c.url.endsWith('/save'))!.body).word_search
+    .puzzles;
+  expect(first.title).toBe('Typed');
+  expect(second).toMatchObject({ variant: 1 });
+});
+
+test('a draft that cannot be redrawn names what to fix', async () => {
+  setup({
+    '/draft/redraw': () => ({
+      status: 422,
+      body: {
+        error: {
+          code: 'invalid_project',
+          message: 'Project validation failed.',
+          issues: [
+            { path: 'word_search.puzzles.0.title', code: 'text', message: 'Write a title.' },
+          ],
+        },
+      },
+    }),
+  });
+  await userEvent.click(await screen.findByRole('button', { name: 'Try another grid' }));
+  expect((await screen.findAllByText(/Write a title\./)).length).toBeGreaterThan(0);
+  expect(screen.getByRole('link', { name: '1 thing to fix' })).toBeVisible();
+});

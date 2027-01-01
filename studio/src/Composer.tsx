@@ -275,7 +275,10 @@ export function MatterList({
                 <button
                   type="button"
                   aria-label={`Remove ${name}`}
-                  onClick={() => onChange(items.filter((_, j) => j !== i))}
+                  onClick={(event) => {
+                    // The second click of a double click lands on the page that moved up.
+                    if (event.detail < 2) onChange(items.filter((_, j) => j !== i));
+                  }}
                 >
                   Remove
                 </button>

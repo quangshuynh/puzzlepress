@@ -1,5 +1,5 @@
 /** Edits of a word-search draft that touch more than one field. Python checks the result. */
-import type { Content } from './editor-fields';
+import type { Content, Source } from './editor-fields';
 import type { Definition } from './types';
 
 type Bank = Content['banks'][number];
@@ -158,4 +158,33 @@ export function nextUnused(content: Content, puzzle: Definition): string[] {
   const usual = others[Math.floor((others.length - 1) / 2)] ?? WORDS;
   const room = Math.max(0, usual - puzzle.target_ids.length);
   return unusedWords(content, puzzle.bank).slice(0, room);
+}
+
+/** The book with changed puzzles. A theme page follows its theme to a new name: without this,
+    renaming a theme would leave a page for a theme that no puzzle has, which cannot be saved. */
+export function withPuzzles(source: Source, puzzles: Definition[]): Source {
+  const before = source.word_search?.puzzles ?? [];
+  const next = {
+    ...source,
+    ...(source.word_search && { word_search: { ...source.word_search, puzzles } }),
+  };
+  const dividers = source.composition?.puzzles.dividers;
+  if (!dividers || before.length !== puzzles.length) return next;
+  const left = new Set(puzzles.map((puzzle) => puzzle.theme));
+  const taken = new Set(dividers.themes.map((page) => page.theme));
+  const themes = dividers.themes.map((page) => {
+    if (left.has(page.theme)) return page;
+    const names = new Set(
+      puzzles.filter((_, i) => before[i]!.theme === page.theme).map((puzzle) => puzzle.theme),
+    );
+    const [name] = names;
+    return names.size === 1 && name && !taken.has(name) ? { ...page, theme: name } : page;
+  });
+  return {
+    ...next,
+    composition: {
+      ...source.composition!,
+      puzzles: { ...source.composition!.puzzles, dividers: { ...dividers, themes } },
+    },
+  };
 }

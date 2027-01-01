@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { App } from './App';
+import coloringData from './fixtures/coloring-project.json';
 import projectData from './fixtures/project.json';
 import { placeOf } from './issue-places';
 import type { Source } from './editor-fields';
@@ -156,4 +157,40 @@ test('saving keeps the puzzle that was open', async () => {
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
   await screen.findByText('Saved and reloaded from source.');
   expect(screen.getByLabelText('Puzzle title')).toHaveValue('Kitchen Herbs');
+});
+
+test.each([
+  ['composition.front_matter.0.title', 'Book: front matter, item 1: title', 'pages'],
+  ['coloring.pages.2.artwork', 'Coloring page entry 3: artwork', 'pages'],
+  ['coloring.artwork.1.title', 'Drawing 2: title', 'artwork'],
+  ['coloring.layout.margin', 'Coloring layout: margin', 'pages'],
+  ['book.title', 'Book title', 'settings'],
+])('in a coloring book, %s is shown as %s', (path, label, section) => {
+  expect(placeOf(path, coloringData.source as unknown as Source)).toEqual({ label, section });
+});
+
+test('saving keeps what was typed meanwhile, ready to be saved next', async () => {
+  const revisions: string[] = [];
+  let release = () => {};
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
+    if (!String(url).endsWith('/save')) return new Response(JSON.stringify(project));
+    const body = JSON.parse(String(options!.body));
+    revisions.push(body.revision);
+    if (revisions.length === 1) await new Promise<void>((done) => (release = done));
+    return new Response(
+      JSON.stringify({ ...project, source: body.source, revision: `sha256-${revisions.length}` }),
+    );
+  });
+  history.replaceState(null, '', '/books/garden-demo/edit');
+  render(<App />);
+  const title = await screen.findByLabelText('Puzzle title');
+  fireEvent.change(title, { target: { value: 'First' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(revisions).toHaveLength(1));
+  fireEvent.change(title, { target: { value: 'Second' } });
+  release();
+  expect(await screen.findByText(/changed since is not saved yet/)).toBeVisible();
+  expect(screen.getByLabelText('Puzzle title')).toHaveValue('Second');
+  fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+  await waitFor(() => expect(revisions).toEqual([project.revision, 'sha256-1']));
 });
