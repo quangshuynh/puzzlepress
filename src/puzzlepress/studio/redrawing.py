@@ -39,8 +39,11 @@ class RedrawService:
         with self.service.exclusive(wait=5):
             states = evaluate_reviews(project, document).puzzles
         kept = [review.puzzle for review in states if review.state == "reviewed"]
+        redrawn = redraw_others(project, kept)
+        # The seed as text, as every other answer gives it: a browser rounds large numbers.
+        source = redrawn.to_dict() | {"build": {"seed": str(redrawn.build.seed)}}
         return {
-            "source": redraw_others(project, kept).to_dict(),
+            "source": source,
             "redrawn": [review.puzzle for review in states if review.puzzle not in kept],
             "kept": kept,
         }

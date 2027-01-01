@@ -14,7 +14,7 @@ from pathlib import Path
 from puzzlepress.interior import InteriorError
 from puzzlepress.interior.build import check_output_directory
 from puzzlepress.models import Project
-from puzzlepress.production.quality import checked_package
+from puzzlepress.production.quality import checked_package, saved_quality
 from puzzlepress.project import resolve_output_directory
 from puzzlepress.publishing import (
     PackageError,
@@ -33,7 +33,8 @@ from .service import StudioError, StudioService
 
 LOCK_WAIT = 60.0
 WATCHED = ("interior.pdf", "interior.json", "cover.pdf", "cover.json", "preflight.json",
-           "cover-preflight.json", f"{DIRECTORY}/{MANIFEST}", ARCHIVE)  # fmt: skip
+           "cover-preflight.json", "quality-report.json", f"{DIRECTORY}/{MANIFEST}",
+           ARCHIVE)  # fmt: skip
 
 
 class PublishingService:
@@ -102,8 +103,14 @@ class PublishingService:
         identity = assemble_package(report).identity if report.package_ready else None
         exported = export_state(directory, source, report.book_id, identity)
         cover = report.cover_bytes()
+        readiness = report.to_dict()
+        built = report.interior_bytes()
+        state, judged = saved_quality(project, built[0] if built else None, directory)
+        if state == "current" and judged and judged["errors"]:
+            # Export judges the pages again and would refuse; say so before it is asked.
+            readiness["verdicts"] = {**report.verdicts(), "package": "not_ready"}
         return {
-            "readiness": report.to_dict(),
+            "readiness": readiness,
             "metadata_record": kdp_metadata(report),
             "checklist": checklist_markdown(report),
             "package": {

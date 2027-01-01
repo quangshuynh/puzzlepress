@@ -132,3 +132,13 @@ def test_a_coloring_book_has_no_grids_to_redraw(tmp_path):
     draft = client.get("/api/projects/colors").json()["source"]
     response = client.post("/api/projects/colors/draft/redraw-others", json={"source": draft})
     assert (response.status_code, response.json()["error"]["code"]) == (422, "no_puzzles")
+
+
+def test_a_bulk_redraw_keeps_a_seed_the_browser_cannot_count_to(studio):
+    """JSON numbers lose digits above 2**53 in a browser, so a seed travels as text."""
+    client, _ = studio
+    draft = source(client)
+    assert isinstance(draft["build"]["seed"], str)
+    draft["build"]["seed"] = "9007199254740993123"
+    answer = client.post(f"{URL}/draft/redraw-others", json={"source": draft}).json()
+    assert answer["source"]["build"]["seed"] == "9007199254740993123"

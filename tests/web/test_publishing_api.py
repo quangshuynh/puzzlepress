@@ -255,7 +255,9 @@ def test_an_export_is_refused_while_a_printed_page_has_an_error(studio):
     with_section(project)
     save(client, project)
     build_all(client)
-    assert status(client)["readiness"]["verdicts"]["package"] == "ready"
+    verdicts = status(client)["readiness"]["verdicts"]
+    assert verdicts["package"] == "not_ready"  # What the build's own page check found.
+    assert verdicts["interior"]["kdp"] == "ready"
     refused = export(client).json()["export"]
     assert refused["success"] is False and refused["code"] == "page_errors"
     assert refused["message"] == "The page check found 1 error in the printed pages."
