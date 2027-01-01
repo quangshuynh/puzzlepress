@@ -585,6 +585,10 @@ class ProducingService:
         )
         if not names:
             raise StudioError(404, "no_package", "This release has no upload package.")
+        result = manifest.get("result")
+        if isinstance(result, dict) and result.get("status") == "blocked":
+            message = "This release has errors, so its package is not for upload. Produce again."
+            raise StudioError(404, "no_package", message)
         buffer = BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
             for name in names:

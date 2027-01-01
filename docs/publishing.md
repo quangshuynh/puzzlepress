@@ -247,8 +247,9 @@ confirmation covers ever changes: every stored confirmation then goes stale.
 immutable, deterministic `PublishingReadinessReport`. It reads `interior.pdf`,
 `interior.json`, `cover.pdf` and `cover.json` by fixed name from a
 boundary-checked build directory and runs the authoritative interior and cover
-preflight **afresh**; the rules are consumed, never reimplemented. Nothing is
-written, rebuilt or repaired.
+preflight **afresh**; the rules are consumed, never reimplemented. The command then reads
+the printed pages as `publish package` does, so it says READY only when a package would be
+written. Nothing is written, rebuilt or repaired.
 
 | Verdict | Values |
 | --- | --- |

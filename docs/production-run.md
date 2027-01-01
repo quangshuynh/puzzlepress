@@ -117,16 +117,19 @@ and are refused for coloring books (`not_applicable_for_engine`).
 | `publishing-validation.json`/`.md` | Blocking, warnings, manual review, verified |
 | `production.json` | Version 2: `engine`, `environment` (Python, Pillow, zlib), status (`ready_for_manual_kdp_submission` or `blocked`), package path, the guarantee statement and every file's SHA-256, including `publishing/` |
 
-The run is all-or-nothing. Everything is written to a staging directory beside
-DIR, every file is read back against the manifest, and only then is the staged
-directory swapped into place; the previous output stays until then. A failed or
+The run is all-or-nothing. Everything is written to a staging directory (beside DIR for a
+coloring book, inside it for a word search), every file is read back against the manifest,
+and only then is the new release moved into place; the previous output stays until then. A
+word-search run replaces the files it makes, removes those an earlier release listed and
+this one does not make, and leaves every other file in DIR alone. If a file is open in
+another program nothing is replaced, and the message names it. A failed or
 interrupted run removes its staging directory and leaves DIR as it was. A lock
 file `.<DIR name>.produce.lock` beside DIR refuses a second run for the same output
 (`production_in_progress`); the OS releases it when a run dies, and an abandoned
 record from this host is reclaimed. Studio runs the same production as a job in a
 worker process ([production jobs](production-jobs.md)). A completed run with
-blocking findings is written in full but reported as `blocked`, and no package is
-written. Manual review always lists the artwork, Print Previewer, printed-proof,
+blocking findings, an error in the page check among them, is written in full but reported
+as `blocked`, and no package is written. Manual review always lists the artwork, Print Previewer, printed-proof,
 cover and rights items: automated checks cannot guarantee KDP acceptance or judge
 a drawing. When the previous run recorded another Python, Pillow or zlib, a warning
 says the files differ for that reason (coloring PDF bytes depend on deflate).

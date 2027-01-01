@@ -231,6 +231,13 @@ def test_the_package_zip_holds_the_verified_package(
         listed = {f["name"]: f["sha256"] for f in status["release"]["files"]}
         for name in names:
             assert hashlib.sha256(archive.read(name)).hexdigest() == listed[name]
+    # A release an earlier version packaged although its pages had errors.
+    (manifest,) = tmp_path.rglob(f"{status['directory']}/production.json")
+    saved = json.loads(manifest.read_bytes())
+    saved["result"]["status"] = "blocked"
+    manifest.write_text(json.dumps(saved), encoding="utf-8")
+    refused = ready.get("/api/projects/book/produce/package.zip")
+    assert refused.status_code == 404 and refused.json()["error"]["code"] == "no_package"
 
 
 # ---------------------------------------------------------------- cancellation
