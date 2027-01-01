@@ -100,7 +100,8 @@ already made ([production run](production-run.md)).
 puzzlepress publish inspect books/publishing-demo
 ```
 
-This writes nothing. It lists what only an author can decide, here for a demo with KDP
+This writes nothing and ends with exit code 1, because the demo is not ready. It lists the
+files that were not built yet, and what only an author can decide, here for a demo with KDP
 details: who made the text and pictures, the rights, the ISBN. PuzzlePress never fills
 these in ([publishing](publishing.md)).
 
@@ -127,10 +128,15 @@ puzzlepress book build books/my-book
 ```
 
 The first command writes a small starter book to `books/my-book/book.yaml`; the second
-builds it, and its quality report says what is still a placeholder. The page is 8.5 x 11
+builds it. It ends with exit code 1 although the files are written: the quality report finds
+the starter puzzle, which is a placeholder. Write your words under `banks` in `book.yaml`, each
+with an ID of its own, and list those IDs in a puzzle's `target_ids`
+([batch quality](batch-quality.md) describes the whole section). A new book has no cover, so
+`book produce` reports it as blocked until you design one. The page is 8.5 x 11
 inches unless you name another one with `--profile` (`puzzlepress book profiles` lists all of
-them). To write in a browser instead of a text editor, start `puzzlepress-studio` and choose
-**New book** ([Studio](studio.md)).
+them). To write in a browser instead of a text editor, install Studio
+([quick start](../README.md#quick-start)), start `puzzlepress-studio` and choose **New book**
+([Studio](studio.md)).
 
 [Production scale](production-scale.md) describes the way from a plan to a finished book, and
 which steps need a person.

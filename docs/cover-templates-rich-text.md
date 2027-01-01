@@ -26,7 +26,9 @@ Element coordinates are authored for an 8.5 x 11 in trim. On another size the bl
 the 0.5 in margin keep their size, what lies between them scales, and type is set
 smaller with a smaller page, down to 9 pt (`type.scale` for the book's own words).
 Saving a cover from another size keeps its design for 8.5 x 11 in the same way, so
-applying it to that size again gives the same cover. `"width": "spine"` resolves to the spine width computed from the current
+applying it to that size again gives the same cover, unless its type was set under 9 pt or
+larger than a template may hold. A shape on the whole wrap scales with the page width, so
+check where it ends on another size; on the spine it keeps its size. `"width": "spine"` resolves to the spine width computed from the current
 interior build. Text in elements may use two kinds of variable:
 
 | Variable | Kind | Value |

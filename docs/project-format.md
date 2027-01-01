@@ -83,7 +83,7 @@ components are intentional: they allow output outside the book source tree.
 
 Loading resolves symlinks and rejects output that is inside, equal to, or an
 ancestor of the source directory, and an output path that is an existing file.
-Only `book build` writes: it creates the output directory, rechecks separation at
+Builds write there and nowhere else: `book build` creates the output directory, rechecks separation at
 write time, replaces only an interior whose manifest names the same book, and
 never deletes directories (see [print interior](print-interior.md)). Never place
 authoritative data in build directories. `build/`, environments,

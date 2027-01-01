@@ -57,8 +57,9 @@ the steps marked **person** are never taken for you.
 | 12. Publish (**person**) | KDP's website | A printed proof was approved |
 
 `--previous` may be repeated, once for each earlier book: its folder, its `book.yaml`, its
-interior PDF or a saved [inventory](production-run.md#puzzle-inventories). A book that fails step
-4, 5 or 9 goes back to step 3.
+interior PDF or a saved [inventory](production-run.md#puzzle-inventories). Give
+`--expected-puzzles N` with a PDF, so that the comparison knows that it read every puzzle. A book
+that fails step 4, 5 or 9 goes back to step 3.
 
 This is meant to take a person's time for each puzzle, and it does not get faster by making more
 books at once. Settings that keep a book from repeating itself:

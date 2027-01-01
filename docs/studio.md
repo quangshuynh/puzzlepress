@@ -443,8 +443,9 @@ same draft as Edit, Book and Cover.
    KDP requirement, your judgment, outside PuzzlePress), status and whether it
    blocks export; each item opens to what it checks, why, what to do and a link.
    **Printed pages** says what the last [page check](quality-report.md) found, and
-   whether it belongs to the current file. Under the content review, a checkbox makes
-   a review of every puzzle a condition for export.
+   whether it belongs to the current file. Under the content review, a checkbox lists
+   the book as blocked until every puzzle is reviewed; it is your own rule and never
+   stops an export.
    Then the ten human-proofing steps and **Proof records**: record a Print
    Previewer or physical proof you reviewed, with your dates, observed issues and
    decision (undecided by default). A record names the interior and cover now in

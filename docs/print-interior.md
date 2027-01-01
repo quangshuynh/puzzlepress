@@ -374,7 +374,7 @@ previous manifest, which the manifest's PDF SHA-256 reveals.
 output gives paths, page count, trim, profile, interior identity and PDF
 SHA-256; warnings go to stderr. JSON: `{success, output{pdf, manifest},
 manifest}` or `{success: false, stage, diagnostics}`. Exit 0 success, 1 expected
-failure (nothing written), 2 usage. Studio's **Print** tab runs the same build
+failure (nothing written) or an error the page check found (files written), 2 usage. Studio's **Print** tab runs the same build
 for saved source; `book preflight` inspects the result ([preflight](preflight.md)).
 
 ## Limitations

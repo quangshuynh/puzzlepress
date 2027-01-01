@@ -60,6 +60,9 @@ After setup, start the Studio with the last command alone. One local Python
 process serves the UI and API. On Linux/macOS use `.venv/bin/python`,
 `.venv/bin/puzzlepress-studio` and `npm`.
 
+Each new terminal needs the virtual environment activated before a plain `puzzlepress` works:
+`.\.venv\Scripts\Activate.ps1`, or `source .venv/bin/activate` on Linux/macOS.
+
 New here? [Your first book](docs/first-book.md) builds a demo from its source to checked print
 files, step by step, with the CLI alone.
 
@@ -81,7 +84,7 @@ puzzlepress puzzle batch books/garden-demo --strict-quality
 puzzlepress book plan books/composition-demo
 puzzlepress book plan books/composition-demo --json
 puzzlepress book build books/composition-demo
-puzzlepress book build books/composition-demo --output /tmp/demo-interior --json
+puzzlepress book build books/composition-demo --output build/demo-interior --json
 puzzlepress book preflight books/composition-demo
 puzzlepress book preflight books/composition-demo --json --no-write
 puzzlepress book quality books/composition-demo --reproduce
@@ -113,7 +116,9 @@ production run are described in [docs/production-run.md](docs/production-run.md)
 facts, series repeats, evidence) as prioritized recommendations, read-only:
 [docs/book-audit.md](docs/book-audit.md).
 
-These commands write; the others only read. Output goes to the project's output directory
+Lines with `books/my-book` or `releases/` need a book of your own. These commands write; the
+others only read, except that `puzzle inventory`, `puzzle compare` and `book audit` save a report
+when you name a place for it. Output goes to the project's output directory
 (for the demo above `build/composition-demo/`) or to `--output`.
 
 | Command | Writes |
@@ -122,7 +127,7 @@ These commands write; the others only read. Output goes to the project's output 
 | `book build` | `interior.pdf`, `interior.json` and the quality report |
 | `book quality`, `book preflight` | Their reports beside the interior; nothing with `--no-write` |
 | `cover build`, `cover preflight` | `cover.pdf`, `cover.json`; `cover-preflight.json` |
-| `cover import` | A copy of a photograph or font in the project's `cover-assets/` |
+| `cover import` | A copy of a photograph or font in the project's `cover-assets/`; so does `cover photos --import` |
 | `book produce` | One release folder with every file above, the answer key and the evidence |
 | `publish package` | `publishing/` (and `publishing.zip`), only when the package is ready |
 | `plan approve` | Your approval, in `planning.yaml` |
@@ -132,7 +137,8 @@ not ready, **2** usage error. `composition-demo` has 11 pages, so its preflight 
 but the paperback minimum is 24 pages. Batch quality findings are warnings unless
 `--strict-quality` is used. `book plan` exits 1 when a puzzle fails to generate, still printing
 the plan. `book build` exits 1 with structured diagnostics (overflow, digest mismatch, invalid
-profile) and writes nothing. `plan report` exits 0 only for a plan that is ready for approval or
+profile) and writes nothing. When only the page check finds errors, as in a new book whose
+starter puzzle still has to be replaced, it writes the files and exits 1. `plan report` exits 0 only for a plan that is ready for approval or
 approved. `python -m puzzlepress` is also supported.
 
 ## Web Studio

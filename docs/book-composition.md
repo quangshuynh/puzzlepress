@@ -19,7 +19,7 @@ Schema v1 gains an optional top-level `composition` section, added like
 
 ```yaml
 composition:
-  front_matter:            # 0..4 pages, in this order
+  front_matter:            # 0..8 pages, in this order
     - kind: title_page
     - kind: copyright_page
       text: Your own notice.
@@ -37,7 +37,7 @@ composition:
     title: Solutions       # required with end
     per_page: 2            # 1 | 2 | 4 (default) | 6 | 8 per printed page, only with end
     start: recto           # any (default) | recto, only with end
-  back_matter:             # 0..2 pages, in this order
+  back_matter:             # 0..8 pages, in this order
     - kind: notes
       title: Notes
   page_numbers:
