@@ -8,6 +8,10 @@ process that dies between the two renames leaves the release missing and its
 previous version in the backup: `recover` (run under the production lock) puts it
 back. Only direct children of the release's parent with this release's own prefixes,
 real directories (never links), are touched; backups must hold this book's manifest.
+
+A word-search run keeps other files in its output folder, so it is not swapped whole:
+`staging` makes a folder inside it and `move_in` exchanges the release's own files, all
+of them or none.
 """
 
 from __future__ import annotations
@@ -16,12 +20,16 @@ import hashlib
 import json
 import shutil
 import tempfile
+from collections.abc import Collection, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
+from ..errors import ProjectError
 from ..identity import build_identity
 from ..models import Project
 from ..renaming import replace_when_free
 from .produce import KIND, MANIFEST_NAME, _fail
+from .produce import _owned as check_owned
 
 # Parts of a saved book that a release is made from and its build identity leaves out.
 SOURCE_PARTS = ("interior", "cover", "publishing")
@@ -60,6 +68,95 @@ def listing(directory: Path) -> list[str]:
             if not any(part.startswith(".") for part in relative.split("/")):
                 names.append(relative)
     return [name for name in names if name != MANIFEST_NAME]
+
+
+STAGING = ".producing-"  # Folders inside an output that a run is still filling.
+REPLACED = ".replaced"  # Inside it: the earlier release's files while they are exchanged.
+
+
+@contextmanager
+def staging(output: Path, book_id: str) -> Iterator[Path]:
+    """An empty folder inside `output` for a run to fill, removed when the run ends.
+
+    Inside it, the files only have to be renamed to reach their place."""
+    output.mkdir(exist_ok=True)
+    check_owned(output, book_id)
+    _check_files(output, book_id)
+    folder = Path(tempfile.mkdtemp(prefix=STAGING, dir=output))
+    try:
+        yield folder
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _check_files(output: Path, book_id: str) -> None:
+    """Refuse an output whose interior or cover was not built for this book."""
+    for pdf, manifest in (("interior.pdf", "interior.json"), ("cover.pdf", "cover.json")):
+        if not _present(output / manifest):
+            if _present(output / pdf):
+                raise _fail(
+                    "output_collision",
+                    f"{pdf} exists without a PuzzlePress manifest; refusing to replace it.",
+                )
+            continue
+        try:
+            data = json.loads((output / manifest).read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, ValueError) as error:
+            raise _fail("output_collision", f"{manifest} is unreadable: {error}") from error
+        if not isinstance(data, dict) or data.get("book_id") != book_id:
+            raise _fail(
+                "output_collision", f"{manifest} belongs to another book; refusing to replace it."
+            )
+
+
+def _listed_names(output: Path) -> set[str]:
+    """The files directly in `output` that its manifest says an earlier run wrote."""
+    try:
+        _, files = manifest_files(output)
+    except ProjectError:
+        return set()
+    return {name for name, _, _ in files if name == Path(name).name}
+
+
+def kept_beside(output: Path, made: Collection[str]) -> dict[str, Path]:
+    """Files already in `output` that stay there: no run listed them and none is replaced."""
+    gone = {*_listed_names(output), *made, MANIFEST_NAME}
+    return {
+        path.name: path
+        for path in output.iterdir()
+        if path.is_file() and not path.name.startswith(".") and path.name not in gone
+    }
+
+
+def move_in(staged: Path, output: Path) -> None:
+    """Exchange the earlier release's files in `output` for the `staged` ones, or none."""
+    new = sorted(path.name for path in staged.iterdir() if path.is_file())
+    old = sorted(name for name in {*new, *_listed_names(output)} if _present(output / name))
+    for name in old:
+        if (output / name).is_symlink() or not (output / name).is_file():
+            raise _fail("output_collision", f"Refusing to replace {name}.")
+    aside = staged / REPLACED
+    aside.mkdir()
+    moved: list[tuple[Path, Path]] = []
+    try:
+        for source, target in (
+            *((output / name, aside / name) for name in old),
+            *((staged / name, output / name) for name in new),
+        ):
+            replace_when_free(source, target)
+            moved.append((source, target))
+    except OSError as error:
+        for before, after in reversed(moved):
+            replace_when_free(after, before)
+        raise _fail(
+            "write_failed",
+            f"{source.name} could not be replaced, so nothing was replaced. Close it if it is open "
+            f"in another program, then produce again. ({error.strerror or error})",
+        ) from error
+
+
+def _present(path: Path) -> bool:
+    return path.exists() or path.is_symlink()
 
 
 def verify(directory: Path, files: tuple[tuple[str, str, int], ...]) -> None:

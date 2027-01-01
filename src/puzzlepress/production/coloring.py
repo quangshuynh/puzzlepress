@@ -263,20 +263,14 @@ def _run(
             )
 
     readiness = None
-    packaged = False
     if project.publishing is not None:
         step("readiness")
         from ..publishing import evaluate_readiness, readiness_bytes
-        from ..publishing.package import assemble_package, write_package
         from ..publishing.submission import kdp_metadata
 
         readiness = evaluate_readiness(project, source, staging)
         write_file(staging, READINESS_NAME, readiness_bytes(readiness))
         write_file(staging, METADATA_NAME, _json_bytes(kdp_metadata(readiness)))
-        if readiness.package_ready:
-            step("package")
-            write_package(assemble_package(readiness), staging, source)
-            packaged = True
 
     validation = classify_coloring(
         project,
@@ -288,6 +282,12 @@ def _run(
         previous_environment,
         quality,
     )
+    packaged = bool(readiness and readiness.package_ready and not validation.blocking)
+    if readiness is not None and packaged:
+        from ..publishing.package import assemble_package, write_package
+
+        step("package")
+        write_package(assemble_package(readiness), staging, source)
     write_file(staging, "publishing-validation.json", _json_bytes(validation.to_dict()))
     write_file(staging, "publishing-validation.md", validation_markdown(validation).encode())
     built = history.facts(project, spec, build, quality)

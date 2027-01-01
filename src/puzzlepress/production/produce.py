@@ -15,7 +15,9 @@ need a person; nothing is called KDP compliant here, and unevaluated rules block
 The output directory must be disjoint from the project, every previous book
 source and the photo archive (the manifest's base folder, else its own folder),
 and is reused only for the same book. No times are recorded, so the same source,
-seed and toolchain give byte-identical files.
+seed and toolchain give byte-identical files. Everything is made in a staging folder
+inside the output and moved into place at the end, so a run that fails or finds one of
+the files in use leaves the earlier release as it was.
 """
 
 from __future__ import annotations
@@ -378,8 +380,7 @@ def produce(
     """Build everything into `output`; raises only for unusable inputs or outputs.
 
     `progress` hears each step as it starts. `cancelled` applies to coloring books only
-    (staged, so stopping leaves the previous output); word-search production writes
-    in place and runs to the end."""
+    (stopping leaves the previous output); word-search production runs to the end."""
 
     def step(name: str) -> None:
         if progress is not None:
@@ -440,20 +441,21 @@ def produce(
         manifest, folder = load_manifest(photo_manifest)
         # The photo archive is protected; the manifest file itself is only read.
         protected.append(Path(manifest.base_directory) if manifest.base_directory else folder)
-    directory = check_disjoint(Path(output), protected)
-    directory.parent.mkdir(parents=True, exist_ok=True)
+    target = check_disjoint(Path(output), protected)
+    target.parent.mkdir(parents=True, exist_ok=True)
     from .lock import production_lock
+    from .release import kept_beside, made_from, move_in, staging
 
     # One writer per output: a second run is refused while this one is active.
-    with production_lock(directory.parent / f".{directory.name}.produce.lock") as lock:
+    with (
+        production_lock(target.parent / f".{target.name}.produce.lock") as lock,
+        staging(target, project.book.id) as directory,
+    ):
         notes = (
             (f"Reclaimed an abandoned production lock ({lock.recovered.describe()}).",)
             if lock.recovered
             else ()
         )
-        directory.mkdir(exist_ok=True)
-        _owned(directory, project.book.id)
-
         spec = requested_spec(project.printing, profile)
         step("interior")
         build = build_interior(project, spec, source)
@@ -532,18 +534,13 @@ def produce(
         write_file(directory, "publishing-validation.md", validation_markdown(validation).encode())
 
         step("manifest")
-        names = sorted(
-            p.name
-            for p in directory.iterdir()
-            if p.is_file() and not p.name.startswith(".") and p.name != MANIFEST_NAME
-        )
+        made = {p.name: p for p in directory.iterdir() if p.is_file()}
         files = tuple(
             (name, hashlib.sha256(data).hexdigest(), len(data))
-            for name in names
-            for data in ((directory / name).read_bytes(),)
+            for name, path in sorted({**kept_beside(target, made), **made}.items())
+            for data in (path.read_bytes(),)
         )
         from ..interior.build import toolchain
-        from .release import made_from
 
         manifest_data = {
             "kind": KIND,
@@ -571,5 +568,6 @@ def produce(
             "files": [{"name": n, "sha256": h, "bytes": b} for n, h, b in files],
         }
         write_file(directory, MANIFEST_NAME, _json_bytes(manifest_data))
+        move_in(directory, target)
         built = history.facts(project, spec, build, quality)
-        return ProductionResult(directory, validation, files, notes, built)
+        return ProductionResult(target, validation, files, notes, built)

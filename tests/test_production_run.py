@@ -1,10 +1,13 @@
 """`book produce`: one reproducible run, protected sources, sorted validation."""
 
 import json
+import os
+import shutil
+from pathlib import Path
 
 import pytest
 
-from puzzlepress import validate_project
+from puzzlepress import load_project, renaming, validate_project
 from puzzlepress.cli import main
 from puzzlepress.cover_template import apply_template
 from puzzlepress.cover_template_store import find_template
@@ -218,3 +221,87 @@ def test_a_cover_without_photographs_is_not_asked_about_them(tmp_path) -> None:
     assert not [text for text in said if "photo" in text or "watermark" in text]
     assert "Check text legibility and RGB-to-CMYK color in the proof." in said
     assert any(text.startswith("Cover: wrap dimensions") for text in said)
+
+
+def _edited(source, root):
+    """A copy of the book with another seed, so that every file of its release differs."""
+    copy = root / "edited"
+    shutil.copytree(source, copy, dirs_exist_ok=True)
+    data = load_project(copy).project.to_dict()
+    data["build"]["seed"] = str(int(data["build"]["seed"]) + 1)
+    (copy / "book.yaml").write_text(
+        dump_project(validate_project(data).require_project()), encoding="utf-8"
+    )
+    return copy
+
+
+@pytest.mark.parametrize("busy", ["answer-key.md", "production.json", "interior.pdf"])
+def test_a_file_open_in_another_program_leaves_the_earlier_release_whole(
+    books, monkeypatch, busy
+) -> None:
+    root, _, _, source, _ = books
+    output = root / f"run busy {busy}"
+    produce(source, output)
+    (output / "notes.txt").write_text("mine", encoding="utf-8")
+    before = _files(output)
+    replace = os.replace
+
+    def refuse(old, new):
+        if Path(old) == output / busy or Path(new) == output / busy:
+            raise PermissionError(13, "in use", str(new))
+        replace(old, new)
+
+    monkeypatch.setattr(renaming, "PAUSE", 0)
+    monkeypatch.setattr(renaming.os, "replace", refuse)
+    with pytest.raises(ProductionError) as raised:
+        produce(_edited(source, root), output)
+    monkeypatch.undo()
+    (issue,) = raised.value.issues
+    assert issue.code == "write_failed"
+    assert busy in issue.message and "nothing was replaced" in issue.message
+    assert _files(output) == before
+    assert sorted(p.name for p in output.iterdir()) == sorted(before)  # No leftovers.
+
+
+def test_a_new_run_removes_what_only_the_earlier_release_held(books) -> None:
+    root, _, release, source, count = books
+    output = root / "run retired"
+    produce(source, output, [release], expected_puzzles=count)
+    (output / "notes.txt").write_text("mine", encoding="utf-8")
+    result = produce(source, output)
+    left = set(_files(output))
+    assert not {"duplicate-report.json", "duplicate-report.md"} & left
+    assert "notes.txt" in left  # Not written by a run, so not removed by one.
+    assert {name for name, _, _ in result.files} == left - {"production.json"}
+
+
+@pytest.mark.parametrize("name", ["interior", "cover"])
+def test_files_of_another_book_are_refused(books, name) -> None:
+    root, _, _, source, _ = books
+    output = root / f"foreign {name}"
+    output.mkdir()
+    (output / f"{name}.pdf").write_bytes(b"someone else's")
+    with pytest.raises(ProductionError) as raised:
+        produce(source, output)
+    assert raised.value.issues[0].code == "output_collision"
+    (output / f"{name}.json").write_text('{"book_id": "another"}', encoding="utf-8")
+    with pytest.raises(ProductionError) as raised:
+        produce(source, output)
+    assert "belongs to another book" in raised.value.issues[0].message
+    assert (output / f"{name}.pdf").read_bytes() == b"someone else's"
+
+
+def test_a_failed_run_changes_nothing(books, monkeypatch) -> None:
+    root, _, _, source, _ = books
+    output = root / "run failed"
+    produce(source, output)
+    before = _files(output)
+
+    def broken(*_, **__):
+        raise OSError("disk full")
+
+    monkeypatch.setattr("puzzlepress.answers.answers_markdown", broken)
+    with pytest.raises(OSError, match="disk full"):
+        produce(_edited(source, root), output)
+    assert _files(output) == before
+    assert sorted(p.name for p in output.iterdir()) == sorted(before)

@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from coloring_production import write_book  # noqa: E402
+from coloring_production import confirm_all, write_book  # noqa: E402
 
 from puzzlepress import dump_project, validate_project  # noqa: E402
 from puzzlepress.errors import ProjectError  # noqa: E402
@@ -268,3 +268,21 @@ def test_a_live_run_holding_the_lock_is_refused(made: Path, tmp_path: Path) -> N
     finally:
         (tmp_path / "release").write_text("", encoding="utf-8")
         process.wait(timeout=60)
+
+
+def test_an_error_on_a_page_blocks_the_package_too(made: Path, tmp_path: Path) -> None:
+    book = tmp_path / "book"
+    shutil.copytree(made, book)
+    data = load_project(book).project.to_dict()
+    data["composition"]["front_matter"][1]["text"] = "Copyright 2026. Replace before publishing."
+    (book / "book.yaml").write_text(
+        dump_project(validate_project(data).require_project()), encoding="utf-8"
+    )
+    confirm_all(book)
+    result = produce(book, tmp_path / "out")
+    assert [(i.source, i.code) for i in result.validation.blocking] == [
+        ("quality", "unfinished_text")
+    ]
+    assert not (result.directory / "publishing").exists()
+    manifest = json.loads((result.directory / "production.json").read_text(encoding="utf-8"))
+    assert manifest["result"]["status"] == "blocked" and manifest["result"]["package"] is None
