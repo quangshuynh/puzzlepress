@@ -29,6 +29,9 @@ MAKERS = (
     "preflight",
     "production",
     "publication",
+    "publishing.identity",
+    "publishing.package",
+    "publishing.readiness",
     "publication_verification",
     "quality",
     "wordsearch.generation",
@@ -43,7 +46,7 @@ SHARED = {
     "interior.spec",
     "models",
     "pdfium",
-    "publishing",
+    "publishing.text",
 }
 
 
@@ -57,6 +60,8 @@ def imports(path):
         elif isinstance(node, ast.ImportFrom) and node.level == 2:
             if node.module is None:
                 yield from (name.name for name in node.names)
+            elif (ROOT / node.module.replace(".", "/") / "__init__.py").is_file():
+                yield from (f"{node.module}.{name.name}" for name in node.names)
             else:
                 yield node.module
         elif isinstance(node, ast.ImportFrom) and (node.module or "").startswith("puzzlepress"):

@@ -54,7 +54,7 @@ RULES = (
     Rule("text_size", Area.PRINT, "Type size", print_checks.text_size),
     Rule("line_weight", Area.PRINT, "Line weight", print_checks.line_weight),
     Rule("shading", Area.PRINT, "Shading", print_checks.shading),
-    Rule("pictures", Area.PRINT, "Picture resolution", print_checks.pictures),
+    Rule("pictures", Area.PRINT, "Pictures", print_checks.pictures),
 )
 
 

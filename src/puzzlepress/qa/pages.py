@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 from .expected import ExpectedBook, ExpectedPage, ExpectedPuzzle, Kind
 from .grids import PrintedGrid, PrintedPage
-from .text import SAME_LINE, Cell, printing
+from .text import SAME_LINE, Cell, printing, words_of
 from .words import appears
 
 ENOUGH = 0.5  # Holding half of what a page must hold identifies it.
@@ -264,7 +264,7 @@ def _lists_words(unit: ExpectedPage, book: ExpectedBook) -> bool:
 
 
 def _share(text: str, printed: Counter[str]) -> float:
-    wanted = Counter(text.split())
+    wanted = Counter(words_of(text))
     return sum((wanted & printed).values()) / max(1, sum(wanted.values()))
 
 
@@ -281,7 +281,7 @@ def _page_number(text: _Text, unit: ExpectedPage) -> Cell | None:
     if unit.numbered:
         if not PAGE_NUMBER.fullmatch(lowest.text):
             return None
-    elif lowest.text != unit.label:
+    elif lowest.text != unit.label or lowest.text in unit.texts:
         return None
     text.take([lowest])
     return lowest
@@ -311,6 +311,8 @@ def _reference(text: _Text, template: str) -> str | None:
 def _pattern(template: str) -> re.Pattern[str]:
     """Matches an authored template with any page label in place of {page}."""
     before, *after = (re.escape(part) for part in template.strip().split("{page}"))
+    if not before and not any(after):
+        return re.compile(r"([0-9]+)")  # Nothing else tells the number from a word.
     return re.compile(before + r"(\S+?)" + r"\1".join(after))
 
 
@@ -332,7 +334,7 @@ def _answers(
 ) -> tuple[tuple[Answer, ...], list[str]]:
     """Each answer grid with its caption, and the titles no caption prints."""
     pattern = _pattern(template)
-    titles = {puzzle.ordinal: " ".join(puzzle.title.split()) for puzzle in puzzles}
+    titles = {puzzle.ordinal: " ".join(words_of(puzzle.title)) for puzzle in puzzles}
     answers: list[Answer] = []
     unfiled: list[tuple[PrintedGrid, str | None]] = []
     for grid in page.grids:

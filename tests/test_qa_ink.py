@@ -116,3 +116,49 @@ def test_every_theme_prints_all_it_draws(theme):
     book = small_book(interior__theme=theme, interior__layout="bold_header")
     for ink in ink_of(interior(book)):
         assert not (ink.hidden or ink.cut or ink.faint or ink.lost)
+
+
+def outline(gray=0.0, cover=None):
+    def draw(c):
+        c.setStrokeGray(gray)
+        c.setLineWidth(1)
+        c.roundRect(50, 100, 200, 20, 10)
+        if cover:
+            c.setFillGray(1)
+            c.rect(*cover, stroke=0, fill=1)
+
+    return drawn(draw)
+
+
+@pytest.mark.parametrize(
+    ("gray", "cover"),
+    [
+        (1.0, None),  # White on white paper.
+        (0.55, (40, 90, 220, 40)),
+        (0.75, (40, 90, 220, 40)),
+        (0.0, (150, 90, 110, 40)),  # Only one half is left.
+    ],
+)
+def test_an_outline_that_cannot_be_seen_is_lost(gray, cover):
+    assert len(outline(gray, cover).lost) == 1
+
+
+def test_an_outline_nearly_as_pale_as_paper_is_told_apart():
+    pale = outline(0.97)
+    assert not pale.lost and len(pale.pale) == 1
+    strong = outline(0.5)
+    assert not (strong.lost or strong.pale)
+
+
+def test_slanted_and_curved_lines_show():
+    def draw(c):
+        c.setLineWidth(3)
+        c.line(50, 50, 350, 250)
+        c.circle(200, 150, 60)
+        path = c.beginPath()
+        path.moveTo(20, 20)
+        path.curveTo(100, 280, 300, 280, 380, 20)
+        c.drawPath(path)
+
+    ink = drawn(draw)
+    assert not (ink.lost or ink.pale)

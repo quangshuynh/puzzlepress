@@ -129,6 +129,13 @@ def letter_grids(e: Evidence) -> Finding:
             gaps = counted(len(grid.missing), "letter")
             verb = "is" if len(grid.missing) == 1 else "are"
             messages.append(f"{gaps} {verb} missing from {name[0].lower()}{name[1:]}.")
+        if grid.strong:
+            some = counted(len(grid.strong), "letter")
+            verb = "is" if len(grid.strong) == 1 else "are"
+            messages.append(
+                f"{some} in {name[0].lower()}{name[1:]} {verb} darker or bolder than the "
+                "others, which gives something away."
+            )
         odd = sorted({c for row in grid.rows for c in row if not "A" <= c <= "Z" and c != " "})
         if odd:
             messages.append(f"{name} holds characters other than A to Z: {' '.join(odd)}.")
@@ -283,15 +290,20 @@ def _wrong_answers(puzzle: ExpectedPuzzle, grid: PrintedGrid, answer: PrintedGri
         return [f"{name} shows another grid: {counted(differ, 'letter')} {verb}."]
     messages: list[str] = []
     marks = [(mark.start, mark.end) for mark in answer.marks]
+    # A word and its reversal are read in the same places, so they are counted together.
+    alike: dict[str, list[str]] = {}
     for word, search in zip(puzzle.words, puzzle.searches, strict=True):
-        marked = [span for span in occurrences(answer.rows, search) if span in marks]
-        if not marked:
-            messages.append(f"{name} does not mark {word}.")
-        for span in marked[:1]:
-            marks.remove(span)
-        if len(marked) > 1 or marked[:1] and marked[0] in marks:
-            messages.append(f"{name} marks {word} more than once.")
-            marks = [span for span in marks if span not in marked]
+        alike.setdefault(min(search, search[::-1]), []).append(word)
+    for search, words in alike.items():
+        places = occurrences(answer.rows, search)
+        marked = sum(span in places for span in marks)
+        marks = [span for span in marks if span not in places]
+        if marked == 0:
+            messages += [f"{name} does not mark {word}." for word in words]
+        elif marked < len(words):
+            messages.append(f"{name} marks only one of {joined(words)}.")
+        elif marked > len(words):
+            messages.append(f"{name} marks {joined(words)} more than once.")
     for start, end in marks:
         letters = spelled(answer.rows, start, end) or "letters that lie on no straight line"
         messages.append(f"{name} marks {letters}, which the word list does not contain.")

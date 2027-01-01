@@ -246,7 +246,7 @@ def printed_text(e: Evidence) -> Finding:
         ]
     return Finding(
         f"{counted(texts, 'authored text')} (titles, lines and paragraphs) are printed, and "
-        "nothing else is.",
+        "no other text is.",
         problems,
     )
 

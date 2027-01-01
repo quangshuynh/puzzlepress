@@ -52,7 +52,7 @@ and names the Studio page and `book.yaml` field where there is one.
 | | Promises in the text | Page numbers the text gets wrong; puzzle counts, grid sizes, word counts, directions, answers per page and "large print" that the book does not keep (warnings). A paragraph about one level or grid size is held against those puzzles |
 | Puzzles | Puzzles and answers | A puzzle or answer that is not printed |
 | | Word lists | Words missing from a printed list |
-| | Letter grids | Wrong size, missing letters, characters other than A to Z |
+| | Letter grids | Wrong size, missing letters, characters other than A to Z, letters bolder or darker than the rest |
 | | Every word can be found | A listed word that is not in its grid, or runs in a direction its level does not allow |
 | | One place for each word | A listed word that can be found twice (an error in [generation 2](word-search.md#generation-2), which promises one place) |
 | | Answers | Another grid, a word not marked, a mark on something else, bold letters that disagree with the outlines |
@@ -62,12 +62,12 @@ and names the Studio page and `book.yaml` field where there is one.
 | | Repeated words | Words used in more puzzles than the book allows, and puzzles made only of words from others (warnings) |
 | | Difficulty | Puzzles whose words run in far fewer directions than their level allows; levels with very uneven word counts (warnings) |
 | Print | Margins | Ink closer to an edge or the binding than KDP allows; ink inside the book's own margins (warning). A page of another size is not measured: nobody knows where it is cut |
-| | Everything shows | Text or letters that are hidden or cut off on the rendered page; very pale text and lines that vanish (warnings) |
-| | Overlaps | Text, grids, lines or pictures printed over each other |
+| | Everything shows | Text or letters that are hidden or cut off on the rendered page; answer outlines that do not show in full or are nearly as pale as the paper; other lines that vanish and very pale text (warnings) |
+| | Overlaps | Text, grids, straight, slanted or curved lines, or pictures printed over each other |
 | | Type size | Type under 7 pt; grid letters under 12 pt (warning) |
 | | Line weight | Lines under 0.75 pt |
 | | Shading | Gray lighter than the 10% KDP suggests (warning) |
-| | Picture resolution | Pictures under 300 dots per inch (warning; preflight decides whether that blocks) |
+| | Pictures | A photograph the book asks for that is not printed, and a picture it does not ask for; pictures under 300 dots per inch (warning; preflight decides whether that blocks) |
 
 KDP's limits come from one table in `interior/spec.py`; see
 [print interior](print-interior.md). The 12 pt advice for grid letters is the minimum in
@@ -78,7 +78,8 @@ RNIB's clear-print guidance, and "large print" is held to 16 pt.
 Each check **passed**, has **warnings**, **failed**, **does not apply**, or was **not
 evaluated**. A check that was not made never counts as passed: the report lists it, and
 `complete` is false in the JSON. An ordinary build lists one, "Same source, same file",
-because building twice takes twice as long; `--reproduce` or `book produce` makes it.
+because building twice takes twice as long; `--reproduce` or `book produce` makes it. When
+`--reproduce` could not finish the second build, `book build` and `book quality` exit 1.
 
 `verdict` is `passed`, `passed_with_warnings` or `failed`. The Markdown page also lists
 every page with what it holds, and every puzzle with its level, grid, word count,
@@ -101,6 +102,11 @@ so. **Check every page** makes one for an interior built without it.
   picture is good, look for trademarks, or replace a person reading a printed proof.
 - Only plain statements in the book's text are held against the book. A program can
   misread prose, so apart from wrong page numbers these are warnings that quote the words.
+- Letters are read from the text in the PDF, and the page is rendered to see that ink shows
+  there. Whether the ink has the shape of that letter is not checked; the fonts are bundled
+  and pinned by digest instead.
+- A shape the book does not ask for is found when it crosses text, a grid or a picture, not
+  when it stands alone on an empty part of the page.
 - Unwanted words are the ones the author lists. PuzzlePress ships no list.
 - In a coloring book the drawings themselves are compared by preflight, not here. Its
   report leaves the puzzle checks out.

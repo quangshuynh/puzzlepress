@@ -67,6 +67,7 @@ class ExpectedPage:
     lists: tuple[tuple[str, int], ...] = ()  # A contents page's parts, with the PDF page of each.
     head: str | None = None  # The running head at the top of the page.
     explains: bool = False  # Whether it tells the reader how to play.
+    pictures: int = 0  # Photographs or drawings it prints.
 
 
 @dataclass(frozen=True)
@@ -114,6 +115,7 @@ class _Unit:
     within: str | None = None  # The part its running head can name; None: it never has one.
     explains: bool = False
     opens: bool = False  # A title or copyright page.
+    pictures: int = 0
 
 
 def search_form(word: str) -> str:
@@ -175,7 +177,9 @@ def _matter(item: MatterItem, project: Project, part: _Part) -> _Unit:
         book = project.book
         details = (book.title, book.subtitle, book.author, book.imprint)
         texts = tuple(t for t in details if t)
-        return _Unit(part, Kind.MATTER, "the title page", texts, opens=True)
+        style = project.interior
+        photo = style is not None and style.title_page.photo is not None
+        return _Unit(part, Kind.MATTER, "the title page", texts, opens=True, pictures=int(photo))
     texts = tuple(t for t in (item.title, item.text) if t)
     if item.kind is MatterKind.CONTENTS:
         return _Unit(part, Kind.MATTER, "the contents page", texts, contents=True)
@@ -198,6 +202,7 @@ def _puzzle_units(
     labelled = style is None or style.puzzle_pages.theme_label is not False
     spread = composition.puzzle_layout is PuzzleLayout.SPREAD
     dividers = composition.dividers
+    photographed = {photo.theme for photo in style.dividers.photos} if style else set()
     units: list[_Unit] = []
     # The first page of the section carries the section's own starting side.
     sides = _right(composition.puzzles_start, "the puzzles start", closes=True)
@@ -210,7 +215,17 @@ def _puzzle_units(
             texts = tuple(t for t in (title, entry.text, entry.quote, credit) if t)
             sides += _right(dividers.start, f"the “{title}” divider is", closes=False)
             name = f"the “{title}” divider"
-            units.append(_Unit(_Part.BODY, Kind.DIVIDER, name, texts, sides=sides, begins=title))
+            units.append(
+                _Unit(
+                    _Part.BODY,
+                    Kind.DIVIDER,
+                    name,
+                    texts,
+                    sides=sides,
+                    begins=title,
+                    pictures=int(theme in photographed),
+                )
+            )
             sides = ()
         begins = theme if dividers is None else None
         for puzzle in group:
@@ -309,6 +324,7 @@ def _drawing_units(book: ColoringBook, composition: Composition) -> list[_Unit]:
                     f"drawing {ordinal}{title}",
                     sides=sides,
                     blank_back=single,
+                    pictures=1,
                 )
             )
         sides = ()
@@ -371,6 +387,7 @@ def _paginate(
             tuple(part for part in parts if part[1] > number) if unit.contents else (),
             head(number, unit),
             unit.explains,
+            unit.pictures,
         )
         for number, unit in enumerate(placed, start=1)
     )

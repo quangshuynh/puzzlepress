@@ -18,6 +18,7 @@ from PIL import Image
 from .. import pdfium
 
 POINTS_PER_INCH = 72
+CURVE_PIECES = 8
 LARGEST = 14_400.0  # Points: 200 inches, the largest page a PDF may have by its standard.
 Point = tuple[float, float]
 
@@ -89,6 +90,7 @@ class Shape:
     stroke: int | None
     width: float  # Stroke width.
     color: bool
+    edges: tuple[tuple[Point, Point], ...] = ()  # Its outline in straight pieces.
 
     @property
     def painted(self) -> Rect:
@@ -270,9 +272,13 @@ class BookReader:
         raw = self._raw
         x, y = ctypes.c_float(), ctypes.c_float()
         local: list[Point] = []
+        steps: list[tuple[int, Point, bool]] = []
         for index in range(raw.FPDFPath_CountSegments(item)):
-            raw.FPDFPathSegment_GetPoint(raw.FPDFPath_GetPathSegment(item, index), x, y)
+            segment = raw.FPDFPath_GetPathSegment(item, index)
+            raw.FPDFPathSegment_GetPoint(segment, x, y)
             local.append((x.value, y.value))
+            closes = bool(raw.FPDFPathSegment_GetClose(segment))
+            steps.append((raw.FPDFPathSegment_GetType(segment), local[-1], closes))
         mode, stroked = ctypes.c_int(), ctypes.c_int()
         raw.FPDFPath_GetDrawMode(item, mode, stroked)
         if not local or (mode.value == 0 and not stroked.value):
@@ -303,6 +309,12 @@ class BookReader:
             None if stroke is None else stroke[0],
             width.value * scale if stroke is not None else 0.0,
             bool((fill and fill[1]) or (stroke and stroke[1])),
+            tuple(
+                (placed(a), placed(b))
+                for a, b in _pieces(
+                    steps, raw.FPDF_SEGMENT_MOVETO, raw.FPDF_SEGMENT_BEZIERTO, fill is not None
+                )
+            ),
         )
 
     def _tone(self, getter: Any, item: Any) -> tuple[int, bool]:
@@ -348,6 +360,45 @@ def _gray(red: int, green: int, blue: int) -> int:
 def _bounds(points: "list[Point] | tuple[Point, ...]") -> Rect:
     xs, ys = [p[0] for p in points], [p[1] for p in points]
     return Rect(min(xs), min(ys), max(xs), max(ys))
+
+
+def _pieces(
+    steps: "list[tuple[int, Point, bool]]", move: int, curve: int, closed: bool
+) -> Iterator[tuple[Point, Point]]:
+    """A path as straight pieces, each curve cut into `CURVE_PIECES` of them.
+
+    `closed`: every part ends where it began, as a filled area does."""
+    start = at = steps[0][1]
+    index = 0
+    while index < len(steps):
+        kind, point, closes = steps[index]
+        if kind == move:
+            if closed and at != start:
+                yield at, start
+            start = at = point
+        elif kind == curve and index + 2 < len(steps):
+            a, b, (_, end, closes) = at, point, steps[index + 2]
+            b2 = steps[index + 1][1]
+            for piece in range(1, CURVE_PIECES + 1):
+                t = piece / CURVE_PIECES
+                weights = (1 - t) ** 3, 3 * t * (1 - t) ** 2, 3 * t * t * (1 - t), t**3
+                corners = (a, b, b2, end)
+                following = (
+                    sum(w * c[0] for w, c in zip(weights, corners, strict=True)),
+                    sum(w * c[1] for w, c in zip(weights, corners, strict=True)),
+                )
+                yield at, following
+                at = following
+            index += 2
+        else:
+            yield at, point
+            at = point
+        if closes and at != start:
+            yield at, start
+            at = start
+        index += 1
+    if closed and at != start:
+        yield at, start
 
 
 def _axis(box: Rect) -> tuple[Point, Point]:

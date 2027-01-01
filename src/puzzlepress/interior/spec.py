@@ -78,6 +78,9 @@ class KdpConstraints:
     # edge, so a bleed page is 0.125 in wider and 0.25 in taller than the trim.
     interior_bleed: float = inches(0.125)
     min_image_dpi: float = 300.0
+    # "Paperback Submission Guidelines" advises against gray fills lighter than this; a
+    # suggestion, so it is only ever a warning.
+    min_gray_share: float = 0.10
     max_blank_run: int = 4  # Consecutive blank pages at the beginning or middle.
     max_trailing_blank_run: int = 10  # Consecutive blank pages at the end.
     # Paperback custom trim range (width, height) in points, inclusive.

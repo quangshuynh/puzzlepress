@@ -359,3 +359,44 @@ def test_a_level_whose_puzzles_differ_widely_is_a_warning():
     assert [(p.page, p.message) for p in check.problems] == [
         (None, "Puzzles of the level “gentle” hold between 3 and 7 words.")
     ]
+
+
+def test_a_word_and_its_reversal_are_both_answered():
+    """STOP can be read where POTS is marked; two words need two marks, not one each way."""
+
+    def mutate(data):
+        bank = data["word_search"]["banks"][0]
+        first, second = data["word_search"]["puzzles"][0]["target_ids"][:2]
+        for entry in bank["entries"]:
+            entry["display"] = {first: "STOP", second: "POTS"}.get(entry["id"], entry["display"])
+
+    book = changed(small_book(), mutate)
+    assert problems(quality(interior(book), book), "answers") == []
+
+    pair = book.word_search.puzzles[0].target_ids[:2]
+    one, _ = pair
+    one_less = grids(
+        lambda grid: replace(grid, marks=tuple(m for m in grid.marks if m.target_id != one)),
+        page=11,
+    )
+    twice = grids(
+        lambda grid: replace(
+            grid, marks=(*grid.marks, *(m for m in grid.marks if m.target_id == one))
+        ),
+        page=11,
+    )
+    first = {"STOP", "POTS"}
+    for edit, said in ((one_less, "marks only one of"), (twice, "more than once")):
+        page, message = found(edit, "answers", book)[0]
+        assert page == 11 and said in message and all(word in message for word in first)
+
+
+def test_letters_that_give_an_answer_away_are_named():
+    bold = grids(lambda grid: replace(grid, emphasized=frozenset({(0, 0), (1, 0)})), page=6)
+    assert found(bold, "letter_grids") == [
+        (
+            6,
+            "2 letters in the grid of puzzle 1 are darker or bolder than the others, which "
+            "gives something away.",
+        )
+    ]

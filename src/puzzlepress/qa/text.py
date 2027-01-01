@@ -9,6 +9,8 @@ from .reader import Glyph, Rect
 # than this share of the type size starts another string.
 STRING_GAP = 0.35
 SAME_LINE = 0.2  # Points between baselines that still count as one line.
+# A PDF holds the letters of these joined characters, each on its own.
+JOINED = str.maketrans({"ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl"})
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,8 @@ def strings(glyphs: Sequence[Glyph]) -> tuple[Cell, ...]:
 
 
 def _continues(before: Glyph, glyph: Glyph) -> bool:
+    if glyph.cell == before.cell:
+        return True  # Joined letters, such as “ﬁ”: one shape, read as two letters.
     gap = glyph.cell.left - before.cell.right
     reach = STRING_GAP * glyph.size
     return (
@@ -88,6 +92,11 @@ def _reading_order(cells: list[Cell]) -> list[Cell]:
     return ordered + sorted(line, key=lambda c: c.glyphs[0].cell.left)
 
 
+def words_of(text: str) -> list[str]:
+    """The words of an authored text as a page prints them."""
+    return text.translate(JOINED).split()
+
+
 def holds(cells: Iterable[Cell], text: str) -> bool:
     """Whether the page prints `text` in one face and size, over any number of lines."""
     return bool(printing(cells, text))
@@ -100,7 +109,7 @@ def printing(cells: Iterable[Cell], text: str) -> tuple[Cell, ...]:
     the lines it is on: “Shore” is not found in “The Shore”. A string in another style
     between two lines (a number beside a title) does not interrupt.
     """
-    wanted = text.split()
+    wanted = words_of(text)
     if not wanted:
         return ()
     styles: dict[tuple[str, float], list[Cell]] = {}

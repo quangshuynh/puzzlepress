@@ -6,7 +6,7 @@ with the pixels a press would receive.
 """
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from PIL import Image
@@ -25,6 +25,9 @@ REACHES_EDGE = 0.2
 EDGE = 3  # Pixels, 1.5 pt: inside this a letter must touch each side of its box.
 FAINT = 60  # Of 255 gray levels: less than this from its background is hard to see.
 UNSEEN = 5  # Less than this is no difference at all.
+LINE_SHOWS = 0.35  # Of its own tone: a line thinner than a pixel is rendered paler.
+SAMPLES = 16  # Places looked at along a short line; a long one gets more.
+MOST = 0.9  # Of a line must show. Where two cross, one may hide a little of the other.
 
 
 @dataclass(frozen=True)
@@ -33,7 +36,8 @@ class PageInk:
     hidden: tuple[Cell, ...]
     cut: tuple[Cell, ...]
     faint: tuple[Cell, ...]
-    lost: tuple[Shape, ...]
+    lost: tuple[Shape, ...]  # Lines that do not show, or not in full.
+    pale: tuple[Shape, ...] = ()  # Lines hard to tell from the paper.
 
 
 def inspect_ink(page: PrintedPage, image: Image.Image) -> PageInk:
@@ -42,15 +46,22 @@ def inspect_ink(page: PrintedPage, image: Image.Image) -> PageInk:
     hidden, cut, faint = [], [], []
     letters = (cell for grid in page.grids for cell in grid.letters)
     for cell in (*page.cells, *letters):
-        states = {_state(image, height, glyph) for glyph in cell.glyphs if glyph.char.strip()}
-        if "hidden" in states:
+        glyphs = {_state(image, height, glyph) for glyph in cell.glyphs if glyph.char.strip()}
+        if "hidden" in glyphs:
             hidden.append(cell)
-        elif "cut" in states:
+        elif "cut" in glyphs:
             cut.append(cell)
-        elif "faint" in states:
+        elif "faint" in glyphs:
             faint.append(cell)
-    lost = tuple(shape for shape in page.page.shapes if not _drawn(image, height, shape))
-    return PageInk(_bounds(image, height), tuple(hidden), tuple(cut), tuple(faint), lost)
+    states = [(shape, _line_state(image, height, shape)) for shape in page.page.shapes]
+    return PageInk(
+        _bounds(image, height),
+        tuple(hidden),
+        tuple(cut),
+        tuple(faint),
+        tuple(shape for shape, state in states if state == "lost"),
+        tuple(shape for shape, state in states if state == "faint"),
+    )
 
 
 def _bounds(image: Image.Image, height: float) -> Rect | None:
@@ -100,25 +111,47 @@ def _tones(image: Image.Image, box: tuple[int, int, int, int]) -> tuple[int, int
     return int(darkest), int(lightest)  # type: ignore[arg-type]
 
 
-def _drawn(image: Image.Image, height: float, shape: Shape) -> bool:
-    """Whether a line shows halfway along both of its long sides."""
+def _line_state(image: Image.Image, height: float, shape: Shape) -> str:
+    """Whether a drawn line shows along its whole length: "shown", "faint" or "lost"."""
     if shape.stroke is None:
-        return True
-    for x, y in _sides(shape):
+        return "shown"
+    reach = max(1, math.ceil(shape.width * SCALE / 2))
+    seen = faint = total = 0
+    for x, y in _along(shape):
+        total += 1
         column, row = round(x * SCALE), round((height - y) * SCALE)
         if not (0 <= column <= image.width and 0 <= row <= image.height):
-            return False
-        reach = max(1, math.ceil(shape.width * SCALE / 2))
-        box = (column - reach, row - reach, column + reach + 1, row + reach + 1)
-        darkest, lightest = _tones(image, box)
-        if min(abs(darkest - shape.stroke), abs(lightest - shape.stroke)) > 128:
-            return False
-    return True
+            continue  # Past the edge of the page.
+
+        def tones(reach: int, column: int = column, row: int = row) -> tuple[int, int]:
+            return _tones(image, (column - reach, row - reach, column + reach + 1, row + reach + 1))
+
+        # What the line lies on is found beside it; the line itself must stand out from that.
+        paper = max(tones(reach + 2), key=lambda tone: abs(tone - shape.stroke))  # type: ignore[operator]
+        contrast = abs(paper - shape.stroke)
+        if contrast < UNSEEN:
+            continue
+        nearest = min(abs(tone - shape.stroke) for tone in tones(reach))
+        if nearest <= contrast * (1 - LINE_SHOWS):
+            seen += 1
+            faint += contrast < FAINT
+    if seen < total * MOST:
+        return "lost"
+    return "faint" if 2 * faint > total else "shown"
 
 
-def _sides(shape: Shape) -> Iterable[Point]:
-    (x1, y1), (x2, y2) = shape.axis
-    x, y, half = (x1 + x2) / 2, (y1 + y2) / 2, shape.breadth / 2
-    length = math.hypot(x2 - x1, y2 - y1)
-    across, up = ((y1 - y2) / length, (x2 - x1) / length) if length else (0.0, 1.0)
-    return (x + across * half, y + up * half), (x - across * half, y - up * half)
+def _along(shape: Shape) -> Iterator[Point]:
+    """Points spread evenly along the whole of a line, whatever its course."""
+    lengths = [math.dist(a, b) for a, b in shape.edges]
+    whole = sum(lengths)
+    if not whole:
+        return
+    step = whole / max(SAMPLES, min(4 * SAMPLES, math.ceil(whole / 6)))
+    reached = 0.0
+    wanted = step / 2
+    for (a, b), length in zip(shape.edges, lengths, strict=True):
+        while length and wanted <= reached + length:
+            part = (wanted - reached) / length
+            yield a[0] + part * (b[0] - a[0]), a[1] + part * (b[1] - a[1])
+            wanted += step
+        reached += length

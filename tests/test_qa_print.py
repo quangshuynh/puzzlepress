@@ -1,5 +1,6 @@
 """Quality checks of how a page prints, each against one deliberate defect."""
 
+import math
 from dataclasses import replace
 
 import pytest
@@ -239,7 +240,7 @@ def test_a_coarse_picture_is_a_warning_because_the_author_chose_it():
         canvas.drawImage(ImageReader(picture), 200, 200, 144, 144)
 
     report = quality(overprinted(small_interior(), 4, place))
-    (problem,) = report.check("pictures").problems
+    _, problem = report.check("pictures").problems  # The first: nobody asked for it.
     assert problem.severity is Severity.WARNING
     assert [(problem.page, problem.message)] == [
         (4, "A picture prints at 50 dots per inch. KDP asks for at least 300.")
@@ -292,3 +293,111 @@ def test_no_style_raises_a_false_alarm(style):
     outcomes = print_area(quality(interior(project), project))
     assert len(outcomes) == 7
     assert set(outcomes.values()) <= {Outcome.PASSED, Outcome.NOT_APPLICABLE}, outcomes
+
+
+# ---------------------------------------------------------------- what nobody asked for
+
+
+def marks_in(gray):
+    """The small book with the answer outlines of page 11 drawn in another shade."""
+    marks = []
+
+    def edit(page, element):
+        if page.number == 11 and isinstance(element, LetterGrid):
+            marks.extend(element.marks)
+            return replace(element, marks=())
+        return element
+
+    def outlines(canvas):
+        canvas.setStrokeGray(gray)
+        for mark in marks:
+            (x1, y1), (x2, y2), r = mark.start, mark.end, mark.radius
+            canvas.saveState()
+            canvas.setLineWidth(mark.line_width)
+            canvas.translate(x1, y1)
+            canvas.rotate(math.degrees(math.atan2(y2 - y1, x2 - x1)))
+            length = math.hypot(x2 - x1, y2 - y1)
+            canvas.roundRect(-r, -r, length + 2 * r, 2 * r, r)
+            canvas.restoreState()
+
+    return quality(overprinted(redrawn(small_book(), edit), 11, outlines))
+
+
+def test_answer_outlines_in_black_are_no_problem():
+    assert marks_in(0.0).errors == 0
+
+
+def test_answers_nobody_can_see_are_an_error():
+    found = marks_in(1.0).check("everything_shows").problems
+    assert found and {problem.severity for problem in found} == {Severity.ERROR}
+    assert "answer outlines on this page do not show" in found[0].message
+
+
+def test_answers_as_pale_as_paper_are_named():
+    found = marks_in(0.97).check("everything_shows").problems
+    assert found and "answer outlines on this page print so pale" in found[0].message
+
+
+def crossing(c):
+    c.line(60, 200, 540, 620)
+
+
+def ring(c):
+    c.circle(300, 400, 100)
+
+
+def scribble(c):
+    path = c.beginPath()
+    path.moveTo(150, 300)
+    path.curveTo(250, 700, 350, 100, 450, 600)
+    c.drawPath(path)
+
+
+@pytest.mark.parametrize("draw", [crossing, ring, scribble])
+def test_a_slanted_or_curved_line_through_the_grid_is_named(draw):
+    def thick(canvas):
+        canvas.setLineWidth(3)
+        draw(canvas)
+
+    assert over(6, thick, "overlaps") == [(6, "A line runs through the letter grid.")]
+
+
+def test_a_slanted_line_beside_the_text_is_no_problem():
+    assert over(4, crossing, "overlaps") == []
+
+
+def photographed(tmp_path):
+    imported = import_photo(tmp_path, photo_bytes(3000, 2400), "lake.jpg")
+    image = {"image": {"path": imported.path, "sha256": imported.info.sha256}}
+
+    def with_photographs(data):
+        data["interior"] = {
+            "version": 2,
+            "title_page": {"layout": "photo_feature", "photo": image},
+            "dividers": {"photos": [{"theme": "Harbour", **image}]},
+        }
+
+    return changed(small_book(), with_photographs)
+
+
+def test_a_photograph_that_is_not_printed_is_named(tmp_path):
+    book = photographed(tmp_path)
+
+    def without(page, element):
+        return None if "photo" in getattr(element, "role", "") else element
+
+    report = quality(redrawn(book, without, source_directory=tmp_path), book)
+    found = report.check("pictures").problems
+    assert [(p.page, p.message, p.severity) for p in found] == [
+        (1, "The photograph of the title page is not printed.", Severity.ERROR),
+        (8, "The photograph of the “Harbour” divider is not printed.", Severity.ERROR),
+    ]
+
+
+def test_a_picture_nobody_asked_for_is_named():
+    def place(canvas):
+        canvas.drawImage(ImageReader(Image.new("L", (900, 900), 128)), 200, 60, 72, 72)
+
+    assert over(4, place, "pictures") == [
+        (4, "A picture prints here that the book's source does not ask for.")
+    ]

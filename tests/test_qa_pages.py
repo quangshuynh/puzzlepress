@@ -5,8 +5,10 @@ from dataclasses import replace
 import pytest
 from qa_helpers import (
     changed,
+    interior,
     overprinted,
     printed,
+    quality,
     rearranged,
     redrawn,
     small_book,
@@ -142,3 +144,28 @@ def test_a_damaged_puzzle_page_is_not_taken_for_its_divider():
     reading = read_book(printed(redrawn(project, blank_rows)), expected_book(project))
     assert [page.name for page in reading.missing] == []
     assert reading.pages[8].expected.name == "puzzle 3, “Puzzle 3”"
+
+
+def title_of_the_second_puzzle(title):
+    return changed(
+        small_book(),
+        lambda data: data["word_search"]["puzzles"][1].update(title=title),
+    )
+
+
+def test_a_title_with_joined_letters_is_read_as_its_letters():
+    """“ﬁ” and “ﬂ” are one character in the source and two letters on the page."""
+    book = title_of_the_second_puzzle("The ﬂag and the ﬁnd")
+    report = quality(interior(book), book)
+    assert report.errors == 0, [p for check in report.checks for p in check.problems]
+
+
+def test_a_title_that_is_the_number_of_its_own_page_is_not_a_page_number():
+    def mutate(data):
+        data["composition"]["puzzles"]["dividers"] = {
+            "themes": [{"theme": "Shore", "title": "5"}, {"theme": "Harbour", "title": "8"}]
+        }
+
+    book = changed(small_book(), mutate)
+    report = quality(interior(book), book)
+    assert report.errors == 0, [p for check in report.checks for p in check.problems]

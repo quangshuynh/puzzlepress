@@ -9,13 +9,12 @@ from .grids import PrintedPage
 from .model import Finding, Problem, Severity, counted
 from .page_checks import quoted
 from .puzzle_checks import joined
-from .reader import Rect, Shape
+from .reader import Point, Rect, Shape
 
 ONE_PIXEL = 1.0  # Points: what the 144 DPI render can shift an edge by, twice over.
 OVERHANG = 3.0  # Points: how far a large letter may lean out of its line, as the foot of a J does.
 TOUCH = 0.5  # Points of shared ink, both ways, before two things count as overlapping.
 THIN = 1.5  # Points: a filled area this thin reads as a line.
-LIGHTEST = 0.10  # The share of black KDP suggests as a minimum for gray areas.
 READABLE = 12.0  # Points. Clear-print guidance (RNIB) sets 12 pt as its minimum.
 LAYOUT = "Choose another interior layout or theme on the Interior page, then build again."
 
@@ -127,11 +126,26 @@ def everything_shows(e: Evidence) -> Finding:
                 verb = one if of_grid == 1 else many
                 message = f"{counted(of_grid, 'letter')} of the grid {verb}."
                 problems.append(Problem(message, LAYOUT, severity, page=number))
-        if ink.lost:
-            lines = "A line" if len(ink.lost) == 1 else f"{len(ink.lost)} lines"
-            verb = "does" if len(ink.lost) == 1 else "do"
-            message = f"{lines} drawn on this page {verb} not show."
+        decoration = {id(shape) for shape in reading.printed.shapes}
+        lost = sum(id(shape) in decoration for shape in ink.lost)
+        if lost:
+            lines = "A line" if lost == 1 else f"{lost} lines"
+            verb = "does" if lost == 1 else "do"
+            message = f"{lines} drawn on this page {verb} not show in full."
             problems.append(Problem(message, LAYOUT, Severity.WARNING, page=number))
+        for shapes, one, many in (
+            (ink.lost, "does not show in full", "do not show in full"),
+            (
+                ink.pale,
+                "prints so pale that it is hard to see",
+                "print so pale that they are hard to see",
+            ),
+        ):
+            outlines = sum(id(shape) not in decoration for shape in shapes)
+            if outlines:
+                said = f"{counted(outlines, 'answer outline')} on this page "
+                message = said + (one if outlines == 1 else many) + "."
+                problems.append(Problem(message, LAYOUT, page=number))
     return Finding("Every letter and line shows in full on the rendered pages.", problems)
 
 
@@ -144,7 +158,7 @@ def overlaps(e: Evidence) -> Finding:
         for reading in e.pages
         for message in dict.fromkeys(_overlaps(reading.printed))
     ]
-    return Finding("Nothing prints over anything else.", problems)
+    return Finding("No text, line or picture prints over another.", problems)
 
 
 def _overlaps(page: PrintedPage) -> Iterator[str]:
@@ -159,12 +173,12 @@ def _overlaps(page: PrintedPage) -> Iterator[str]:
                 yield f"{quoted(cell.text)} prints over the letter grid."
     for _ in _meeting([grid.box for grid in page.grids]):
         yield "Two letter grids print over each other."
-    for shape in filter(_is_box, page.shapes):
+    for shape in page.shapes:
         for cell in cells:
-            if _touches(shape, cell.ink) and any(_touches(shape, g.ink) for g in cell.glyphs):
+            if _crosses(shape, [glyph.ink for glyph in cell.glyphs]):
                 yield _collision(shape, quoted(cell.text))
         for grid in page.grids:
-            if _touches(shape, grid.box) and any(_touches(shape, c.ink) for c in grid.letters):
+            if shape.painted.overlap(grid.box) and _crosses(shape, [c.ink for c in grid.letters]):
                 yield _collision(shape, "the letter grid")
     for picture in page.page.pictures:
         for cell in cells:
@@ -196,30 +210,31 @@ def _meeting(boxes: Sequence[Rect]) -> Iterator[tuple[int, int]]:
                 yield min(first, second), max(first, second)
 
 
-def _is_box(shape: Shape) -> bool:
-    """Whether the path is a line or an upright rectangle, sharp or rounded.
-
-    Slanted shapes fill only part of the box around them, so that box says nothing about
-    what they touch.
-    """
-    box = shape.outline
-    near = 0.35 * min(box.width, box.height) + 0.1
-    corners = [(x, y) for x in (box.left, box.right) for y in (box.bottom, box.top)]
-    return all(
-        any(abs(x - px) <= near and abs(y - py) <= near for px, py in shape.points)
-        for x, y in corners
-    )
+def _crosses(shape: Shape, inks: Sequence[Rect]) -> bool:
+    """Whether the line itself, or the edge of a filled shape, runs through any of these."""
+    half = shape.width / 2 if shape.stroke is not None else 0.0
+    reached = [
+        ink.grown(half - TOUCH)
+        for ink in inks
+        if ink.width > 2 * TOUCH and ink.height > 2 * TOUCH and shape.painted.overlap(ink)
+    ]
+    return any(_meets(a, b, ink) for ink in reached for a, b in shape.edges)
 
 
-def _touches(shape: Shape, ink: Rect) -> bool:
-    """Whether a box or line crosses ink instead of framing it or lying behind it."""
-    shared = shape.painted.overlap(ink)
-    if shared is None or shape.outline.holds(ink, TOUCH):
-        return False
-    if min(shape.painted.width, shape.painted.height) <= THIN:
-        # A line is thinner than the usual allowance, so only its length has to reach in.
-        return max(shared.width, shared.height) > TOUCH
-    return min(shared.width, shared.height) > TOUCH
+def _meets(start: Point, end: Point, box: Rect) -> bool:
+    """Whether a straight piece passes through a box, by cutting it at each side."""
+    first, last = 0.0, 1.0
+    for at, to, low, high in (
+        (start[0], end[0], box.left, box.right),
+        (start[1], end[1], box.bottom, box.top),
+    ):
+        if at == to:
+            if not low <= at <= high:
+                return False
+            continue
+        enter, leave = sorted(((low - at) / (to - at), (high - at) / (to - at)))
+        first, last = max(first, enter), min(last, leave)
+    return first < last
 
 
 # ---------------------------------------------------------------- sizes and tones
@@ -308,10 +323,10 @@ def shading(e: Evidence) -> Finding:
             if shape.fill is not None and 0 < shape.fill < 255
         ]
         shades += inks
-        if inks and min(inks) < LIGHTEST - 0.005:
+        if inks and min(inks) < KDP.min_gray_share - 0.005:
             message = (
                 f"A shaded area prints with {round(100 * min(inks))}% ink. KDP suggests at "
-                f"least {round(100 * LIGHTEST)}%, or it may not show."
+                f"least {round(100 * KDP.min_gray_share)}%, or it may not show."
             )
             problems.append(Problem(message, LAYOUT, Severity.WARNING, page=page.number))
     if not shades:
@@ -320,9 +335,22 @@ def shading(e: Evidence) -> Finding:
 
 
 def pictures(e: Evidence) -> Finding:
-    """Coarse pictures print as the author supplied them; whether KDP takes them is for
+    """Every picture the source asks for, no other, and how fine each one prints.
+
+    Coarse pictures print as the author supplied them; whether KDP takes them is for
     the interior preflight to decide, which blocks publishing."""
     problems: list[Problem] = []
+    for reading in e.pages:
+        if reading.expected is None:
+            continue  # `page_order` names a page the source does not call for.
+        number, wanted = reading.printed.number, reading.expected.pictures
+        have = len(reading.printed.page.pictures)
+        if have < wanted:
+            what = f"The photograph of {reading.expected.name}"
+            problems.append(Problem(f"{what} is not printed.", REBUILD, page=number))
+        elif have > wanted:
+            message = "A picture prints here that the book's source does not ask for."
+            problems.append(Problem(message, REBUILD, page=number))
     coarsest = float("inf")
     for reading in e.pages:
         for picture in reading.printed.page.pictures:
@@ -337,5 +365,9 @@ def pictures(e: Evidence) -> Finding:
                     Problem(message, remedy, Severity.WARNING, page=reading.printed.number)
                 )
     if coarsest == float("inf"):
-        return Finding.not_applicable("The book prints no pictures.")
+        return (
+            Finding("", problems)
+            if problems
+            else Finding.not_applicable("The book prints no pictures.")
+        )
     return Finding(f"The coarsest picture prints at {coarsest:.0f} dots per inch.", problems)
