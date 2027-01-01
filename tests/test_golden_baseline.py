@@ -25,7 +25,7 @@ import json
 
 import pytest
 
-from puzzlepress.batch import FOUND_TWICE, KEPT_OUT
+from puzzlepress.batch import FOUND_TWICE, HELD_TWICE, KEPT_OUT
 from tests.golden_baseline import BASELINE, PDF_WRITERS, SOURCE_ONLY, collect, encode, toolchain
 
 MIGRATIONS = BASELINE.parent / "migrations.json"
@@ -73,7 +73,9 @@ def test_migrations_name_only_report_values(pinned):
             assert not path.endswith(".pdf"), path
             assert not set(parts) & {*SOURCE_ONLY, "generate", "toolchain"}, path
     migrated(pinned)  # Every "was" is still the pinned baseline value.
-    assert reworded().keys() <= {FOUND_TWICE, KEPT_OUT}  # Sentences the engine still writes.
+    nested = HELD_TWICE.format(word="COD", holder="HADDOCK read backwards")
+    written = {FOUND_TWICE, KEPT_OUT, nested}
+    assert reworded().keys() <= written  # Sentences the engine still writes.
 
 
 def _differences(expected: object, actual: object, path: str = "") -> list[str]:

@@ -36,6 +36,9 @@ FOUND_TWICE = (
     "A listed word can be found in a second place, so a reader may circle the wrong one. Draw "
     "another grid for this puzzle (a new variant)."
 )
+HELD_TWICE = (
+    "{word} is part of {holder}, so every grid of this puzzle holds it twice. Replace one of them."
+)
 KEPT_OUT = (
     "The grid spells a word this book keeps out. Draw another grid for this puzzle (a new "
     "variant), or replace the listed word it is part of."
@@ -320,10 +323,7 @@ def _inside(code: str, words: tuple[str, ...], targets: tuple[Target, ...]) -> s
             )
         else:
             holder, how = holders[0]
-            said.append(
-                f"{itself or word} is part of {holder}{how}, so every grid of this puzzle holds "
-                "it twice. Replace one of them."
-            )
+            said.append(HELD_TWICE.format(word=itself or word, holder=f"{holder}{how}"))
     return " ".join(said)
 
 
