@@ -223,10 +223,12 @@ def classify(
     answer_key: object | None,
     quality: QualityReport | None = None,
     photographs: bool = True,
+    solutions: bool = True,
 ) -> Validation:
     """Sort every check's outcome; `verified` names only properties that passed.
 
-    `photographs`: whether the cover prints any, or there is no cover to tell by."""
+    `photographs`: whether the cover prints any, or there is no cover to tell by.
+    `solutions`: whether the book prints them; `answer_key` is their check."""
     blocking: list[Item] = []
     warnings: list[Item] = []
     manual: list[Item] = []
@@ -270,6 +272,15 @@ def classify(
         else:
             for issue in answer_key.issues[:50] or ("incomplete answer key",):  # type: ignore[attr-defined]
                 blocking.append(Item("answer_key", "answer_key_mismatch", issue))
+    if not solutions:
+        manual.append(
+            Item(
+                "answer_key",
+                "solutions_not_printed",
+                "The book prints no solutions, as you chose. Decide how readers get them; "
+                "answer-key.md lists where every word is.",
+            )
+        )
     if quality is not None:
         b, w, v = quality_items(quality)
         blocking += b
@@ -377,6 +388,7 @@ def produce(
     from ..answer_key import check_answer_key
     from ..answers import answers_markdown
     from ..batch import BatchReport
+    from ..composition import SolutionPlacement
     from ..cover.build import build_cover, write_cover, write_cover_preflight
     from ..cover.issues import CoverError
     from ..cover.preflight import preflight_cover
@@ -452,7 +464,9 @@ def produce(
         )
         write_preflight_report(report_bytes(interior.report), project.book.id, directory, source)
         step("answer_key")
-        answer_key = check_answer_key(written.pdf)
+        policy = project.composition.solutions if project.composition else None
+        solutions = policy is None or policy.placement is not SolutionPlacement.OMIT
+        answer_key = check_answer_key(written.pdf, project) if solutions else None
         assert isinstance(build.report, BatchReport)  # Coloring books returned above.
         answers = answers_markdown(project, build.report, build.plan)
         write_file(directory, "answer-key.md", answers.encode())
@@ -505,6 +519,7 @@ def produce(
             answer_key,
             quality,
             project.cover is None or bool(project.cover.images()),
+            solutions,
         )
         if cover_error:
             validation = Validation(

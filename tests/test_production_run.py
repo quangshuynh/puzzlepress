@@ -184,6 +184,24 @@ def test_photo_manifest_is_checked_and_its_archive_protected(books) -> None:
     assert [r["photos"][0]["max_dpi"] for r in reports] == [35.6, 43.2]
 
 
+def test_a_book_may_leave_its_solutions_out(tmp_path) -> None:
+    book = demo_variant(lambda d: d["composition"].update(solutions={"placement": "omit"}))
+    source = tmp_path / "book"
+    source.mkdir()
+    (source / "book.yaml").write_text(dump_project(book), encoding="utf-8")
+    run = produce(source, tmp_path / "out")
+    validation = run.validation
+    assert not [i for i in validation.blocking if i.source == "answer_key"]
+    assert not [text for text in validation.verified if "Answer key" in text]
+    (left,) = [i for i in validation.manual if i.source == "answer_key"]
+    assert left.code == "solutions_not_printed"
+    assert left.message == (
+        "The book prints no solutions, as you chose. Decide how readers get them; "
+        "answer-key.md lists where every word is."
+    )
+    assert "SHELL" in (run.directory / "answer-key.md").read_text(encoding="utf-8")
+
+
 def test_a_cover_without_photographs_is_not_asked_about_them(tmp_path) -> None:
     project = demo_variant(lambda data: None, puzzles=16)
     template = find_template(None, "classic-puzzle-collection")

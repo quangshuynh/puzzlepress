@@ -26,7 +26,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
 from .errors import ValidationIssue
-from .inventory import Inventory, InventoryError, InventoryPuzzle, normalize_word
+from .inventory import Inventory, InventoryError, InventoryPuzzle
+from .printed_list import normalize_word
 
 REPORT_KIND = "puzzlepress-duplicate-report"
 REPORT_VERSION = 1
@@ -463,7 +464,11 @@ def report_markdown(report: DuplicateReport) -> str:
             for book in report.used_before
             if book.words
         ]
-    else:
+    elif all(book.coverage.complete for book in report.previous):
         lines.append("None.")
+    else:
+        lines.append(
+            "None among the puzzles that could be read; an earlier book was not read completely."
+        )
     lines.append("")
     return "\n".join(lines)

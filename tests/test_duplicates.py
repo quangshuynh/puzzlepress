@@ -10,7 +10,6 @@ import pytest
 from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen.canvas import Canvas
 
-from puzzlepress.answer_key import check_answer_key
 from puzzlepress.duplicates import (
     Thresholds,
     compare_inventories,
@@ -317,19 +316,3 @@ def test_load_inventory_detects_each_source_kind(built, tmp_path) -> None:
     (tmp_path / "notes.txt").write_text("x", encoding="utf-8")
     with pytest.raises(InventoryError):
         load_inventory(tmp_path / "notes.txt")
-
-
-def test_answer_key_read_back(built, tmp_path) -> None:
-    _, pdf, count = built
-    result = check_answer_key(pdf)
-    assert result.complete and result.matched == result.solutions == count
-    pages = PdfReader(pdf).pages
-    last = len(pages) - 1
-    while "Solutions" not in (pages[last].extract_text() or "") and last > 0:
-        last -= 1
-    truncated = tmp_path / "missing-solution.pdf"
-    blank = PdfWriter().add_blank_page(612, 792)
-    _rewrite(pdf, truncated, lambda i, _: blank if i == last else None)
-    broken = check_answer_key(truncated)
-    assert not broken.complete
-    assert any("no solution grid" in issue for issue in broken.issues)

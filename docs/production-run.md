@@ -87,7 +87,9 @@ answer-key mismatch), warnings, and manual review (content, Print Previewer,
 proof, cover appearance, rights and metadata). It names under `verified` only
 what passed. The answer key is read back from the built PDF: every puzzle needs
 one solution grid with the same letters whose marked letters spell every listed
-word and nothing else. Exit 0 only with no blocking failure. Nothing contacts
+word and nothing else. The words come from the source, so they may be printed in any
+capitals. A book with `solutions.placement: omit` has no such check, and manual review says
+that its readers need the answers another way. Exit 0 only with no blocking failure. Nothing contacts
 Amazon.
 
 Determinism: no times are recorded and PDFs are rendered in ReportLab invariant
