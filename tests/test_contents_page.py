@@ -365,3 +365,8 @@ def test_the_command_line_names_the_parts_and_their_pages():
         "Contents: Contents | lists: How to Play (p. 4), The Shore (p. 5), Harbour (p. 8), "
         "Solutions (p. 11), Thanks (p. 13)"
     )
+
+
+def test_a_title_with_a_space_that_does_not_break_is_listed():
+    book = listing(composition__front_matter__3__title="Comment jouer\u00a0?")
+    assert interior(book)

@@ -1,6 +1,5 @@
 """Schema-v1 optional word_search section, including reference and fit checks."""
 
-import math
 import re
 from dataclasses import replace
 from typing import cast
@@ -20,6 +19,7 @@ from .content import (
     WordSearchContent,
 )
 from .errors import NOT_TEXT, ValidationIssue
+from .numeric import finite
 from .wordsearch.models import (
     GENERATION_VERSION,
     GENERATION_VERSIONS,
@@ -305,7 +305,7 @@ def _quality(reader: _Reader, raw: object) -> QualityConfig:
         if (
             type(value) not in (int, float)
             or not 0 < cast(float, value) <= 1
-            or not math.isfinite(cast(float, value))
+            or not finite(cast(float, value))
         ):
             reader.issue(f"{path}.{key}", "range", "Use a number above 0 and up to 1.")
             value = default

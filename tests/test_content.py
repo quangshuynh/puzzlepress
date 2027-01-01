@@ -191,7 +191,7 @@ def test_a_mistake_in_a_shared_bank_or_level_is_reported_once(garden):
     assert word == (
         "word_search.banks.0.entries.0.display",
         "characters",
-        "Use only the letters A to Z and spaces.",
+        "“NAÏVE”: use only the letters A to Z and spaces.",
     )
     (level,) = problems(garden, "profiles", 0, "width", value=0)
     assert level[:2] == ("word_search.profiles.0.width", "range")

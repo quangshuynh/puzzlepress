@@ -323,6 +323,8 @@ class _Refit:
         def x(value: float) -> float:
             if on_page:
                 return _on_page(value, width, new_width)
+            if element.get("region") == "spine":
+                return value  # As wide as its book is thick, whatever the page.
             return value * new_width / width
 
         def y(value: float) -> float:

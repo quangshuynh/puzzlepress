@@ -13,10 +13,10 @@ the gutter a book's page count needs is checked when it is laid out. No margin i
 ever widened or narrowed for the author.
 """
 
-import math
 from dataclasses import dataclass, fields
 
 from .errors import ValidationIssue
+from .numeric import finite
 
 # KDP's standard paperback sizes in inches, the default first. These and the profile
 # identifiers match `interior.spec` (a test keeps them equal); they are listed here so
@@ -127,7 +127,7 @@ def _margins(value: object, profile: str) -> tuple[PageMargins | None, list[Vali
         if side not in value:
             continue
         raw = value[side]
-        if not isinstance(raw, int | float) or isinstance(raw, bool) or not math.isfinite(raw):
+        if not isinstance(raw, int | float) or isinstance(raw, bool) or not finite(raw):
             issues.append(ValidationIssue(f"{path}.{side}", "number", "Expected inches."))
             continue
         if round(raw, MARGIN_DECIMALS) != raw:

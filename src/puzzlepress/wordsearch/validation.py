@@ -59,6 +59,8 @@ def normalize_targets(entries: Sequence[TargetEntry]) -> tuple[Target, ...]:
             or not re.fullmatch(r"[A-Za-z ]+", entry.display)
         ):
             message = "Use only the letters A to Z and spaces."
+            if isinstance(entry.display, str) and 1 <= len(entry.display) <= 200:
+                message = f"“{entry.display}”: use only the letters A to Z and spaces."
             if entry.display is None or entry.display == "":
                 message = "Write a word here, using only the letters A to Z and spaces."
             issues.append(ValidationIssue(f"{path}.display", "characters", message))

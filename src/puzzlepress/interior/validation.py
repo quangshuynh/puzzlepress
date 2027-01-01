@@ -165,7 +165,8 @@ def _listed(page: PhysicalPage) -> list[tuple[str, str]]:
             listed.append((element.text, ""))
         elif isinstance(element, TextLine) and element.role == "contents_title":
             label, title = listed.pop() if listed else ("", "")
-            listed.append((label, f"{title} {element.text}".strip()))
+            # Spaces that do not break are drawn as such; the title is compared by its words.
+            listed.append((label, " ".join(f"{title} {element.text}".split())))
     return listed
 
 

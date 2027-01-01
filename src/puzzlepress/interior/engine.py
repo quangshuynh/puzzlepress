@@ -1782,11 +1782,13 @@ def _styled_title_page(page: _Page, layout: TitleLayout) -> None:
         _image(page, "title_photo", box, photo.image.sha256, photo.crop)
         title_top = box.y - 30
     elif layout is TitleLayout.FRAMED:
+        # A printed page number keeps its place below the frame.
+        low = body.y if page.plan_page.number.displayed else page.frame.content.y
         frame = Box(
             body.x + FRAME_INSET,
-            page.frame.content.y + FRAME_INSET,
+            low + FRAME_INSET,
             body.width - 2 * FRAME_INSET,
-            body.top - page.frame.content.y - 2 * FRAME_INSET,
+            body.top - low - 2 * FRAME_INSET,
         )
         panel = _panel(page, "title_frame", frame, d.title_tint, stroke=True)
         text_gray = _text_gray(panel.fill_gray)
@@ -2022,5 +2024,10 @@ def _divider_page(page: _Page, padded: bool = False) -> None:
         bottom,
         floor,
         title_top - floor,
-        f"The divider page {_quoted(divider.title)} is too full. Shorten its text or its quote.",
+        f"The divider page {_quoted(divider.title)} is too full. "
+        + (
+            "Shorten its text or its quote."
+            if divider.text or divider.quote
+            else "Shorten its title, or choose another divider layout or a smaller photograph area."
+        ),
     )

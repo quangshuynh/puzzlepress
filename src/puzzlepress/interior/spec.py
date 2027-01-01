@@ -442,7 +442,7 @@ def validate_print_spec(spec: PrintSpecification) -> tuple[LayoutIssue, ...]:
         )
     width = trim.width - margins.inside - margins.outside
     height = trim.height - margins.top - margins.bottom
-    if width < MIN_CONTENT_EXTENT or height < MIN_CONTENT_EXTENT:
+    if min(width, height) < MIN_CONTENT_EXTENT - TOLERANCE:
         issues.append(
             LayoutIssue(
                 "invalid_page_geometry",

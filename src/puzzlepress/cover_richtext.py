@@ -14,12 +14,12 @@ words whether or not they are formatted. A plain-text field becomes rich only
 when an author uses formatting; nothing converts it implicitly.
 """
 
-import math
 import re
 from dataclasses import dataclass, field
 from enum import StrEnum
 
 from .content_validation import _Reader
+from .numeric import finite
 
 RICH_VERSION = 1
 MAX_BLOCKS = 40
@@ -144,7 +144,7 @@ def _flag(reader: _Reader, raw: object, path: str) -> bool | None:
 
 
 def _number(reader: _Reader, raw: object, path: str, low: float, high: float) -> float | None:
-    if not isinstance(raw, int | float) or isinstance(raw, bool) or not math.isfinite(raw):
+    if not isinstance(raw, int | float) or isinstance(raw, bool) or not finite(raw):
         reader.issue(path, "number", "Expected a number.")
         return None
     value = round(float(raw), 2)

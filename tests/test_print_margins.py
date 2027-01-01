@@ -16,6 +16,7 @@ from puzzlepress.interior.spec import (
     book_spec,
     inches,
     to_inches,
+    validate_print_spec,
 )
 from puzzlepress.preflight import preflight_interior, read_interior_artifacts
 from puzzlepress.print_config import (
@@ -92,6 +93,7 @@ def test_margins_are_kept_as_written_and_only_when_set():
         ({"inside": "0.5"}, [("print.margins.inside", "number")]),
         ({"inside": True}, [("print.margins.inside", "number")]),
         ({"top": float("nan")}, [("print.margins.top", "number")]),
+        ({"top": 10**400}, [("print.margins.top", "number")]),
         ({"top": 0.6251}, [("print.margins.top", "decimals")]),
         ({"outside": 0.249}, [("print.margins.outside", "margin_too_small")]),
         ({"top": 0.2, "bottom": 0}, [
@@ -228,3 +230,10 @@ def test_a_saved_book_reports_its_margins(tmp_path, capsys):
     assert main(["book", "build", str(source), "--output", str(tmp_path / "out")]) == 0
     assert "margins 0.75 / 0.25 / 0.625 / 0.625 in" in capsys.readouterr().out
     assert to_inches(18) == 0.25
+
+
+def test_margins_that_leave_exactly_three_inches_build_as_they_validate():
+    margins = {"inside": 0.382, "outside": 2.618}
+    assert issues(margins) == []
+    spec = book_spec(PrintSettings("paperback-6x9", PageMargins(**margins)))
+    assert validate_print_spec(spec) == ()

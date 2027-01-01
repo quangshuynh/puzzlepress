@@ -247,7 +247,10 @@ def run_build_command(args: argparse.Namespace) -> int:
     manifest = build.manifest
     report = None
     page: Path | None = None
-    if not args.no_report:
+    if args.no_report:
+        if (Path(output) / "quality-report.json").is_file():
+            print("The quality report beside it describes an earlier build.", file=sys.stderr)
+    else:
         identity = str(manifest["interior_identity"])
         report = check_interior(
             loaded.project, loaded.source_path, build.pdf, spec, identity, args.reproduce

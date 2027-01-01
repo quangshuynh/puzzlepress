@@ -47,7 +47,7 @@ from .font_assets import NO_FONTS, CoverFonts, load_cover_fonts
 from .fonts import font_manifest
 from .geometry import cover_geometry, trim_name
 from .inspection import inspect_cover_pdf
-from .issues import CoverError, cover_error
+from .issues import NO_COVER, CoverError, cover_error
 from .layout import CoverCopy, cover_display, layout_cover
 from .model import CoverLayout
 from .render import JPEG_QUALITY, prepare_photo, render_cover_pdf
@@ -281,7 +281,7 @@ def render_cover(
     """
     config = project.cover
     if config is None:
-        raise cover_error("config", "cover_missing", "This project has no cover section.")
+        raise cover_error("config", "cover_missing", NO_COVER)
     missing = [font.id for font in config.fonts if font.id not in fonts.by_id]
     if missing:
         raise cover_error(
@@ -368,7 +368,7 @@ def render_cover(
 def build_cover(project: Project, project_directory: Path, output: Path) -> CoverBuild:
     """Read the interior beside the cover and the pinned photo; render in memory."""
     if project.cover is None:
-        raise cover_error("config", "cover_missing", "This project has no cover section.")
+        raise cover_error("config", "cover_missing", NO_COVER)
     try:
         directory = check_output_directory(output, project_directory)
     except InteriorError as error:

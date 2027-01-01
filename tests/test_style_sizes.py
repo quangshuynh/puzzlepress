@@ -184,3 +184,26 @@ def test_a_tinted_block_grows_only_when_its_title_needs_more(style, role, share)
     assert inside and all(line.bounds.y >= panel.box.y + 11.9 for line in inside)
     outside = [e for e in page.elements if isinstance(e, TextLine) and e.gray == 0.0]
     assert all(line.bounds.top <= panel.box.y for line in outside)
+
+
+@pytest.mark.parametrize("trim", ["5x8", "8.25x6", "8.5x11"])
+def test_a_framed_title_page_leaves_room_for_its_page_number(trim):
+    def mutate(data):
+        data["composition"]["page_numbers"] = {"show_front_matter": True}
+        data["interior"] = {"version": 2, "title_page": {"layout": "framed"}}
+
+    project = demo_variant(mutate, puzzles=4)
+    report, plan = build_publication(project)
+    design = resolve_design(project.interior)
+    layout = layout_interior(plan, report, PROFILES[f"paperback-{trim}"], design, InteriorPhotos())
+    assert validate_layout(layout, plan, report) == ()
+    (frame,) = _all(layout.pages[0], Panel, "title_frame")
+    assert layout.pages[0].folio is not None
+    (number,) = _all(layout.pages[0], TextLine, "folio")
+    assert frame.box.y > number.bounds.top
+
+
+def test_a_divider_that_is_too_full_names_what_to_shorten():
+    with pytest.raises(InteriorError) as caught:
+        pages({"dividers": {"layout": "framed"}}, "8.25x6", text="Ropes\n" * 90)
+    assert "Shorten its text" in str(caught.value)
