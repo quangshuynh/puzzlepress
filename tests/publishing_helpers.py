@@ -100,6 +100,7 @@ def publishing_project(
     cover: bool = True,
     photo: bytes | None = None,
     edit=None,
+    profile: str = "paperback-8.5x11",
     **overrides: object,
 ):
     """A disposable book with interior (and cover) built, ready unless overridden.
@@ -115,7 +116,9 @@ def publishing_project(
             edit(data)
         with_publishing(data, **overrides)
 
-    source, output = cover_project(root, data=photo, puzzles=puzzles, mutate=mutate)
+    source, output = cover_project(
+        root, data=photo, puzzles=puzzles, mutate=mutate, profile=profile
+    )
     if cover:
         project = load_project(source).project
         write_cover(build_cover(project, source, output), output, source)

@@ -99,11 +99,13 @@ def _run(
             skip(action)
             continue
         if action in ("build_interior", "write_preflight"):
+            changed = False
             try:
                 if action == "build_interior":
                     expected = build_interior(project, spec, source)
                     before_write()
                     write_interior(expected, directory, source)
+                    changed = True
                 else:
                     expected = None
                 result = preflight_interior(
@@ -125,7 +127,10 @@ def _run(
                     StepResult(
                         action,
                         "failed",
-                        "The interior did not build; the previous interior is unchanged."
+                        "The new interior was written, but a report beside it was not. Rebuild "
+                        "again once its files are closed."
+                        if changed
+                        else "The interior did not build; the previous interior is unchanged."
                         if action == "build_interior"
                         else "The preflight report could not be written.",
                         error.stage,

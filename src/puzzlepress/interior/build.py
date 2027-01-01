@@ -24,6 +24,7 @@ from ..engines.registry import EngineContent, engine_for
 from ..identity import IDENTITY_VERSION
 from ..models import Project
 from ..publication import PublicationPlan
+from ..renaming import replace_when_free
 from .design import resolve_design, style_images, style_inputs
 from .engine import RENDERER_VERSION, AnswerFit, answer_fits, layout_interior
 from .fonts import font_manifest
@@ -363,8 +364,8 @@ def write_interior(build: InteriorBuild, output: Path, source_directory: Path) -
         staged.append(_stage(directory, build.pdf, ".pdf.tmp"))
         staged.append(_stage(directory, manifest_bytes, ".json.tmp"))
         pdf, manifest = directory / PDF_NAME, directory / MANIFEST_NAME
-        os.replace(staged[0], pdf)
-        os.replace(staged[1], manifest)
+        replace_when_free(staged[0], pdf)
+        replace_when_free(staged[1], manifest)
         staged.clear()
     except OSError as error:
         raise _output_issue("write_failed", f"Cannot write interior: {error}") from error
@@ -417,7 +418,7 @@ def _write_beside(
         for data in files.values():
             staged.append(_stage(directory, data, ".report.tmp"))
         for path, target in zip(tuple(staged), targets, strict=True):
-            os.replace(path, target)
+            replace_when_free(path, target)
             staged.remove(path)
     except OSError as error:
         raise _output_issue("write_failed", f"Cannot write {what}: {error}") from error

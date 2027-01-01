@@ -392,9 +392,14 @@ def _write_archive(package: PublishingPackage, directory: Path) -> Path:
             os.fsync(stream.fileno())
         if staged.read_bytes() != data:
             raise PackageError("write_failed", "The archive did not read back as written.")
-        os.replace(staged, target)
+        replace_when_free(staged, target)
     except OSError as error:
-        raise PackageError("write_failed", f"Cannot write the archive: {error}") from error
+        raise PackageError(
+            "archive_not_written",
+            f"The package folder is new, but {ARCHIVE} could not be replaced and still holds "
+            f"what it held before. Close it if it is open in another program, then export "
+            f"again. ({error.strerror or error})",
+        ) from error
     finally:
         staged.unlink(missing_ok=True)
     return target

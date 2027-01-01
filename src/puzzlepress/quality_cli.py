@@ -61,7 +61,7 @@ def print_problems(report: "QualityReport") -> None:
 
 
 def run_quality(args: argparse.Namespace) -> int:
-    """Exit 0 when the report has no errors, 1 otherwise."""
+    """Exit 0 when the report has no errors and, with --reproduce, no check is open."""
     from .interior import InteriorError
     from .interior.build import check_output_directory
     from .interior.spec import book_spec
@@ -73,6 +73,13 @@ def run_quality(args: argparse.Namespace) -> int:
 
     loaded = load_project(args.project)
     source = loaded.source_path.parent
+    if loaded.project.composition is None:
+        print(
+            "The book has no pages yet: add a composition to book.yaml, or plan them on "
+            "Studio's Pages page.",
+            file=sys.stderr,
+        )
+        return 1
     try:
         directory = check_output_directory(
             Path(args.output) if args.output else loaded.output_directory, source
@@ -129,4 +136,5 @@ def run_quality(args: argparse.Namespace) -> int:
                 print(f"    … and {len(check.problems) - MOST_SHOWN} more")
         if written:
             print(f"Report: {written}")
-    return 1 if report.errors or write_failed else 0
+    unfinished = args.reproduce and not report.complete
+    return 1 if report.errors or write_failed or unfinished else 0

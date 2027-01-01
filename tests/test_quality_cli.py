@@ -116,6 +116,45 @@ def test_building_twice_is_one_option_away(book, capsys):
     assert code == 0 and report["complete"]
 
 
+def test_a_second_build_that_was_not_made_is_no_success(book, capsys, monkeypatch):
+    from puzzlepress.production import quality as production_quality
+    from puzzlepress.qa.model import Finding
+
+    late = Finding.not_evaluated("The second build was stopped after 15 minutes.")
+    monkeypatch.setattr(production_quality, "built_again", lambda *_, **__: late)
+    folder, output, _ = book
+    for command in ("quality", "build"):
+        code, out, err = run(capsys, "book", command, folder, "--output", output, "--reproduce")
+        assert code == 1 and "stopped after 15 minutes" in out + err, command
+
+
+def test_a_report_in_use_does_not_deny_the_interior(book, capsys, monkeypatch):
+    from puzzlepress.interior import build
+    from puzzlepress.interior.build import QUALITY_PAGE_NAME
+
+    folder, output, _ = book
+    move = build.replace_when_free
+
+    def busy(old, new):
+        if new.name == QUALITY_PAGE_NAME:
+            raise PermissionError(13, "in use")
+        move(old, new)
+
+    monkeypatch.setattr(build, "replace_when_free", busy)
+    code, out, err = run(capsys, "book", "build", folder, "--output", output)
+    assert code == 1 and "no interior was written" not in err
+    assert "The interior was written, its quality report was not" in err
+    assert "Interior:" in out
+
+
+def test_a_book_without_pages_is_told_so(tmp_path, capsys):
+    from helpers import demo_variant
+
+    folder = save(tmp_path, demo_variant(lambda data: data.pop("composition")))
+    code, _, err = run(capsys, "book", "quality", folder, "--output", tmp_path / "out")
+    assert code == 1 and "has no pages yet" in err
+
+
 def test_there_must_be_an_interior_to_check(tmp_path, capsys):
     folder = save(tmp_path)
     code, _, err = run(capsys, "book", "quality", folder, "--output", tmp_path / "out")

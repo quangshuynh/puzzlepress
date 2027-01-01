@@ -226,13 +226,6 @@ def run_build_command(args: argparse.Namespace) -> int:
         build = build_interior(loaded.project, spec, loaded.source_path.parent)
         output = Path(args.output) if args.output else loaded.output_directory
         written = write_interior(build, output, loaded.source_path.parent)
-        report = None
-        if not args.no_report:
-            identity = str(build.manifest["interior_identity"])
-            report = check_interior(
-                loaded.project, loaded.source_path, build.pdf, spec, identity, args.reproduce
-            )
-            page = write_report(report, output, loaded.source_path.parent)
     except InteriorError as error:
         if args.json:
             print(
@@ -252,6 +245,20 @@ def run_build_command(args: argparse.Namespace) -> int:
             print(f"  {describe_issue(issue)}", file=sys.stderr)
         return 1
     manifest = build.manifest
+    report = None
+    page: Path | None = None
+    if not args.no_report:
+        identity = str(manifest["interior_identity"])
+        report = check_interior(
+            loaded.project, loaded.source_path, build.pdf, spec, identity, args.reproduce
+        )
+        try:
+            page = write_report(report, output, loaded.source_path.parent)
+        except InteriorError as error:
+            print(
+                f"The interior was written, its quality report was not: {error.issues[0].message}",
+                file=sys.stderr,
+            )
     if args.json:
         result: dict[str, object] = {
             "success": True,
@@ -264,7 +271,7 @@ def run_build_command(args: argparse.Namespace) -> int:
                 "complete": report.complete,
                 "errors": report.errors,
                 "warnings": report.warnings,
-                "report": str(page),
+                "report": str(page) if page else None,
             }
         print(
             json.dumps(
@@ -295,14 +302,19 @@ def run_build_command(args: argparse.Namespace) -> int:
             from .qa.report import headline
 
             print(f"Quality: {headline(report.errors, report.warnings)}")
-            print(f"Quality report: {page}")
+            if page is not None:
+                print(f"Quality report: {page}")
     for warning in build.layout.warnings:
         print(f"Warning: {describe_issue(warning)}", file=sys.stderr)
     if report is not None and report.errors:
         print("The interior was written, but the check found errors in it:", file=sys.stderr)
         print_problems(report)
         return 1
-    return 0
+    if report is not None and args.reproduce and not report.complete:
+        print("The book could not be built a second time, so nobody compared:", file=sys.stderr)
+        print(f"  {report.check('reproducible').summary}", file=sys.stderr)
+        return 1
+    return 1 if report is not None and page is None else 0
 
 
 def run_preflight_command(args: argparse.Namespace) -> int:
