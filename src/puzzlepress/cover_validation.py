@@ -1,6 +1,5 @@
 """Optional cover section, versions 1, 2 and 3. Collects independent issues; never repairs."""
 
-import math
 import re
 from typing import TypeVar
 
@@ -46,6 +45,7 @@ from .cover_config import (
 from .cover_design import Element, GradientDirection, Region
 from .cover_richtext import is_rich, read_rich
 from .errors import ValidationIssue
+from .numeric import finite
 
 # A portable asset reference: one level below cover-assets, lowercase, no traversal.
 ASSET_PATH = re.compile(rf"{ASSET_DIRECTORY}/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|png)")
@@ -264,7 +264,7 @@ def _image(reader: _Reader, raw: object, path: str, present: bool) -> CoverImage
 
 
 def _number(reader: _Reader, raw: object, path: str, low: float, high: float, code: str) -> float:
-    if not isinstance(raw, int | float) or isinstance(raw, bool) or not math.isfinite(raw):
+    if not isinstance(raw, int | float) or isinstance(raw, bool) or not finite(raw):
         reader.issue(path, "crop_invalid", "Expected a number.")
         return low
     value = round(float(raw), CROP_DECIMALS)
@@ -283,20 +283,26 @@ def _crop(reader: _Reader, raw: object, path: str) -> Crop:
     )
 
 
+# The upper bound leaves room for a small page's design kept as a template for a large one.
+TYPE_SCALE = (0.5, 3.0)
+
+
 def _type(reader: _Reader, raw: object, path: str) -> CoverType:
-    data = reader.mapping(raw, path, {"style", "position", "align", "tone"})
+    data = reader.mapping(raw, path, {"style", "position", "align", "tone", "scale"})
+    scale = _bounded(reader, data.get("scale", 1.0), f"{path}.scale", *TYPE_SCALE)
     return CoverType(
         _choice(reader, data.get("style", "editorial"), f"{path}.style", CoverStyle),
         _choice(reader, data.get("position", "top"), f"{path}.position", TitlePosition),
         _choice(reader, data.get("align", "center"), f"{path}.align", TextAlign),
         _choice(reader, data.get("tone", "light"), f"{path}.tone", TextTone),
+        1.0 if scale is None else scale,
     )
 
 
 def _bounded(
     reader: _Reader, raw: object, path: str, low: float, high: float, decimals: int = 2
 ) -> float | None:
-    if not isinstance(raw, int | float) or isinstance(raw, bool) or not math.isfinite(raw):
+    if not isinstance(raw, int | float) or isinstance(raw, bool) or not finite(raw):
         reader.issue(path, "number", "Expected a number.")
         return None
     value = round(float(raw), decimals)

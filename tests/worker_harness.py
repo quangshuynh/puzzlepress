@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from puzzlepress.production import jobs, worker
+from puzzlepress.renaming import replace_when_free
 
 
 def main() -> int:
@@ -70,7 +71,7 @@ def main() -> int:
                 real_swap(staged, target, backup_prefix)
                 return
             if target.exists():
-                os.replace(target, target.parent / f"{backup_prefix}harness")
+                replace_when_free(target, target.parent / f"{backup_prefix}harness")
             os._exit(9)
 
         release.swap_in = interrupted_swap  # type: ignore[assignment]

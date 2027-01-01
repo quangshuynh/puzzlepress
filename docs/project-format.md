@@ -40,7 +40,7 @@ output:
 | `cover` | Optional versioned paperback cover: photograph, crop, type and fill. Requires `composition`. Excluded from build identity. See [cover](cover.md). |
 | `publishing` | Optional versioned KDP paperback metadata, AI disclosure and author confirmations. Requires `composition`. Excluded from build identity. See [publishing](publishing.md). |
 | `catalog` | Optional `{subject, collection}`: one line each, <=120 characters; how the author files the book in the Library. Read by nothing else; excluded from every identity. A collection is not a KDP series. |
-| `print` | Optional `{profile}`: `paperback-8.5x11` (white) or `paperback-8.5x11-cream`, i.e. trim and paper. Builds and `book produce` use it and refuse a different `--profile` (`profile_conflict`). Part of build identity when present, so a paper change stales the interior and cover. |
+| `print` | Optional `{profile, margins}`. `profile` is a [page size](print-interior.md#page-sizes) with its paper, such as `paperback-6x9-cream`; builds and `book produce` use it and refuse a different `--profile` (`profile_conflict`). `margins` may set any side in inches; see [margins](print-interior.md#margins). Part of build identity when present, so a change makes the built interior and cover out of date. |
 
 The content engine is derived from the content section, never authored: a source
 without another engine's section (legacy ones included) is a `word_search` book.
@@ -83,7 +83,7 @@ components are intentional: they allow output outside the book source tree.
 
 Loading resolves symlinks and rejects output that is inside, equal to, or an
 ancestor of the source directory, and an output path that is an existing file.
-Only `book build` writes: it creates the output directory, rechecks separation at
+Builds write there and nowhere else: `book build` creates the output directory, rechecks separation at
 write time, replaces only an interior whose manifest names the same book, and
 never deletes directories (see [print interior](print-interior.md)). Never place
 authoritative data in build directories. `build/`, environments,

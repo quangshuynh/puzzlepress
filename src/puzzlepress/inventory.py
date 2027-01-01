@@ -6,11 +6,11 @@ compared with it (see `duplicates`). It comes from one of three sources:
 - a project (`book.yaml`): the engine regenerates every puzzle, so words and
   grids are authoritative and coverage is complete when every definition generates;
 - an interior PDF: text is extracted page by page. A page yields a puzzle only when
-  it has a rectangular letter grid and a word list and every listed word is found
-  in that grid; anything else is recorded as unverified or unextracted, never
-  silently dropped. Coverage is `complete` only when an expected puzzle count is
-  supplied and matched with nothing unverified, otherwise `incomplete` or
-  `unconfirmed`;
+  it has a rectangular letter grid and a word list (see `printed_list`) and every
+  listed word is found in that grid; anything else is recorded as unverified or
+  unextracted, never silently dropped. Coverage is `complete` only when an expected
+  puzzle count is supplied and matched with nothing unverified, otherwise `incomplete`
+  or `unconfirmed`;
 - a saved inventory JSON file (this module's own format), validated strictly.
 
 Inventories never store absolute paths or times, so the same input gives the same
@@ -30,6 +30,7 @@ from typing import TYPE_CHECKING, Any
 
 from .cancellation import checkpoint
 from .errors import ProjectError, ValidationIssue
+from .printed_list import PrintedList, TextItem, lone_list, normalize_word, printed_list
 
 INVENTORY_KIND = "puzzlepress-puzzle-inventory"
 INVENTORY_VERSION = 1
@@ -40,7 +41,6 @@ if TYPE_CHECKING:
     from .batch import BatchReport
     from .models import Project
 
-_WORD = re.compile(r"^[A-Z]+(?: [A-Z]+)*$")
 _LETTER = re.compile(r"^[A-Z]$")
 _FOLIO = re.compile(r"^(?:\d{1,4}|[ivxlcdm]{1,8})$")
 
@@ -170,10 +170,6 @@ def inventory_json(inventory: Inventory) -> str:
     return json.dumps(inventory.to_dict(), ensure_ascii=False, sort_keys=True, indent=2) + "\n"
 
 
-def normalize_word(display: str) -> str:
-    return display.replace(" ", "").upper()
-
-
 # --- Project sources ---------------------------------------------------------------
 
 
@@ -244,29 +240,21 @@ def inventory_from_report(
 # --- PDF sources -------------------------------------------------------------------
 
 
-@dataclass(frozen=True)
-class _Item:
-    x: float
-    y: float
-    size: float
-    text: str
-    bold: bool = False
-
-
 @dataclass
 class _Page:
     number: int
-    items: list[_Item] = field(default_factory=list)
+    items: list[TextItem] = field(default_factory=list)
     grid: tuple[str, ...] | None = None
     grid_issue: str | None = None
-    words: tuple[str, ...] = ()
-    title: str | None = None
-    theme: str | None = None
-    folio: str | None = None
+    marked: bool = False  # Some letters are bold: the solutions of a PuzzlePress book.
+
+    @property
+    def texts(self) -> list[TextItem]:
+        return [i for i in self.items if not _LETTER.match(i.text)]
 
 
-def _page_items(page: object) -> list[_Item]:
-    items: list[_Item] = []
+def _page_items(page: object) -> list[TextItem]:
+    items: list[TextItem] = []
 
     def visit(
         text: str, cm: Sequence[float], tm: Sequence[float], font: object, size: float
@@ -278,7 +266,9 @@ def _page_items(page: object) -> list[_Item]:
                 x = float(tm[4]) * scale + float(cm[4])
                 y = float(tm[5]) * scale + float(cm[5])
                 name = str(font.get("/BaseFont", "")) if isinstance(font, dict) else ""
-                items.append(_Item(x, y, round(float(size) * scale, 1), stripped, "Bold" in name))
+                items.append(
+                    TextItem(x, y, round(float(size) * scale, 1), stripped, "Bold" in name)
+                )
 
     page.extract_text(visitor_text=visit)  # type: ignore[attr-defined]
     return items
@@ -295,8 +285,8 @@ def _has_images(page: object) -> bool:
         return True
 
 
-def _rows(letters: list[_Item]) -> list[list[_Item]]:
-    rows: list[list[_Item]] = []
+def _rows(letters: list[TextItem]) -> list[list[TextItem]]:
+    rows: list[list[TextItem]] = []
     for item in sorted(letters, key=lambda i: (-i.y, i.x)):
         if rows and abs(rows[-1][0].y - item.y) <= item.size * 0.3:
             rows[-1].append(item)
@@ -305,9 +295,8 @@ def _rows(letters: list[_Item]) -> list[list[_Item]]:
     return [sorted(row, key=lambda i: i.x) for row in rows]
 
 
-def _analyze(page: _Page) -> None:
+def _find_grid(page: _Page) -> None:
     letters = [i for i in page.items if _LETTER.match(i.text)]
-    multi = [i for i in page.items if not _LETTER.match(i.text)]
     if letters:
         sizes: dict[float, int] = {}
         for item in letters:
@@ -320,62 +309,38 @@ def _analyze(page: _Page) -> None:
             page.grid = tuple("".join(i.text for i in row) for row in rows)
         elif len(grid_letters) >= 4:
             page.grid_issue = f"irregular letter grid (row lengths {sorted(widths)})"
-    candidates = [i for i in multi if _WORD.match(i.text) and len(i.text) > 1]
-    if candidates:
-        counts: dict[float, int] = {}
-        for item in candidates:
-            counts[item.size] = counts.get(item.size, 0) + 1
-        word_size = max(sorted(counts), key=lambda s: counts[s])
-        page.words = tuple(i.text for i in candidates if i.size == word_size)
-    others = [i for i in multi if i.text not in page.words]
+        page.marked = len({i.bold for i in grid_letters}) == 2
+
+
+def _puzzle(
+    page: _Page, listed: PrintedList, grid: tuple[str, ...] | None, spread: bool = False
+) -> InventoryPuzzle:
+    texts = {id(i) for i in (*listed.words, *listed.unknown)}
+    others = [i for i in page.texts if id(i) not in texts]
     folios = [i for i in others if _FOLIO.match(i.text)]
-    if folios:
-        page.folio = min(folios, key=lambda i: i.y).text
     headings = sorted(
         (i for i in others if not _FOLIO.match(i.text)), key=lambda i: (-i.size, -i.y)
     )
-    if headings:
-        page.title = headings[0].text
-        below = [i for i in headings[1:] if i.y < headings[0].y]
-        if below:
-            page.theme = max(below, key=lambda i: i.y).text
-
-
-def _verify(words: tuple[str, ...], grid: tuple[str, ...]) -> tuple[str, ...]:
-    """Issues: listed words that cannot be found in straight lines in the grid."""
-    from .quality import screen_words
-    from .wordsearch import Grid, WordSearchError
-
-    forms = sorted({normalize_word(w) for w in words})
-    if len(forms) != len(words):
-        return ("the word list repeats a word",)
-    if len(forms) > 100:
-        return ("more than 100 words; not verified",)
-    try:
-        found = {o.word for o in screen_words(Grid(grid), forms).occurrences}
-    except WordSearchError as error:
-        return tuple(f"grid: {issue.message}" for issue in error.issues)
-    missing = [w for w in forms if w not in found]
-    return tuple(f"word not found in the grid: {w}" for w in missing)
-
-
-def _puzzle(page: _Page, grid: tuple[str, ...] | None, extra: str = "") -> InventoryPuzzle:
+    below = [i for i in headings[1:] if i.y < headings[0].y]
     issues: list[str] = []
     if grid is None:
         issues.append(page.grid_issue or "no letter grid found")
-    else:
-        issues.extend(_verify(page.words, grid))
+    if listed.unknown:
+        unknown = ", ".join(i.text for i in listed.unknown)
+        issues.append(f"in its word list but not in its grid: {unknown}")
+    if spread and issues:
+        issues.append("spread pairing")
     return InventoryPuzzle(
         f"page-{page.number:04d}",
-        tuple(sorted({normalize_word(w) for w in page.words})),
+        tuple(sorted({normalize_word(i.text) for i in listed.words})),
         grid,
         "unverified" if issues else "verified",
-        page.title,
-        page.theme,
+        headings[0].text if headings else None,
+        max(below, key=lambda i: i.y).text if below else None,
         page.number,
-        page.folio,
-        page.words,
-        tuple(issues) + ((extra,) if extra and issues else ()),
+        min(folios, key=lambda i: i.y).text if folios else None,
+        tuple(i.text for i in listed.words),
+        tuple(issues),
     )
 
 
@@ -420,9 +385,67 @@ def read_pdf_pages(data: bytes, name: str) -> tuple[list[_Page], list[SkippedPag
             reason = "no_text" if _has_images(reader.pages[index]) else "blank"
             skipped.append(SkippedPage(index + 1, reason))
             continue
-        _analyze(page)
+        _find_grid(page)
         pages.append(page)
     return pages, skipped, count
+
+
+def _read_puzzles(pages: list[_Page], skipped: list[SkippedPage]) -> list[InventoryPuzzle]:
+    """The puzzles in page order; pages without one are added to `skipped`."""
+    puzzles: list[InventoryPuzzle] = []
+    lists = {p.number: _list_beside(p) for p in pages}
+    # A solution page repeats a grid and may be titled with one of its words.
+    longest: dict[tuple[str, ...], int] = {}
+    for page in pages:
+        if page.grid is not None:
+            words = len(lists[page.number].words)
+            longest[page.grid] = max(longest.get(page.grid, 0), words)
+    for page in pages:
+        words = len(lists[page.number].words)
+        if page.grid is not None and words == 1 < longest[page.grid]:
+            lists[page.number] = PrintedList()
+    facing: _Page | None = None  # The page whose list the next page's grid belongs to.
+    for index, page in enumerate(pages):
+        if facing is not None:
+            facing = None
+            continue
+        listed = lists[page.number]
+        following = pages[index + 1] if index + 1 < len(pages) else None
+        if listed.words or listed.unknown:
+            puzzles.append(_puzzle(page, listed, page.grid))
+        elif page.grid is not None or page.grid_issue:
+            skipped.append(SkippedPage(page.number, "grid_without_words"))
+        elif following is not None and (spread := _list_facing(page, following, lists)):
+            puzzles.append(_puzzle(page, spread, following.grid, spread=True))
+            facing = page
+        elif lone := lone_list(page.texts):
+            puzzles.append(_puzzle(page, PrintedList(lone), None))
+        else:
+            skipped.append(SkippedPage(page.number, "no_puzzle_content"))
+        if len(puzzles) > MAX_PUZZLES:
+            raise _fail("previous", "too_many", "More than 2,000 puzzle pages; not supported.")
+    return puzzles
+
+
+def _list_beside(page: _Page) -> PrintedList:
+    """The word list on the page of its grid; none on a page of solutions."""
+    if page.marked:
+        return PrintedList()
+    if page.grid is None:
+        return PrintedList(lone_list(page.texts)) if page.grid_issue else PrintedList()
+    listed = printed_list(page.texts, page.grid)
+    # A list that has nothing to do with the grid beside it.
+    return listed if listed.words else PrintedList((), lone_list(page.texts))
+
+
+def _list_facing(
+    page: _Page, following: _Page, lists: dict[int, PrintedList]
+) -> PrintedList | None:
+    """The word list of a spread, whose grid is on the next page."""
+    if following.number != page.number + 1 or following.grid is None or following.marked:
+        return None
+    listed = printed_list(page.texts, following.grid)
+    return listed if len(listed.words) > len(lists[following.number].words) else None
 
 
 def _inventory_from_pages(
@@ -434,32 +457,7 @@ def _inventory_from_pages(
     expected_puzzles: int | None,
     label: str | None,
 ) -> Inventory:
-    puzzles: list[InventoryPuzzle] = []
-    i = 0
-    while i < len(pages):
-        page = pages[i]
-        following = pages[i + 1] if i + 1 < len(pages) else None
-        if page.words and (page.grid is not None or page.grid_issue):
-            puzzles.append(_puzzle(page, page.grid))
-        elif (
-            page.words
-            and following is not None
-            and following.number == page.number + 1
-            and following.grid is not None
-            and not following.words
-        ):
-            # A spread: the word list faces the grid on the next page.
-            puzzles.append(_puzzle(page, following.grid, "spread pairing"))
-            i += 1
-        elif page.words:
-            puzzles.append(_puzzle(page, None))
-        elif page.grid is not None or page.grid_issue:
-            skipped.append(SkippedPage(page.number, "grid_without_words"))
-        else:
-            skipped.append(SkippedPage(page.number, "no_puzzle_content"))
-        i += 1
-        if len(puzzles) > MAX_PUZZLES:
-            raise _fail("previous", "too_many", "More than 2,000 puzzle pages; not supported.")
+    puzzles = _read_puzzles(pages, skipped)
     skipped.sort(key=lambda s: s.page)
     verified = sum(p.verified for p in puzzles)
     notes: list[str] = []

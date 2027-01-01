@@ -28,11 +28,13 @@ from .covering import CoverService
 from .creating import CreationService
 from .designing import DesignService
 from .editing import DraftStore
+from .history import HistoryService
 from .planning import PlanningInvalid, PlanningService
 from .printing import PrintService
 from .producing import ProducingService
 from .production import ProductionService
 from .publishing import PublishingService
+from .redrawing import RedrawService
 from .reviewing import ReviewService
 from .service import ProjectStore, StudioError, StudioService, issue_dicts, project_detail
 from .templating import TemplateService
@@ -54,6 +56,11 @@ class SaveRequest(DraftRequest):
     revision: str
 
 
+class RedrawRequest(DraftRequest):
+    puzzle: str
+    variant: int
+
+
 class BuildRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     revision: str
@@ -61,6 +68,11 @@ class BuildRequest(BaseModel):
 
 class InteriorBuildRequest(BuildRequest):
     profile: str | None = None
+
+
+class InteriorCheckRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    pdf: str  # SHA-256 of the interior the caller sees.
 
 
 class ProjectCreateRequest(BaseModel):
@@ -236,10 +248,12 @@ def create_app(
     coloring = ColoringService(service)
     preparation = PreparationService(service, coloring)
     reviews = ReviewService(service)
+    redrawing = RedrawService(service)
     production = ProductionService(service)
     auditing = AuditService(service, production)
     creating = CreationService(service)
     producing = production_jobs(service)
+    histories = HistoryService(service)
     app = FastAPI(title="PuzzlePress Studio", docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(
         TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
@@ -350,6 +364,14 @@ def create_app(
     def preview_draft(key: str, body: DraftRequest) -> dict[str, object]:
         return service.generate_project(drafts.validate(key, body.source))
 
+    @app.post("/api/projects/{key}/draft/redraw")
+    def redraw_puzzle(key: str, body: RedrawRequest) -> dict[str, object]:
+        return redrawing.compare(key, body.source, body.puzzle, body.variant)
+
+    @app.post("/api/projects/{key}/draft/redraw-others")
+    def redraw_unapproved(key: str, body: DraftRequest) -> dict[str, object]:
+        return redrawing.others(key, body.source)
+
     @app.post("/api/projects/{key}/draft/plan")
     def plan_draft(key: str, body: DraftRequest) -> dict[str, object]:
         return service.plan_project(
@@ -360,6 +382,10 @@ def create_app(
     def save_draft(key: str, body: SaveRequest) -> dict[str, object]:
         return drafts.save(key, body.source, body.revision)
 
+    @app.get("/api/projects/{key}/builds")
+    def build_history(key: str) -> dict[str, object]:
+        return histories.status(key)
+
     @app.get("/api/projects/{key}/interior")
     def interior(key: str) -> dict[str, object]:
         return printing.status(key)
@@ -367,6 +393,18 @@ def create_app(
     @app.post("/api/projects/{key}/interior/build")
     def build_interior(key: str, body: InteriorBuildRequest) -> dict[str, object]:
         return printing.build(key, body.revision, body.profile)
+
+    @app.post("/api/projects/{key}/interior/quality")
+    def check_interior(key: str, body: InteriorCheckRequest) -> dict[str, object]:
+        return printing.check(key, body.pdf)
+
+    @app.get("/api/projects/{key}/interior/quality/page")
+    def quality_page(key: str) -> Response:
+        return Response(
+            printing.quality_page(key),
+            media_type="text/markdown; charset=utf-8",
+            headers={"Content-Disposition": 'attachment; filename="quality-report.md"'},
+        )
 
     @app.post("/api/projects/{key}/draft/interior")
     def draft_interior(key: str, body: DraftRequest) -> dict[str, object]:

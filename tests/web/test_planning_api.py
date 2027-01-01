@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from puzzlepress.print_config import TRIM_NAMES
 from puzzlepress.studio.server import create_app
 from tests.helpers import ROOT
 from tests.planning_helpers import complete_plan, variant
@@ -46,10 +47,12 @@ def test_status_of_the_demo_and_of_a_project_without_a_plan(
         "options": data["options"],
     }
     assert [p["id"] for p in data["options"]["print_profiles"]] == sorted(
-        f"paperback-{trim}{paper}"
-        for trim in ("8.5x11", "6x9", "8x10", "8.5x8.5")
-        for paper in ("", "-cream")
+        f"paperback-{trim}{paper}" for trim in TRIM_NAMES for paper in ("", "-cream")
     )
+    # The same facts as everywhere else a size and paper are chosen.
+    (choice,) = [p for p in data["options"]["print_profiles"] if p["id"] == "paperback-5x8"]
+    assert choice["trim"] == {"width": 5 * 72, "height": 8 * 72} and choice["paper"] == "white"
+    assert choice["pages"] == {"min": 24, "max": 828}
     assert data["options"]["puzzle_types"] == ["word_search"]
     assert data["options"]["directions"][0] == "right" and len(data["options"]["directions"]) == 8
     assert client.get("/api/projects/missing/planning").status_code == 404

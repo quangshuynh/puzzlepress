@@ -1,13 +1,15 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { test, expect, vi } from 'vitest';
 import { App } from './App';
 import projectData from './fixtures/project.json';
 import generated from './fixtures/generation.json';
 
+const GRID = { name: /rows and \d+ columns/ };
+
 // Book details (title, language) are edited in Settings; the editor links there.
-function setup(fail?: string, page = 'edit') {
-  let saved = structuredClone(projectData);
+function setup(fail?: string, page = 'edit', project = projectData) {
+  let saved = structuredClone(project);
   const calls: { url: string; body: Record<string, unknown> }[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
     const path = String(url);
@@ -112,7 +114,7 @@ test('loads, edits, validates, previews and saves authoritative returned state',
   ).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Preview draft' }));
   expect(await screen.findByText('Unsaved draft preview')).toBeVisible();
-  expect(screen.getByRole('table')).toBeVisible();
+  expect(screen.getByRole('table', GRID)).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Whole-book quality' }));
   expect(screen.getByText('No target words are shared between definitions.')).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Save changes' }));
@@ -120,6 +122,28 @@ test('loads, edits, validates, previews and saves authoritative returned state',
   expect(title).toHaveValue('Edited flowers');
   expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
   expect(calls.find((c) => c.url.endsWith('/save'))?.body.revision).toBe(projectData.revision);
+});
+
+test('a link can open one puzzle in the editor', async () => {
+  const [flowers, herbs] = projectData.source.word_search.puzzles;
+  setup(undefined, `edit?puzzle=${herbs.id}`);
+  const title = await screen.findByLabelText('Puzzle title');
+  await waitFor(() => expect(title).toHaveValue(herbs.title));
+  // The link is followed once: choosing another puzzle afterwards stays that way.
+  await userEvent.setup().click(screen.getByRole('button', { name: new RegExp(flowers.title) }));
+  expect(title).toHaveValue(flowers.title);
+});
+
+test('word-search content added to an older project uses the current grid rules', async () => {
+  const empty = structuredClone(projectData);
+  delete (empty.source as { word_search?: unknown }).word_search;
+  const calls = setup(undefined, 'edit', empty);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: 'Add word-search content' }));
+  await user.click(screen.getByRole('button', { name: 'Validate draft' }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith('/validate'))).toBe(true));
+  const sent = calls.find((c) => c.url.endsWith('/validate'))!.body.source;
+  expect(sent).toHaveProperty('word_search.generation_version', 2);
 });
 
 test('the book title is visible on opening, saves only the title and reloads', async () => {
@@ -157,7 +181,7 @@ test('a blank book title is reported beside its field by Python validation', asy
   await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
   const beside = document.getElementById('book.title-issues')!;
   expect(beside).toBeVisible();
-  expect(beside).toHaveTextContent('book.title: Expected a nonempty string.');
+  expect(beside).toHaveTextContent('Expected a nonempty string.');
   expect(field).toHaveAccessibleDescription(/Expected a nonempty string/);
   expect(screen.queryByText('Saved and reloaded from source.', VISIBLE)).not.toBeInTheDocument();
 });
@@ -169,9 +193,9 @@ test('the language is beside the title, prepopulated, and saves only the languag
   // Publishing's language_supported finding links here: the field must be in view.
   expect(field).toBeVisible();
   expect(field).toHaveValue('en');
-  expect(field.closest('.book-fields')).toContainElement(
-    screen.getByRole('textbox', { name: 'Book title' }),
-  );
+  const details = screen.getByRole('region', { name: 'Project details' });
+  expect(within(details).getByRole('textbox', { name: 'Language' })).toBe(field);
+  expect(within(details).getByRole('textbox', { name: 'Book title' })).toBeVisible();
   await user.clear(field);
   await user.type(field, 'en-GB');
   expect(screen.getByText('Unsaved draft')).toBeVisible();
@@ -199,7 +223,7 @@ test('a malformed language is reported beside its field by Python validation', a
   expect(calls.find((c) => c.url.endsWith('/validate'))).toBeDefined();
   const beside = document.getElementById('book.language-issues')!;
   expect(beside).toBeVisible();
-  expect(beside).toHaveTextContent('book.language: Expected a language tag such as en or en-US.');
+  expect(beside).toHaveTextContent('Expected a language tag such as en or en-US.');
   expect(field).toHaveAccessibleDescription(/Expected a language tag/);
   expect(screen.getByRole('textbox', { name: 'Book title' })).not.toHaveAttribute('aria-invalid');
 });
@@ -228,10 +252,11 @@ test('word editing, target ordering, puzzle management and shared profile select
   await user.click(screen.getByRole('button', { name: 'Add word' }));
   const count = projectData.source.word_search.banks[0].entries.length + 1;
   fireEvent.change(screen.getByLabelText(`Word ${count}`), { target: { value: 'BUD' } });
-  await user.selectOptions(screen.getByLabelText(/Add a target from/), 'word-1');
+  await user.click(screen.getByText('Choose words from garden'));
+  await user.click(screen.getByRole('checkbox', { name: 'BUD' }));
   await user.click(screen.getByRole('button', { name: 'Add puzzle' }));
   expect(screen.getByLabelText('Puzzle ID')).toHaveValue('puzzle-1');
-  await user.click(screen.getByRole('button', { name: 'Move puzzle 3 up' }));
+  await user.click(screen.getByRole('button', { name: 'Move puzzle 2 down' }));
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   await user.click(screen.getByRole('button', { name: 'Remove puzzle' }));
   await user.click(screen.getByRole('button', { name: 'Validate draft' }));
@@ -277,9 +302,9 @@ test('structured validation is associated with the input and edits invalidate ol
   fireEvent.change(title, { target: { value: 'Repaired' } });
   expect(title).not.toHaveAttribute('aria-invalid');
   await user.click(screen.getByRole('button', { name: 'Preview draft' }));
-  await screen.findByRole('table');
+  await screen.findByRole('table', GRID);
   fireEvent.change(title, { target: { value: 'Newer draft' } });
-  expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  expect(screen.queryByRole('table', GRID)).not.toBeInTheDocument();
 });
 
 test('draft survives project tabs, blocks leaving and warns on browser unload', async () => {

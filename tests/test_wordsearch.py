@@ -203,7 +203,7 @@ def test_directions_order_is_canonical():
 
 
 def test_rectangular_fit_respects_direction():
-    with pytest.raises(WordSearchError, match="cannot fit"):
+    with pytest.raises(WordSearchError, match="too long for a"):
         generate(("ABCDE",), config=GenerationConfig(GridSize(5, 2), (Direction.DOWN,)))
     assert verify_word_search(
         generate(("ABCDE",), config=GenerationConfig(GridSize(5, 2), (Direction.LEFT,)))

@@ -129,7 +129,8 @@ def test_frontend_fixtures_match_the_engine_output(client):
     stored = json.loads((FIXTURES / "coloring-interior.json").read_text(encoding="utf-8"))
     missing = json.loads((FIXTURES / "coloring-interior-missing.json").read_text(encoding="utf-8"))
     detail = json.loads((FIXTURES / "coloring-print-project.json").read_text(encoding="utf-8"))
-    assert missing == {**before, "revision": missing["revision"]}
+    # The page sizes and papers have a fixture of their own (test_creation_api.py).
+    assert missing == {**before, "revision": missing["revision"], "profiles": []}
 
     def meaning(data: dict) -> object:
         return (

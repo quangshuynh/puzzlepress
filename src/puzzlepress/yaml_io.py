@@ -78,6 +78,8 @@ def load_yaml(source: str) -> object:
     except (yaml.YAMLError, RecursionError, ValueError) as error:
         mark = getattr(error, "problem_mark", None)
         message = getattr(error, "problem", None) or "Malformed or excessively nested YAML."
+        if "mapping values are not allowed" in message:
+            message += ". Put text that holds a colon in quotes."
         raise ProjectError(
             (
                 ValidationIssue(

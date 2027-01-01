@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 from .project import LoadedProject, load_project
 
 if TYPE_CHECKING:
+    from .publishing import PackageError
     from .publishing.metadata import Confirmation
     from .publishing.model import Finding
 
@@ -139,21 +140,24 @@ def _confirmations(loaded: LoadedProject, states: "tuple[Confirmation, ...]") ->
 
 
 def _inspect(loaded: LoadedProject, args: argparse.Namespace) -> int:
+    from .production.quality import checked_package
     from .publishing import evaluate_readiness, readiness_bytes
-    from .publishing.package import PackageError, assemble_package, export_state
+    from .publishing.package import PackageError, export_state
 
     source = loaded.source_path.parent
     output = _directory(loaded, args.output)
     report = evaluate_readiness(loaded.project, source, output)
+    current = None
+    refused: PackageError | None = None
+    if report.package_ready:  # `package` also judges the printed pages, so this does too.
+        try:
+            current = checked_package(report, loaded.source_path).identity
+        except PackageError as error:
+            refused = error
     if args.json:
         _bytes(readiness_bytes(report))
-        return 0 if report.package_ready else 1
-    current = None
-    if report.package_ready:
-        try:
-            current = assemble_package(report).identity
-        except PackageError:
-            current = None
+        _pages_refused(refused)
+        return 0 if report.package_ready and refused is None else 1
     exported = export_state(output, source, report.book_id, current)
     v = report.verdicts()
     interior, cover = v["interior"], v["cover"]
@@ -174,31 +178,47 @@ def _inspect(loaded: LoadedProject, args: argparse.Namespace) -> int:
     if printing:
         size = printing.get("cover")
         spine = f", spine {size['spine_width_in']} in" if isinstance(size, dict) else ""
+        trim = printing["trim_in"]
+        assert isinstance(trim, list)
         print(
             f"Print: {printing['page_count']} pages, {printing['ink']} ink on "
-            f"{printing['paper']} paper, 8.5 x 11 in, no interior bleed{spine}"
+            f"{printing['paper']} paper, {trim[0]:g} x {trim[1]:g} in, "
+            f"{'interior bleed' if printing['interior_bleed'] else 'no interior bleed'}{spine}"
         )
-    print(f"Package: {'READY' if report.package_ready else 'NOT READY'}")
-    print(report.statement())
+    ready = report.package_ready and refused is None
+    print(f"Package: {'READY' if ready else 'NOT READY'}")
+    print(report.statement() if refused is None else str(refused))
     if exported.state != "none":
         print(
             f"Exported package: {exported.state}"
             + (f" ({exported.problem})" if exported.problem else "")
         )
     _findings(report.findings)
+    _pages_refused(refused)
     print(BOUNDARY)
-    return 0 if report.package_ready else 1
+    return 0 if ready else 1
+
+
+def _pages_refused(error: "PackageError | None") -> None:
+    """What the check of the printed pages holds against a package."""
+    if error is None:
+        return
+    print(f"{error}", file=sys.stderr)
+    for problem in error.problems:
+        print(f"  {problem}", file=sys.stderr)
+    print("Run `puzzlepress book quality` for the whole report.", file=sys.stderr)
 
 
 def _package(loaded: LoadedProject, args: argparse.Namespace) -> int:
+    from .production.quality import checked_package
     from .publishing import evaluate_readiness
-    from .publishing.package import PackageError, assemble_package, write_package
+    from .publishing.package import PackageError, write_package
 
     source = loaded.source_path.parent
     output = _directory(loaded, args.output)
     report = evaluate_readiness(loaded.project, source, output)
     try:
-        package = assemble_package(report)
+        package = checked_package(report, loaded.source_path)
         written = write_package(package, output, source, archive=args.zip)
     except PackageError as error:
         if args.json:
@@ -211,13 +231,19 @@ def _package(loaded: LoadedProject, args: argparse.Namespace) -> int:
                         "blocking": [
                             f.to_dict() for f in report.findings if f.severity.value == "error"
                         ],
+                        "pages": list(error.problems),
                     }
                 )
             )
-        print(f"No package was written: {error}", file=sys.stderr)
+        written_part = error.code == "archive_not_written"
+        print(f"{'' if written_part else 'No package was written: '}{error}", file=sys.stderr)
         for finding in report.findings:
             if finding.severity.value == "error":
                 print(_show(finding), file=sys.stderr)
+        for problem in error.problems:
+            print(f"  {problem}", file=sys.stderr)
+        if error.problems:
+            print("Run `puzzlepress book quality` for the whole report.", file=sys.stderr)
         return 1
     warnings = [f for f in report.findings if f.severity.value == "warning"]
     if args.json:

@@ -12,6 +12,10 @@ from ..inventory import Inventory
 from ..models import Project
 from .model import Basis, Category, Priority, Recommendation
 
+# From this share of a book's words on, a reader of the series notices the repetition.
+SHARED_VOCABULARY = 0.1
+NAMED_WORDS = 12
+
 
 @dataclass(frozen=True)
 class OtherBook:
@@ -66,6 +70,46 @@ def _duplicate_recommendations(
     return found
 
 
+def _shared_vocabulary(report: DuplicateReport) -> list[Recommendation]:
+    reused, words = report.repeated_words, len(report.words)
+    if not reused or reused < SHARED_VOCABULARY * words:
+        return []
+    evidence = "; ".join(
+        f"{book.source} ({len(book.words)}): {', '.join(book.words[:NAMED_WORDS])}"
+        + (", ..." if len(book.words) > NAMED_WORDS else "")
+        for book in report.used_before
+        if book.words
+    )
+    return [
+        Recommendation(
+            "words_used_before",
+            Priority.LOW,
+            Category.SERIES,
+            Basis.MEASURED,
+            f"{reused} of {words} words {'is' if reused == 1 else 'are'} also in an earlier book",
+            evidence,
+            "Give the word lists new words where readers are likely to own both books; "
+            "`puzzle compare` lists every shared word.",
+            "edit",
+        )
+    ]
+
+
+def _margins(project: Project) -> str:
+    margins = project.printing.margins if project.printing else None
+    if margins is None:
+        return "the profile's own"
+    return ", ".join(f"{side} {value:g} in" for side, value in margins.to_dict().items())
+
+
+def _running_heads(project: Project) -> str:
+    heads = project.composition.running_heads if project.composition else None
+    if heads is None:
+        return "none"
+    left, right = (side.value.replace("_", " ") for side in (heads.left, heads.right))
+    return f"{left} on the left, {right} on the right"
+
+
 def _settings(project: Project) -> dict[str, str]:
     composition = project.composition
     style = project.interior
@@ -74,8 +118,10 @@ def _settings(project: Project) -> dict[str, str]:
         "imprint": project.book.imprint or "(none)",
         "language": project.book.language,
         "print profile": (project.printing.profile if project.printing else None) or "default",
+        "page margins": _margins(project),
         "solutions per page": str(composition.solutions.per_page) if composition else "-",
         "puzzle layout": composition.puzzle_layout.value if composition else "-",
+        "running heads": _running_heads(project),
         "interior style": "none"
         if style is None
         else f"preset {style.preset.value}"
@@ -130,6 +176,7 @@ def series_recommendations(
             )
         report = compare_inventories(inventory, previous)
         found += _duplicate_recommendations(report, pages)
+        found += _shared_vocabulary(report)
         if not report.coverage_complete:
             unassessed.append("Some puzzles could not be inventoried; repeat coverage incomplete.")
     found += _consistency(project, others)

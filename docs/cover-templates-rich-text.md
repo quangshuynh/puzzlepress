@@ -22,8 +22,13 @@ the book's identity.
 | `design.elements[]` | Version 3 elements. A photo element takes a `slot` from 1 to 4 instead of an image, and any element can take `requires_slot` so it is drawn only when that slot has a photograph. |
 | `fonts` | Imported fonts the design uses, each pinned by path and SHA-256. |
 
-Element coordinates are authored for an 8.5 x 11 in trim and scaled by the trim
-ratio. `"width": "spine"` resolves to the spine width computed from the current
+Element coordinates are authored for an 8.5 x 11 in trim. On another size the bleed and
+the 0.5 in margin keep their size, what lies between them scales, and type is set
+smaller with a smaller page, down to 9 pt (`type.scale` for the book's own words).
+Saving a cover from another size keeps its design for 8.5 x 11 in the same way, so
+applying it to that size again gives the same cover, unless its type was set under 9 pt or
+larger than a template may hold. A shape on the whole wrap scales with the page width, so
+check where it ends on another size; on the spine it keeps its size. `"width": "spine"` resolves to the spine width computed from the current
 interior build. Text in elements may use two kinds of variable:
 
 | Variable | Kind | Value |

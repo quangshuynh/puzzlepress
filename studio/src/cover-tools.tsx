@@ -5,7 +5,7 @@ import { AssetsPanel } from './assets';
 import { TemplatesTab } from './cover-templates';
 import { plainOf } from './rich-text-model';
 import { LayersTab, PresetsSection, RegionPicker, ShapesTab } from './cover-elements';
-import { FieldErrors, matchIssues, type Source } from './editor-fields';
+import { FieldErrors, matchIssues, Slider, type Source } from './editor-fields';
 import type {
   AssetListing,
   AssetUse,
@@ -701,6 +701,12 @@ function DesignTab({
   const setType = (next: Partial<CoverConfig['type']>) =>
     update({ ...cover, type: { ...cover.type, ...next } });
   const regions = cover.version >= 3;
+  const size = Number(((cover.type.scale ?? 1) * 100).toFixed(1));
+  const setSize = (percent: number) => {
+    const type: CoverConfig['type'] = { ...cover.type, scale: percent / 100 };
+    if (percent === 100) delete type.scale;
+    update({ ...cover, type });
+  };
   return (
     <div className="tool-section">
       {regions ? (
@@ -742,6 +748,18 @@ function DesignTab({
           ['minimal', 'Minimal'],
         ]}
         onChange={(style) => setType({ style })}
+      />
+      <Slider
+        id="cover-type-scale"
+        label="Type size"
+        value={size}
+        min={50}
+        max={Math.max(150, size)}
+        step={5}
+        display={`${size}% of the preset`}
+        path="cover.type.scale"
+        issues={issues}
+        onChange={setSize}
       />
       <Segmented
         legend="Title position"

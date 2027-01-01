@@ -12,14 +12,22 @@ from .batch import BatchReport
 from .creation_cli import add_new_action, run_new
 from .engines.kind import EngineKind
 from .engines.registry import engine_for
+from .print_cli import PROFILE_HELP, add_profiles_action, run_profiles
 from .production_cli import add_book_actions, run_produce
 from .project import load_project
 from .publication import (
     ARTWORK_BLANK_REASON,
     REVERSE_BLANK_REASON,
+    SPREAD_BLANK_REASON,
     PageKind,
     PlanPage,
     PublicationPlan,
+)
+from .quality_cli import (
+    add_quality_action,
+    add_reproduce_option,
+    print_problems,
+    run_quality,
 )
 
 if TYPE_CHECKING:
@@ -40,11 +48,15 @@ def add_book_command(commands: "argparse._SubParsersAction[argparse.ArgumentPars
     build.add_argument(
         "--output", metavar="DIR", help="Output directory (default: the project's output.directory)"
     )
-    build.add_argument(
-        "--profile",
-        help="Print profile: paperback-8.5x11 (white paper, default) or paperback-8.5x11-cream",
-    )
+    build.add_argument("--profile", help=PROFILE_HELP)
     build.add_argument("--json", action="store_true", help="Print a structured build result")
+    checking = build.add_mutually_exclusive_group()
+    checking.add_argument(
+        "--no-report",
+        action="store_true",
+        help="Skip the page-by-page check and its quality report",
+    )
+    add_reproduce_option(checking)
     preflight = actions.add_parser(
         "preflight", help="Inspect a built interior: structural validity and KDP readiness"
     )
@@ -58,9 +70,16 @@ def add_book_command(commands: "argparse._SubParsersAction[argparse.ArgumentPars
     preflight.add_argument(
         "--no-write", action="store_true", help="Do not write preflight.json beside the interior"
     )
+    add_quality_action(actions)
+    add_profiles_action(actions)
 
 
 def describe(page: PlanPage, plan: PublicationPlan) -> str:
+    head = f" | head: {page.running_head}" if page.running_head else ""
+    return _entry(page, plan) + head
+
+
+def _entry(page: PlanPage, plan: PublicationPlan) -> str:
     def label(index: int | None) -> str:
         return plan.pages[index - 1].number.label if index else "?"
 
@@ -74,6 +93,8 @@ def describe(page: PlanPage, plan: PublicationPlan) -> str:
             return "Blank: coloring page starts on recto"
         if page.blank_reason == "divider_recto_start":
             return f"Blank: {'section' if coloring else 'theme'} divider starts on recto"
+        if page.blank_reason == SPREAD_BLANK_REASON:
+            return "Blank: puzzle spread starts on verso"
         before = page.blank_before.value.replace("_", " ") if page.blank_before else "?"
         return f"Blank: {before} start on recto"
     if page.artwork is not None:
@@ -83,6 +104,8 @@ def describe(page: PlanPage, plan: PublicationPlan) -> str:
         return f"{'Section' if coloring else 'Theme'} divider: {page.divider.title}"
     if page.puzzle is not None:
         ref = page.puzzle
+        if page.kind is PageKind.PUZZLE_WORDS:
+            return f"Word list for puzzle {ref.ordinal}: {ref.title} [{ref.id}]"
         where = f"; solution p. {label(page.solution_page)}" if page.solution_page else ""
         return f"Puzzle {ref.ordinal}: {ref.title} [{ref.id}]{where}"
     if page.solutions:
@@ -93,7 +116,10 @@ def describe(page: PlanPage, plan: PublicationPlan) -> str:
         return f"Solutions for puzzle {listed}{heading}"
     name = page.kind.value.replace("_", " ").capitalize()
     title = page.matter.title if page.matter else None
-    return f"{name}: {title}" if title else name
+    text = f"{name}: {title}" if title else name
+    if page.contents:
+        text += f" | lists: {', '.join(f'{p.title} (p. {label(p.page)})' for p in page.contents)}"
+    return text
 
 
 def run_book_command(args: argparse.Namespace) -> int:
@@ -101,12 +127,16 @@ def run_book_command(args: argparse.Namespace) -> int:
         return run_build_command(args)
     if args.book_command == "preflight":
         return run_preflight_command(args)
+    if args.book_command == "quality":
+        return run_quality(args)
     if args.book_command == "produce":
         return run_produce(args)
     if args.book_command == "new":
         return run_new(args)
     if args.book_command == "audit":
         return run_audit(args)
+    if args.book_command == "profiles":
+        return run_profiles(args)
     loaded = load_project(args.project)
     project = loaded.project
     engine = engine_for(project)
@@ -186,28 +216,13 @@ def _print_coloring_plan(plan: PublicationPlan) -> None:
 
 def run_build_command(args: argparse.Namespace) -> int:
     # Imported here so read-only commands never load the PDF toolchain.
-    from .interior import (
-        DEFAULT_PROFILE,
-        InteriorError,
-        LayoutIssue,
-        build_interior,
-        print_profile,
-        write_interior,
-    )
-    from .print_config import ProfileConflict, chosen_profile
+    from .interior import InteriorError, build_interior, write_interior
+    from .interior.spec import requested_spec, to_inches
+    from .production.quality import check_interior, write_report
 
     loaded = load_project(args.project)
     try:
-        try:
-            chosen = chosen_profile(loaded.project.printing, args.profile)
-        except ProfileConflict as conflict:
-            raise InteriorError(
-                "print_spec",
-                (LayoutIssue("profile_conflict", str(conflict), region="print.profile"),),
-            ) from conflict
-        spec = print_profile(chosen or DEFAULT_PROFILE)
-        if isinstance(spec, LayoutIssue):
-            raise InteriorError("print_spec", (spec,))
+        spec = requested_spec(loaded.project.printing, args.profile)
         build = build_interior(loaded.project, spec, loaded.source_path.parent)
         output = Path(args.output) if args.output else loaded.output_directory
         written = write_interior(build, output, loaded.source_path.parent)
@@ -227,17 +242,43 @@ def run_build_command(args: argparse.Namespace) -> int:
             )
         print(f"Interior build failed at {error.stage}; no interior was written.", file=sys.stderr)
         for issue in error.issues:
-            print(f"  {_describe_issue(issue)}", file=sys.stderr)
+            print(f"  {describe_issue(issue)}", file=sys.stderr)
         return 1
     manifest = build.manifest
+    report = None
+    page: Path | None = None
+    if args.no_report:
+        if (Path(output) / "quality-report.json").is_file():
+            print("The quality report beside it describes an earlier build.", file=sys.stderr)
+    else:
+        identity = str(manifest["interior_identity"])
+        report = check_interior(
+            loaded.project, loaded.source_path, build.pdf, spec, identity, args.reproduce
+        )
+        try:
+            page = write_report(report, output, loaded.source_path.parent)
+        except InteriorError as error:
+            print(
+                f"The interior was written, its quality report was not: {error.issues[0].message}",
+                file=sys.stderr,
+            )
     if args.json:
+        result: dict[str, object] = {
+            "success": True,
+            "output": {"pdf": str(written.pdf), "manifest": str(written.manifest)},
+            "manifest": manifest,
+        }
+        if report is not None:
+            result["quality"] = {
+                "verdict": report.verdict.value,
+                "complete": report.complete,
+                "errors": report.errors,
+                "warnings": report.warnings,
+                "report": str(page) if page else None,
+            }
         print(
             json.dumps(
-                {
-                    "success": True,
-                    "output": {"pdf": str(written.pdf), "manifest": str(written.manifest)},
-                    "manifest": manifest,
-                },
+                result,
                 ensure_ascii=True,
                 sort_keys=True,
                 indent=2,
@@ -248,16 +289,35 @@ def run_build_command(args: argparse.Namespace) -> int:
         print(f"Interior: {written.pdf}")
         print(f"Manifest: {written.manifest}")
         print(
-            f"Pages: {manifest['page_count']} | trim {trim.name} in, no bleed | "
+            f"Pages: {manifest['page_count']} | trim {trim.name} in, "
+            f"{'full bleed' if spec.bleed else 'no bleed'} | "
             f"{spec.ink.value} ink on {spec.paper.value} paper | "
             f"profile {spec.profile_id} v{spec.profile_version}"
         )
+        if loaded.project.printing is not None and loaded.project.printing.margins is not None:
+            m = spec.margins
+            sides = (f"{to_inches(side):g}" for side in (m.inside, m.outside, m.top, m.bottom))
+            print(f"Page margins {' / '.join(sides)} in (inside / outside / top / bottom)")
         print(f"Interior identity: {manifest['interior_identity']}")
         print(f"PDF SHA-256: {hashlib.sha256(build.pdf).hexdigest()}")
         print("Layout validated; PDF reopened and structurally verified.")
+        if report is not None:
+            from .qa.report import headline
+
+            print(f"Quality: {headline(report.errors, report.warnings)}")
+            if page is not None:
+                print(f"Quality report: {page}")
     for warning in build.layout.warnings:
-        print(f"Warning: {_describe_issue(warning)}", file=sys.stderr)
-    return 0
+        print(f"Warning: {describe_issue(warning)}", file=sys.stderr)
+    if report is not None and report.errors:
+        print("The interior was written, but the check found errors in it:", file=sys.stderr)
+        print_problems(report)
+        return 1
+    if report is not None and args.reproduce and not report.complete:
+        print("The book could not be built a second time, so nobody compared:", file=sys.stderr)
+        print(f"  {report.check('reproducible').summary}", file=sys.stderr)
+        return 1
+    return 1 if report is not None and page is None else 0
 
 
 def run_preflight_command(args: argparse.Namespace) -> int:
@@ -275,7 +335,7 @@ def run_preflight_command(args: argparse.Namespace) -> int:
         )
     except InteriorError as error:
         for issue in error.issues:
-            print(f"Preflight failed: {_describe_issue(issue)}", file=sys.stderr)
+            print(f"Preflight failed: {describe_issue(issue)}", file=sys.stderr)
         return 1
     result = preflight_interior(
         loaded.project,
@@ -339,7 +399,7 @@ def run_preflight_command(args: argparse.Namespace) -> int:
     return 0 if report.kdp_ready and not write_failed else 1
 
 
-def _describe_issue(issue: "LayoutIssue") -> str:
+def describe_issue(issue: "LayoutIssue") -> str:
     where = [
         f"page {issue.page}" if issue.page is not None else None,
         f"pdf page {issue.physical_page}" if issue.physical_page is not None else None,
@@ -348,5 +408,6 @@ def _describe_issue(issue: "LayoutIssue") -> str:
         issue.region,
     ]
     context = ", ".join(part for part in where if part)
-    measured = f" (actual {issue.actual}; required {issue.required})" if issue.actual else ""
+    required = f"; required {issue.required}" if issue.required else ""
+    measured = f" (actual {issue.actual}{required})" if issue.actual else ""
     return f"[{issue.code}] {issue.message}{measured}" + (f" [{context}]" if context else "")

@@ -276,7 +276,9 @@ def test_tampered_divider_plans_fail_verification():
 def test_divider_schema_and_theme_rules():
     with pytest.raises(ProjectError) as error:
         book(dividers={"themes": []}, puzzles=6, themes=("A", "B", "A", "B", "C", "C"))
-    assert "themes_not_contiguous" in {i.code for i in error.value.issues}
+    (issue,) = error.value.issues
+    assert (issue.path, issue.code) == ("composition.puzzles.dividers", "themes_not_contiguous")
+    assert "'A' comes back at puzzle 3, the first of 2 such places." in issue.message
     with pytest.raises(ProjectError) as error:
         book(dividers={"themes": [{"theme": "Nope"}]}, puzzles=6)
     assert "unknown_theme" in {i.code for i in error.value.issues}

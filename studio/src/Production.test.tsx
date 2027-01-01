@@ -246,6 +246,82 @@ test('the overview keeps rule kinds apart and never shows an approval it did not
   expect(screen.getByText('Build the interior before recording a proof.')).toBeVisible();
 });
 
+// ------------------------------------------------------------------ proof records
+
+const artifacts = {
+  interior: 'pp1-interior-sha256-' + '1'.repeat(64),
+  interior_pdf: '2'.repeat(64),
+  cover: null,
+  cover_pdf: null,
+};
+const proved: ProductionStatus = {
+  ...status,
+  proofs: {
+    revision: 'sha256-proofs',
+    artifacts,
+    proofs: ['proof-3', 'spine-check'].map((id) => ({
+      record: { id, kind: 'physical_proof', status: 'reviewed', decision: 'approved', artifacts },
+      current: true,
+    })),
+  } as ProductionStatus['proofs'],
+};
+
+function overview(shown: ProductionStatus) {
+  const sent: { url: string; body?: Record<string, unknown> }[] = [];
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
+    sent.push({
+      url: String(url),
+      body: options?.body ? JSON.parse(String(options.body)) : undefined,
+    });
+    return new Response(JSON.stringify(String(url).endsWith('/reviews') ? reviews : shown));
+  });
+  render(<ProductionOverview projectKey="book" revision="sha256-1" dirty={false} />);
+  return sent;
+}
+
+test('a new proof never replaces one that is already recorded', async () => {
+  const sent = overview(proved); // Two records are left, one of them the third.
+  await userEvent.click(await screen.findByRole('button', { name: 'Record proof' }));
+  const { body } = sent.find((call) => call.url.endsWith('/proofs/record'))!;
+  expect(body!.record).toMatchObject({ id: 'proof-4' });
+  expect(body!.revision).toBe('sha256-proofs');
+});
+
+test('a proof record is removed only after a confirmation', async () => {
+  const sent = overview(proved);
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  const remove = await screen.findByRole('button', { name: 'Remove spine-check' });
+  await userEvent.click(remove);
+  expect(confirm).toHaveBeenCalledOnce();
+  expect(sent.some((call) => call.url.endsWith('/proofs/remove'))).toBe(false);
+  confirm.mockReturnValue(true);
+  await userEvent.click(remove);
+  const { body } = sent.find((call) => call.url.endsWith('/proofs/remove'))!;
+  expect(body).toEqual({ revision: 'sha256-proofs', id: 'spine-check' });
+  expect(await screen.findByText('Removed spine-check.')).toBeVisible();
+});
+
+test('the rule that every puzzle needs a review is set where its effect shows', async () => {
+  const review: ProductionStatus['items'][number] = {
+    ...status.items[1]!,
+    code: 'human_review',
+    title: 'Human content review',
+    area: 'puzzles',
+    detail: '0 of 4 reviewed.',
+  };
+  const sent = overview({ ...status, items: [review] });
+  await userEvent.click(await screen.findByText('0 of 4 reviewed.'));
+  const rule = screen.getByRole('checkbox', { name: /every puzzle is reviewed/ });
+  expect(rule).not.toBeChecked();
+  await userEvent.click(rule);
+  await vi.waitFor(() =>
+    expect(sent.find((call) => call.url.endsWith('/reviews/policy'))?.body).toEqual({
+      revision: null,
+      require_all: true,
+    }),
+  );
+});
+
 // ------------------------------------------------------------------ review
 
 const reviews: ReviewStatusResponse = {
@@ -287,6 +363,8 @@ test('a review records the saved content identity Python reported', async () => 
       projectKey="book"
       review={reviews.report.puzzles[0]}
       data={reviews}
+      error=""
+      onRetry={vi.fn()}
       onSaved={saved}
       unsaved={false}
     />,
@@ -309,6 +387,8 @@ test('unsaved puzzle edits cannot be marked reviewed', () => {
       projectKey="book"
       review={reviews.report.puzzles[0]}
       data={reviews}
+      error=""
+      onRetry={vi.fn()}
       onSaved={vi.fn()}
       unsaved
     />,

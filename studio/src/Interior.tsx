@@ -45,11 +45,13 @@ const VIEWS: [string, string, SampleRole[]][] = [
   ['answers', 'Answer page', ['answers']],
   ['answers_last', 'Last answer page', ['answers_last']],
   ['divider', 'Divider', ['divider']],
+  ['contents', 'Contents', ['contents']],
   ['instructions', 'Instructions', ['instructions']],
   ['title', 'Title page', ['title']],
 ];
 const LABELS: Record<string, string> = {
   title_page: 'title page',
+  contents: 'contents',
   puzzle_words: 'word list',
   puzzle: 'puzzle',
   solutions: 'answers',
@@ -60,6 +62,15 @@ const LABELS: Record<string, string> = {
 function initialTab(): Tab {
   const hash = window.location.hash.replace('#', '');
   return (TABS.find(([key]) => key === hash)?.[0] as Tab | undefined) ?? 'page';
+}
+
+/** The tab that holds the setting a problem names. */
+function tabOf(path: string): Tab {
+  if (/^(composition\.solutions|interior\.solution_pages)/.test(path)) return 'answers';
+  if (/^(composition\.puzzles\.dividers|interior\.(dividers|title_page))/.test(path))
+    return 'title';
+  if (/^(composition\.puzzles|interior\.(layout|puzzle_pages))/.test(path)) return 'page';
+  return 'theme';
 }
 
 export function Interior({ d }: { d: Draft }) {
@@ -77,6 +88,9 @@ export function Interior({ d }: { d: Draft }) {
   const latest = useRef(d.draft);
   latest.current = d.draft;
   const signature = JSON.stringify([style, composition, d.draft.word_search, d.draft.book]);
+  useEffect(() => {
+    if (d.shown) setTab(tabOf(d.shown.path));
+  }, [d.shown]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -292,8 +306,8 @@ export function Interior({ d }: { d: Draft }) {
                     <img
                       src={`${base}/draft/interior/pages/${page.index}?size=page&pdf=${preview.pdf_sha256}`}
                       alt={`Draft ${LABELS[page.kind] ?? page.kind.replace('_', ' ')}, page ${page.physical_page}`}
-                      width={612}
-                      height={792}
+                      width={preview.trim?.width}
+                      height={preview.trim?.height}
                     />
                     <figcaption className="small muted">
                       {LABELS[page.kind] ?? page.kind} · page {page.physical_page}

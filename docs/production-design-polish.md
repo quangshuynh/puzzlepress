@@ -212,7 +212,10 @@ layouts:
 - `framed`: a ruled frame.
 - `photo_feature`: a grayscale photograph above the title.
 
-Panels and frames stay inside the live area. Nothing prints to the trimmed edge.
+Panels and frames stay inside the live area. Nothing prints to the trimmed edge. On every
+[page size](print-interior.md#page-sizes) a tinted block or band grows with a title of
+several lines, and the text of framed dividers narrows where their frame would run through
+it, on all dividers of the book alike.
 
 Photographs used by `photo_feature` and by divider `photos`:
 
@@ -299,20 +302,28 @@ review_version: 1
 policy: {require_all: false}
 puzzles:
   - {puzzle: harbour-1, status: reviewed, content: pp1-puzzle-review-sha256-…,
-     note: Checked spellings., reviewer: Your name, reviewed_on: 2026-10-15}
+     grid: sha256-…, note: Checked spellings., reviewer: Your name,
+     reviewed_on: 2026-10-15}
 ```
 
 - **Identity.** `pp1-puzzle-review-sha256-` is computed over canonical JSON of:
   the book ID, puzzle ID, title, theme, difficulty profile (grid size and
   directions), and the ordered words (ID and display text). It excludes seeds,
   publication order and other puzzles.
+- **Grid.** `grid` is the SHA-256 of the letters that were judged, one row per
+  line. Records without it, from before it was stored, cover
+  the first variant drawn by generation 1, the only grid there was then. A puzzle that has
+  no grid can be sent back, not approved.
 - **States.** A puzzle is `not_reviewed`, `reviewed`, `needs_changes` or
-  `stale`. A review goes stale when the content changes; restoring the content
-  restores it. Reviews for puzzles that no longer exist are listed as orphaned.
+  `stale`. A review goes stale when the content changes, or when a new seed,
+  variant or generation version draws another grid; `changed` says which.
+  Restoring both restores it. Reviews for puzzles that no longer exist are listed
+  as orphaned.
 - **What it is not.** A review is never inferred from quality checks, never
   defaulted and never dated by PuzzlePress. The reviewer and date are words the
   author types.
-- **Policy.** `require_all` is an internal workflow gate, not a KDP rule.
+- **Policy.** `require_all` is an internal workflow gate, not a KDP rule. Publishing sets
+  it under **Human content review**; it never stops an export.
 
 ## Publishing readiness and human proofing
 

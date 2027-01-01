@@ -11,7 +11,7 @@ import {
   round,
   setLayer,
 } from './cover-model';
-import { FieldErrors, matchIssues, type Source } from './editor-fields';
+import { FieldErrors, matchIssues, NumberField, Slider, type Source } from './editor-fields';
 import { measureText } from './Print';
 import type {
   BuildDiagnostic,
@@ -54,59 +54,6 @@ const BOOK_FIELD: Record<string, keyof Source['book']> = {
   author: 'author',
   imprint: 'imprint',
 };
-
-export function NumberField({
-  id,
-  label,
-  value,
-  placeholder,
-  min,
-  max,
-  step,
-  unit,
-  onChange,
-  issues,
-  path,
-}: {
-  id: string;
-  label: string;
-  value: number | undefined;
-  placeholder?: string;
-  min: number;
-  max: number;
-  step: number;
-  unit?: string;
-  onChange: (value: number | undefined) => void;
-  issues: Issue[];
-  path: string;
-}) {
-  const matching = matchIssues(issues, path);
-  return (
-    <div className="editor-field number-field">
-      <label htmlFor={id}>{label}</label>
-      <div>
-        <input
-          id={id}
-          type="number"
-          inputMode="decimal"
-          min={min}
-          max={max}
-          step={step}
-          value={value ?? ''}
-          placeholder={placeholder}
-          aria-invalid={matching.length ? true : undefined}
-          aria-describedby={matching.length ? `${path}-issues` : undefined}
-          onChange={(event) => {
-            const text = event.target.value;
-            onChange(text === '' ? undefined : Number(text));
-          }}
-        />
-        {unit && <span className="unit">{unit}</span>}
-      </div>
-      <FieldErrors id={path} issues={matching} />
-    </div>
-  );
-}
 
 export function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -467,55 +414,6 @@ export function LayerInspector({
           </button>
         )}
       </div>
-    </div>
-  );
-}
-
-export function Slider({
-  id,
-  label,
-  value,
-  min,
-  max,
-  step,
-  display,
-  onChange,
-  issues,
-  path,
-}: {
-  id: string;
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  display: string;
-  onChange: (value: number) => void;
-  issues: Issue[];
-  path: string;
-}) {
-  const matching = matchIssues(issues, path);
-  return (
-    <div className="editor-field cover-slider">
-      <div className="cover-slider-label">
-        <label htmlFor={id}>{label}</label>
-        <output htmlFor={id} aria-hidden="true">
-          {display}
-        </output>
-      </div>
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={step}
-        value={value}
-        aria-valuetext={display}
-        aria-invalid={matching.length ? true : undefined}
-        aria-describedby={matching.length ? `${path}-issues` : undefined}
-        onChange={(e) => onChange(round(Number(e.target.value)))}
-      />
-      <FieldErrors id={path} issues={matching} />
     </div>
   );
 }

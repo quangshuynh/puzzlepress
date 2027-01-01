@@ -12,6 +12,9 @@ from .design import CLASSIC, InteriorDesign
 from .issues import LayoutIssue
 from .spec import PrintSpecification
 
+# Containment tolerance in points (far below any visible distance).
+EPSILON = 0.01
+
 
 @dataclass(frozen=True)
 class Box:

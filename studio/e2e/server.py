@@ -55,6 +55,15 @@ with tempfile.TemporaryDirectory(prefix="puzzlepress-browser-") as directory:
         ),
         encoding="utf-8",
     )
+    # Another grid for one puzzle, and for every puzzle without an approval.
+    target = books / "redraw-demo"
+    target.mkdir()
+    (target / "book.yaml").write_text(
+        (ROOT / "books/garden-demo/book.yaml")
+        .read_text(encoding="utf-8")
+        .replace("Garden Word Searches", "Redraw Acceptance Book"),
+        encoding="utf-8",
+    )
     target = books / "composer-demo"
     target.mkdir()
     shutil.copyfile(ROOT / "books/composition-demo/book.yaml", target / "book.yaml")
@@ -64,6 +73,12 @@ with tempfile.TemporaryDirectory(prefix="puzzlepress-browser-") as directory:
     source = (ROOT / "books/composition-demo/book.yaml").read_text(encoding="utf-8")
     (target / "book.yaml").write_text(
         source.replace("../../build/composition-demo", "../../build/print-demo"), encoding="utf-8"
+    )
+    # Build history: builds, edits and rebuilds of one book.
+    target = books / "history-demo"
+    target.mkdir()
+    (target / "book.yaml").write_text(
+        source.replace("../../build/composition-demo", "../../build/history-demo"), encoding="utf-8"
     )
     # Cover Studio: the cover demo with its photograph, and a book without a cover.
     shutil.copytree(ROOT / "books/cover-demo", books / "cover-demo")
@@ -192,7 +207,7 @@ with tempfile.TemporaryDirectory(prefix="puzzlepress-browser-") as directory:
     def worker_command(job: Path) -> list[str]:
         if jobs.read_spec(job).key == "coloring-produce-slow":
             harness = ROOT / "tests" / "worker_harness.py"
-            return [sys.executable, str(harness), "--slow", "duplicates", "60", str(job)]
+            return [sys.executable, str(harness), "--slow", "duplicates", "30", str(job)]
         return [sys.executable, "-m", "puzzlepress.production.worker", str(job)]
 
     producing.worker_command = worker_command

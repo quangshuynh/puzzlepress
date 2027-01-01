@@ -47,9 +47,9 @@ test('fill a page to the bleed, see the crop, build and inspect trim and bleed',
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   await page.goto('/books/coloring-bleed/settings');
-  await expect(
-    page.getByRole('radio', { name: /8\.5 × 11 in, white paper, full bleed/ }),
-  ).toBeChecked();
+  await expect(page.getByRole('combobox', { name: 'Page size' })).toHaveValue('612x792');
+  await expect(page.getByRole('radio', { name: 'White' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: /Full bleed/ })).toBeChecked();
   for (const width of [1440, 768, 390]) {
     await page.setViewportSize({ width, height: 900 });
     expect(

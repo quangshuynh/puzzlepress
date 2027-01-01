@@ -7,7 +7,6 @@ the asset library can restore.
 """
 
 import argparse
-import io
 import json
 import os
 import sys
@@ -143,16 +142,7 @@ def _report_errors(errors: tuple[ArtworkError, ...]) -> int:
     return 1
 
 
-def _tolerant_terminal() -> None:
-    """Artwork titles keep Unicode; a console that cannot show a character gets an
-    escape instead of a crash after the work is done. JSON output is ASCII anyway."""
-    for stream in (sys.stdout, sys.stderr):
-        if isinstance(stream, io.TextIOWrapper):
-            stream.reconfigure(errors="backslashreplace")
-
-
 def run_coloring_command(args: argparse.Namespace) -> int:
-    _tolerant_terminal()
     command = args.coloring_command
     if command == "import":
         return _import(args)

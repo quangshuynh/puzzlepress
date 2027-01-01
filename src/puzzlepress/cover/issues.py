@@ -16,6 +16,12 @@ class CoverError(Exception):
         super().__init__("; ".join(f"{issue.code}: {issue.message}" for issue in issues))
 
 
+NO_COVER = (
+    "This project has no cover section. Design one on Studio's Cover page, or add `cover` "
+    "to book.yaml."
+)
+
+
 def cover_error(
     stage: str,
     code: str,

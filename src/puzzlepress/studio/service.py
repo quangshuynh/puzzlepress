@@ -8,10 +8,10 @@ from contextlib import contextmanager
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from threading import Lock
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from puzzlepress import __version__
-from puzzlepress.batch import generate_batch
+from puzzlepress.batch import PuzzleResult, generate_batch
 from puzzlepress.engines.kind import LABELS
 from puzzlepress.engines.registry import engine_for
 from puzzlepress.errors import ProjectError, ValidationIssue
@@ -21,12 +21,44 @@ from puzzlepress.project import resolve_output_directory
 from puzzlepress.wordsearch import verify_word_search
 from puzzlepress.yaml_io import parse_project
 
+if TYPE_CHECKING:
+    from puzzlepress.interior.spec import PrintSpecification
+
 
 class StudioError(Exception):
     def __init__(self, status: int, code: str, message: str) -> None:
         self.status = status
         self.code = code
         super().__init__(message)
+
+
+def print_choice(spec: "PrintSpecification") -> dict[str, object]:
+    """A print profile as Studio lists it wherever an author chooses size and paper.
+
+    `margins` are the profile's own and `least_margins` KDP's smallest, in inches. KDP's
+    inside margin grows with the page count; the smallest is for up to 150 pages.
+    """
+    from puzzlepress.interior.spec import KDP, to_inches
+
+    own = spec.margins
+    edge = KDP.min_outside_margin_with_bleed if spec.bleed else KDP.min_outside_margin
+    return {
+        "id": spec.profile_id,
+        "description": spec.description,
+        "paper": spec.paper.value,
+        "trim": {"width": spec.trim.width, "height": spec.trim.height},
+        "bleed": spec.bleed,
+        "margins": _sides(*map(to_inches, (own.inside, own.outside, own.top, own.bottom))),
+        "least_margins": _sides(to_inches(KDP.gutter_table[0][1]), *[to_inches(edge)] * 3),
+        "pages": {
+            "min": KDP.min_pages,
+            "max": KDP.max_pages_for(spec.trim.name, spec.paper),
+        },
+    }
+
+
+def _sides(inside: float, outside: float, top: float, bottom: float) -> dict[str, float]:
+    return {"inside": inside, "outside": outside, "top": top, "bottom": bottom}
 
 
 def issue_dicts(error: ProjectError) -> list[dict[str, object]]:
@@ -227,26 +259,32 @@ class StudioService:
             if project.word_search is None:
                 raise StudioError(422, "no_puzzles", "This project has no word-search definitions.")
             report = generate_batch(project)
-            verification: dict[str, object] = {}
-            for result in report.puzzles:
-                if result.puzzle is None:
-                    verification[result.id] = None
-                else:
-                    checked = verify_word_search(result.puzzle)
-                    verification[result.id] = {"valid": checked.valid, **asdict(checked)}
             # Keep the CLI report intact; add independently verified web presentation data.
             return {
                 "report": report.to_dict(),
-                "verification": verification,
+                "verification": {result.id: verified(result) for result in report.puzzles},
                 "solution_cells": {
-                    result.id: {
-                        placement.target_id: [asdict(cell) for cell in placement.coordinates]
-                        for placement in result.puzzle.solution.placements
-                    }
-                    for result in report.puzzles
-                    if result.puzzle
+                    result.id: solution_cells(result) for result in report.puzzles if result.puzzle
                 },
             }
+
+
+def verified(result: PuzzleResult) -> dict[str, object] | None:
+    """What the independent verifier says about a generated puzzle; None without a grid."""
+    if result.puzzle is None:
+        return None
+    checked = verify_word_search(result.puzzle)
+    return {"valid": checked.valid, **asdict(checked)}
+
+
+def solution_cells(result: PuzzleResult) -> dict[str, object]:
+    """The cells of every listed word, by word ID."""
+    if result.puzzle is None:
+        return {}
+    return {
+        placement.target_id: [asdict(cell) for cell in placement.coordinates]
+        for placement in result.puzzle.solution.placements
+    }
 
 
 def coloring_page_geometry(project: Project, page_count: int = 0) -> dict[str, object]:
@@ -256,16 +294,14 @@ def coloring_page_geometry(project: Project, page_count: int = 0) -> dict[str, o
     its page previews. Without bleed the media box is the trim. Python's layout
     geometry; the browser only draws it."""
     from puzzlepress.coloring_config import Border
-    from puzzlepress.interior import DEFAULT_PROFILE, print_profile
     from puzzlepress.interior.coloring import art_box, fill_box
     from puzzlepress.interior.engine import FOLIO_BAND
     from puzzlepress.interior.geometry import page_frame
     from puzzlepress.interior.model import Box
-    from puzzlepress.interior.spec import KDP, PrintSpecification
+    from puzzlepress.interior.spec import KDP, book_spec
     from puzzlepress.preflight.rules import kdp_safe_area
 
-    spec = print_profile(project.printing.profile if project.printing else DEFAULT_PROFILE)
-    assert isinstance(spec, PrintSpecification)
+    spec = book_spec(project.printing)
     border = project.coloring.layout.border if project.coloring else Border.NONE
 
     def box(value: Box) -> dict[str, float]:
@@ -340,7 +376,6 @@ def coloring_placements(project: Project, content: object, plan: object) -> dict
     printed."""
     from puzzlepress.coloring.content import ColoringContent
     from puzzlepress.coloring_config import CENTRED, Border, Fit
-    from puzzlepress.interior import DEFAULT_PROFILE, print_profile
     from puzzlepress.interior.coloring import (
         art_box,
         fill_box,
@@ -350,15 +385,13 @@ def coloring_placements(project: Project, content: object, plan: object) -> dict
     from puzzlepress.interior.engine import FOLIO_BAND
     from puzzlepress.interior.geometry import page_frame
     from puzzlepress.interior.model import Box, ImageBlock, ImageEncoding
-    from puzzlepress.interior.spec import PrintSpecification
+    from puzzlepress.interior.spec import book_spec
     from puzzlepress.preflight.rules import kdp_safe_area
     from puzzlepress.publication import PageKind, PublicationPlan
 
     if not isinstance(content, ColoringContent) or not isinstance(plan, PublicationPlan):
         return {}
-    profile = project.printing.profile if project.printing else DEFAULT_PROFILE
-    spec = print_profile(profile)
-    assert isinstance(spec, PrintSpecification)
+    spec = book_spec(project.printing)
     book = project.coloring
     border = book.layout.border if book else Border.NONE
     placements = book.placements if book else {}

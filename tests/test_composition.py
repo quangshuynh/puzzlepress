@@ -337,6 +337,40 @@ def test_omitted_solutions_and_continuous_numbering(demo):
     assert [p.number.displayed for p in result.pages[:5]] == [True, True, True, False, True]
 
 
+def test_title_and_copyright_pages_can_count_without_printing_a_number(demo):
+    data = demo.to_dict()
+    data["composition"]["page_numbers"].update(show_front_matter=True, show_title_pages=False)
+    project = validate_project(data).require_project()
+    assert project.to_dict() == data  # Written back, and read again as the same choice.
+    result = plan(project)
+    assert [(p.kind.value, p.number.label, p.number.displayed) for p in result.pages[:5]] == [
+        ("title_page", "i", False),
+        ("copyright_page", "ii", False),
+        ("instructions", "iii", True),
+        ("blank", "iv", False),
+        ("puzzle", "1", True),
+    ]
+    numbered = replace(result.pages[0], number=replace(result.pages[0].number, displayed=True))
+    tampered = replace(result, pages=(numbered, *result.pages[1:]))
+    found = verify_publication_plan(tampered, project, generate_batch(project))
+    assert "display" in {issue.code for issue in found.issues}
+
+
+def test_books_that_do_not_say_keep_their_identity_and_their_numbers(demo):
+    data = demo.to_dict()
+    data["composition"]["page_numbers"].update(show_front_matter=True)
+    unsaid = validate_project(copy.deepcopy(data)).require_project()
+    data["composition"]["page_numbers"]["show_title_pages"] = True
+    said = validate_project(data).require_project()
+    assert build_identity(said) == build_identity(unsaid)
+    assert "show_title_pages" not in said.to_dict()["composition"]["page_numbers"]
+    assert [p.number.displayed for p in plan(said).pages[:3]] == [True, True, True]
+    data["composition"]["page_numbers"]["show_title_pages"] = "no"
+    assert [(i.path, i.code) for i in validate_project(data).issues] == [
+        ("composition.page_numbers.show_title_pages", "type")
+    ]
+
+
 def test_publication_order_follows_authored_puzzles_and_keeps_bindings(demo):
     original = plan(demo)
     data = demo.to_dict()
@@ -519,6 +553,69 @@ def test_roman_numbers():
             roman(bad)
     page = PlanPage(2, Section.PUZZLES, PageKind.PUZZLE, PageNumber(1, NumberStyle.ARABIC, True))
     assert page.side is Side.VERSO
+
+
+def test_a_section_may_hold_several_pages_of_text(garden):
+    text = {"text": "Words."}
+    composition = {
+        **MINIMAL,
+        "front_matter": [
+            {"kind": "title_page"},
+            {"kind": "contents", "title": "Contents"},
+            {"kind": "instructions", "title": "How to Play", **text},
+            {"kind": "instructions", "title": "A Short History", **text},
+        ],
+        "back_matter": [
+            {"kind": "about", "title": "Glossary", **text},
+            {"kind": "about", "title": "Colophon", **text},
+        ],
+    }
+    result = plan(project_with(garden, composition))
+    pages = [p.matter.title for p in result.pages if p.matter and p.matter.text]
+    assert pages == ["How to Play", "A Short History", "Glossary", "Colophon"]
+    listed = next(p.contents for p in result.pages if p.contents)
+    assert [entry.title for entry in listed][-2:] == ["Glossary", "Colophon"]
+
+
+@pytest.mark.parametrize(
+    ("kind", "name"),
+    [
+        ("title_page", "title page"),
+        ("copyright_page", "copyright page"),
+        ("contents", "contents page"),
+        ("notes", "notes page"),
+    ],
+)
+def test_other_pages_appear_once(garden, kind, name):
+    section = "back_matter" if kind == "notes" else "front_matter"
+    fields = {"copyright_page": {"text": "x"}, "contents": {"title": "C"}, "notes": {"title": "N"}}
+    pages = [{"kind": kind, **fields.get(kind, {})}] * 2
+    found = validate_project(composed(garden, {**MINIMAL, section: pages})).issues
+    (repeated,) = [i for i in found if i.code == "duplicate_kind"]
+    assert repeated.path == f"composition.{section}.1.kind"
+    assert repeated.message == f"A book has one {name}. Remove this one."
+
+
+@pytest.mark.parametrize(
+    ("front", "mistake"),
+    [
+        ([{"kind": "about", "title": "T", "text": "x"}] * 9, ("composition.front_matter", "count")),
+        ([{"kind": "bogus"}], ("composition.front_matter.0.kind", "kind")),
+        ({"kind": "title_page"}, ("composition.front_matter", "count")),
+    ],
+)
+def test_front_pages_with_a_mistake_are_not_called_missing_as_well(garden, front, mistake):
+    roman = {"page_numbers": {"scheme": "roman_front_matter"}}
+    assert issues(composed(garden, {**MINIMAL, **roman, "front_matter": front})) == {mistake}
+    missing = {("composition.page_numbers.scheme", "requires_front_matter")}
+    assert issues(composed(garden, {**MINIMAL, **roman, "front_matter": []})) == missing
+
+
+def test_a_section_holds_a_bounded_number_of_pages(garden):
+    pages = [{"kind": "about", "title": f"Page {n}", "text": "x"} for n in range(9)]
+    assert not issues(composed(garden, {**MINIMAL, "back_matter": pages[:8]}))
+    found = issues(composed(garden, {**MINIMAL, "back_matter": pages}))
+    assert found == {("composition.back_matter", "count")}
 
 
 def test_matter_issue_paths_use_source_positions(garden):

@@ -1,8 +1,7 @@
 import { useRef, useState } from 'react';
 import { ApiError, request } from './api';
-import { NumberField } from './cover-inspector';
 import { Segmented } from './cover-tools';
-import { FieldErrors, matchIssues, type Source } from './editor-fields';
+import { FieldErrors, matchIssues, NumberField, type Source } from './editor-fields';
 import type {
   AnswerSummary,
   CoverAsset,

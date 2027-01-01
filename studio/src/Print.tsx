@@ -13,22 +13,16 @@ import type {
   Project,
   PtBox,
 } from './types';
+import { pageName } from './page-names';
+import { PrintPicker } from './print-picker';
+import { profileLabel } from './print-profiles';
+import { BuildHistorySection, Changes, changedSince, useBuilds } from './build-history';
+import { counts, pageProblems, QualitySection, QualityVerdict } from './quality-report';
 import { ErrorState, Loading, Status } from './ui';
 
 // Proofing surface for the built interior. Pages are rasters of interior.pdf;
 // every verdict, page meaning and overlay box comes from Python. Nothing here
 // measures, judges or lays out the book.
-const KIND_NAMES: Record<string, string> = {
-  title_page: 'Title page',
-  copyright_page: 'Copyright page',
-  instructions: 'Instructions',
-  about: 'About page',
-  notes: 'Notes page',
-  puzzle: 'Puzzle',
-  solutions: 'Solutions',
-  blank: 'Intentional blank',
-  coloring: 'Coloring page',
-};
 const ZOOMS = [50, 75, 100, 150, 200, 300];
 // 100% is physical size at the CSS reference of 96 px per inch.
 const CSS_PX_PER_PT = 96 / 72;
@@ -67,7 +61,7 @@ function sideName(side: string | null) {
 
 export function pageLabel(page: PreviewPage | undefined, number: number) {
   const parts = [`Page ${number}`, sideName(page?.side ?? (number % 2 ? 'recto' : 'verso'))];
-  if (page?.kind) parts.push(KIND_NAMES[page.kind] ?? page.kind);
+  if (page?.kind) parts.push(pageName(page.kind));
   if (page?.folio) parts.push(`number ${page.folio} printed`);
   return parts.join(' · ');
 }
@@ -138,14 +132,7 @@ function Sheet({
   const preview = status.preview!;
   const page = preview.pages[number - 1];
   const geometry: PageGeometry | undefined = preview.geometry?.[number - 1];
-  const profile = status.report?.profile;
-  // The rendered page is the media box (the trim plus bleed on a full-bleed interior).
-  const trim =
-    geometry?.media ??
-    geometry?.trim ??
-    (profile
-      ? { x: 0, y: 0, width: profile.trim.width_in * 72, height: profile.trim.height_in * 72 }
-      : { x: 0, y: 0, width: 612, height: 792 });
+  const trim = pageSize(status, number);
   const bleeds =
     !!geometry?.media &&
     (geometry.media.width !== geometry.trim.width ||
@@ -214,6 +201,20 @@ function Sheet({
   );
 }
 
+/** The rendered page in points: the built PDF's media box (the trim plus any bleed), else its
+ * profile's trim. */
+function pageSize(status: InteriorStatus, number = 1): { width: number; height: number } {
+  const page = status.preview?.geometry?.[number - 1];
+  const trim = status.report?.profile?.trim;
+  return (
+    page?.media ??
+    page?.trim ??
+    (trim
+      ? { width: trim.width_in * 72, height: trim.height_in * 72 }
+      : { width: 612, height: 792 })
+  );
+}
+
 function Thumbnails({
   status,
   current,
@@ -226,6 +227,8 @@ function Thumbnails({
   onSelect: (page: number) => void;
 }) {
   const preview = status.preview!;
+  const trim = pageSize(status);
+  const problems = pageProblems(status);
   const active = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     active.current?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -236,8 +239,8 @@ function Thumbnails({
         {preview.pages.map((page) => {
           const n = page.physical_page;
           const isCurrent = shown.includes(n);
-          const errors = page.findings.error;
-          const warnings = page.findings.warning;
+          const errors = page.findings.error + (problems.get(n)?.error ?? 0);
+          const warnings = page.findings.warning + (problems.get(n)?.warning ?? 0);
           return (
             <li key={n}>
               <button
@@ -251,7 +254,7 @@ function Thumbnails({
                   src={`/api/projects/${encodeURIComponent(status.key)}/interior/pages/${n}?size=thumb&pdf=${preview.pdf_sha256}`}
                   alt=""
                   loading="lazy"
-                  width={77}
+                  width={Math.round((trim.width / trim.height) * 100)}
                   height={100}
                 />
                 <span className="thumb-label">
@@ -289,7 +292,7 @@ function FindingItem({
     finding.physical_page === null
       ? 'Whole book'
       : `Page ${finding.physical_page}${finding.side ? ` · ${finding.side}` : ''}${
-          finding.page_kind ? ` · ${KIND_NAMES[finding.page_kind] ?? finding.page_kind}` : ''
+          finding.page_kind ? ` · ${pageName(finding.page_kind)}` : ''
         }${finding.folio ? ` · number ${finding.folio}` : ''}`;
   return (
     <li className={selected ? 'selected' : undefined}>
@@ -348,7 +351,13 @@ function RuleList({ title, rules }: { title: string; rules: PreflightRule[] }) {
   );
 }
 
-function Verdict({ report }: { report: PreflightReport }) {
+function Verdict({
+  report,
+  quality,
+}: {
+  report: PreflightReport;
+  quality: InteriorStatus['quality'];
+}) {
   const errors = report.findings.filter((f) => f.severity === 'error').length;
   const warnings = report.findings.filter((f) => f.severity === 'warning').length;
   const reviews =
@@ -381,11 +390,12 @@ function Verdict({ report }: { report: PreflightReport }) {
         <dt>Findings</dt>
         <dd>
           <a href="#print-findings">
-            {errors} blocking · {warnings} {warnings === 1 ? 'warning' : 'warnings'}
+            {counts(errors, warnings)}
             {reviews > 0 && ` · ${reviews} to review`}
           </a>
         </dd>
       </div>
+      {quality && <QualityVerdict quality={quality} />}
       <div>
         <dt>Interior</dt>
         <dd>
@@ -507,7 +517,7 @@ function BuildFailure({ stage, diagnostics }: { stage?: string; diagnostics: Bui
           <li key={i}>
             <strong>{d.message}</strong> <code>{d.code}</code>
             {d.page !== null && ` · page ${d.page}`}
-            {d.kind && ` · ${KIND_NAMES[d.kind] ?? d.kind}`}
+            {d.kind && ` · ${pageName(d.kind)}`}
             {d.actual && ` · measured ${d.actual}; allowed ${d.required}`}
           </li>
         ))}
@@ -532,7 +542,13 @@ function useStageWidth() {
   return [ref, width] as const;
 }
 
-function Viewer({ status }: { status: InteriorStatus }) {
+function Viewer({
+  status,
+  onChecked,
+}: {
+  status: InteriorStatus;
+  onChecked: (status: InteriorStatus) => void;
+}) {
   const preview = status.preview!;
   const report = status.report!;
   const total = preview.page_count;
@@ -569,23 +585,14 @@ function Viewer({ status }: { status: InteriorStatus }) {
   }, [page, spread, total, status.key, preview.pdf_sha256]);
   const columns = spread ? 2 : 1;
   const gap = spread ? 2 : 0;
-  // The built PDF's own trim (points): pages are sized from it, never from 8.5 x 11.
-  const pageTrim =
-    preview.geometry?.[0]?.media ??
-    preview.geometry?.[0]?.trim ??
-    (report.profile
-      ? { width: report.profile.trim.width_in * 72, height: report.profile.trim.height_in * 72 }
-      : { width: 612, height: 792 });
+  const trim = pageSize(status);
   // Fit inside the canvas: its 16px padding, the page outline, and (by height) the
   // canvas's viewport-relative maximum less the caption under each page.
   const viewport = typeof window === 'undefined' ? 900 : window.innerHeight;
   const fitWidth = Math.max(
     160,
     Math.floor(
-      Math.min(
-        (stageWidth - 34 - gap) / columns,
-        (viewport - 240) * (pageTrim.width / pageTrim.height),
-      ),
+      Math.min((stageWidth - 34 - gap) / columns, (viewport - 240) * (trim.width / trim.height)),
     ),
   );
   const widthFit = Math.max(160, Math.floor((stageWidth - 34 - gap) / columns));
@@ -594,9 +601,9 @@ function Viewer({ status }: { status: InteriorStatus }) {
       ? fitWidth
       : zoom === 'width'
         ? widthFit
-        : pageTrim.width * CSS_PX_PER_PT * (zoom / 100);
+        : trim.width * CSS_PX_PER_PT * (zoom / 100);
   // From a fitted view, zoom steps from the size it shows.
-  const percent = (width / (pageTrim.width * CSS_PX_PER_PT)) * 100;
+  const percent = (width / (trim.width * CSS_PX_PER_PT)) * 100;
   const zoomIndex = typeof zoom === 'number' ? ZOOMS.indexOf(zoom) : -1;
   const zoomBy = (direction: 1 | -1) => {
     if (typeof zoom === 'number') {
@@ -639,6 +646,11 @@ function Viewer({ status }: { status: InteriorStatus }) {
   const panEnd = () => {
     drag.current = null;
     setPanning(false);
+  };
+  // The reports stand below the pages on a small screen: bring the page asked for into view.
+  const reveal = (target: number) => {
+    go(target);
+    stage.current?.scrollIntoView?.({ block: 'nearest' });
   };
   const selectedFinding = selected === null ? undefined : report.findings[selected];
   const keys = (event: React.KeyboardEvent) => {
@@ -847,16 +859,19 @@ function Viewer({ status }: { status: InteriorStatus }) {
           binding edge is marked on each page.
         </p>
       </section>
-      <Findings
-        report={report}
-        selected={selected}
-        onSelect={(index) => {
-          setSelected(index);
-          const target = report.findings[index].physical_page;
-          if (target) go(target);
-          if (report.findings[index].bounds) setOverlays((o) => new Set(o).add('findings'));
-        }}
-      />
+      <div className="print-reports">
+        <QualitySection status={status} onPage={reveal} onChecked={onChecked} />
+        <Findings
+          report={report}
+          selected={selected}
+          onSelect={(index) => {
+            setSelected(index);
+            const target = report.findings[index].physical_page;
+            if (target) reveal(target);
+            if (report.findings[index].bounds) setOverlays((o) => new Set(o).add('findings'));
+          }}
+        />
+      </div>
     </div>
   );
 }
@@ -885,6 +900,7 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
   const [attempt, setAttempt] = useState(0);
   const [profile, setProfile] = useState<string>();
   const [rebuilding, setRebuilding] = useState(false);
+  const history = useBuilds(project.key, status);
   const base = `/api/projects/${encodeURIComponent(project.key)}/interior`;
   useEffect(() => {
     const controller = new AbortController();
@@ -926,6 +942,13 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
     }
   };
   const coloring = project.engine?.kind === 'coloring';
+  // What changed says more than the rules that only notice a change.
+  const changed = changedSince(history, 'interior');
+  const outdated = (status?.report?.findings ?? [])
+    .filter((f) => STALE_RULES.includes(f.rule))
+    .filter((f) => !changed.length || !['source_current', 'plan_current'].includes(f.rule))
+    .map((f) => f.message);
+  const authored = status?.profiles?.find((p) => p.id === status.authored_profile);
   if (!project.source?.composition)
     return (
       <section className="notice">
@@ -952,43 +975,31 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
         <div>
           <h2>Print proof</h2>
           <p className="muted">
-            The built interior, page by page, with structural and KDP preflight. Builds use the
-            saved source only.
+            The built interior, page by page, with its quality report and KDP preflight. Builds use
+            the saved source only.
           </p>
         </div>
         <div className="editor-actions">
           {status.authored_profile ? (
             <p className="small print-profile">
-              Paper:{' '}
-              <strong>
-                {status.profiles?.find((p) => p.id === status.authored_profile)?.paper === 'cream'
-                  ? 'Cream'
-                  : 'White'}
-              </strong>
-              , from this book&apos;s{' '}
+              Page size and paper:{' '}
+              <strong>{authored ? profileLabel(authored) : status.authored_profile}</strong>
+              {project.source.print?.margins && ' with its own margins'}, from this book&apos;s{' '}
               <a href={`/books/${encodeURIComponent(status.key)}/settings`}>Settings</a>
             </p>
           ) : (
             status.profiles && (
-              <div className="editor-field print-profile">
-                <label htmlFor="print-profile">Paper</label>
-                <select
-                  id="print-profile"
-                  value={profile ?? status.profile}
-                  disabled={busy}
-                  aria-describedby="print-profile-hint"
-                  onChange={(event) => setProfile(event.target.value)}
-                >
-                  {status.profiles.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.description}
-                    </option>
-                  ))}
-                </select>
-                <span className="sr-only" id="print-profile-hint">
-                  Paper sets the cover's spine width. Pages are laid out identically.
-                </span>
-              </div>
+              <PrintPicker
+                path="print.profile"
+                profiles={status.profiles}
+                value={profile ?? status.profile ?? ''}
+                coloring={coloring}
+                notes={{ issues: [], findings: [] }}
+                disabled={busy}
+                compact
+                hint="A different size lays every page out again; the paper sets the cover's spine width. Choose them in Settings to keep them with the book."
+                onChange={setProfile}
+              />
             )
           )}
           <button
@@ -1022,19 +1033,13 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
         </div>
       ) : (
         <>
-          {status.report && <Verdict report={status.report} />}
+          {status.report && <Verdict report={status.report} quality={status.quality} />}
           {status.state === 'stale' && (
             <div className="print-state stale stale-banner" role="status">
               <p>
                 <strong>This interior is out of date.</strong> The pages below show the old PDF.
               </p>
-              <ul className="small">
-                {(status.report?.findings ?? [])
-                  .filter((f) => STALE_RULES.includes(f.rule))
-                  .map((f, i) => (
-                    <li key={i}>{f.message}</li>
-                  ))}
-              </ul>
+              <Changes list={[...changed, ...outdated]} />
               <div className="button-row">
                 <button
                   type="button"
@@ -1060,7 +1065,7 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
           {STATE_NOTES[status.state] && (
             <p className={`print-state ${status.state}`}>{STATE_NOTES[status.state]}</p>
           )}
-          {coloring && status.preview && (
+          {status.preview && (
             <p className="small">
               <a
                 className="button small-button"
@@ -1087,14 +1092,18 @@ export function Print({ project, dirty }: { project: Project; dirty: boolean }) 
             />
           )}
           {status.preview && status.report ? (
-            <Viewer key={status.preview.pdf_sha256} status={status} />
+            <Viewer key={status.preview.pdf_sha256} status={status} onChecked={setStatus} />
           ) : (
             status.report && (
-              <Findings report={status.report} selected={null} onSelect={() => undefined} />
+              <>
+                <QualitySection status={status} onChecked={setStatus} />
+                <Findings report={status.report} selected={null} onSelect={() => undefined} />
+              </>
             )
           )}
         </>
       )}
+      <BuildHistorySection history={history} />
     </div>
   );
 }

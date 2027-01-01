@@ -235,7 +235,7 @@ def test_grids_too_large_for_minimum_letters_still_fail_rather_than_shrink():
         "composition.solutions.per_page",
     )
     assert "2 solutions a page print 24 x 24 grids" in issue.message
-    assert "Choose 1 solutions a page or fewer." in issue.message
+    assert "Choose 1 solution a page." in issue.message
 
 
 def test_puzzle_grid_geometry_is_identical_on_recto_and_verso_except_shift(demo):
@@ -335,7 +335,8 @@ def test_incomplete_plan_and_foreign_report_are_rejected(demo):
 
     report, failed = built(demo_variant(tiny))
     error = failure(failed, report)
-    assert {i.code for i in error.issues} == {"incomplete_plan", "missing_puzzle"}
+    assert [i.code for i in error.issues] == ["incomplete_plan"]
+    assert "a larger grid" in error.issues[0].message  # Why it failed, and what to do.
     other_report, _ = built(demo_variant(puzzles=4))
     assert "identity_mismatch" in [i.code for i in failure(plan, other_report).issues]
 
@@ -371,6 +372,29 @@ def test_text_overflow_fails_instead_of_adding_pages():
         "instructions",
     )
     assert issue.region == "body" and issue.actual.endswith("pt tall")
+    assert re.fullmatch(
+        r"The text under 'How to Play' is \d+ lines too long for its page\. Shorten it or choose a "
+        r"larger page size\.",
+        issue.message,
+    )
+
+
+@pytest.mark.parametrize(("item", "name"), [(1, "copyright text"), (2, "text under")])
+def test_a_text_shortened_by_the_lines_named_fits(item, name):
+    def book(lines):
+        def mutate(data):
+            data["composition"]["front_matter"][item]["text"] = "\n".join(["line"] * lines)
+
+        return built(demo_variant(mutate))
+
+    report, plan = book(300)
+    (issue,) = failure(plan, report).issues
+    assert name in issue.message
+    fits = 300 - int(re.search(r"(\d+) lines too long", issue.message)[1])
+    report, plan = book(fits)
+    layout_interior(plan, report, SPEC)
+    report, plan = book(fits + 1)
+    assert "is 1 line too long" in failure(plan, report).issues[0].message
 
 
 def test_copyright_overflow_and_unbreakable_titles_fail():
@@ -386,6 +410,13 @@ def test_copyright_overflow_and_unbreakable_titles_fail():
         ("text_overflow", "solutions", "solution_caption"),
     ]
     assert issues[1].subject == "shoreline"
+    cut = "'" + "W" * 39 + "\u2026'"  # A quoted word is cut to a readable length.
+    assert [i.message for i in issues[1:]] == [
+        f"{cut} is wider than the space for it. Shorten it, or use a smaller title size or a "
+        "wider page.",
+        f"The caption {cut} is wider than its solution. Shorten the puzzle's title, print fewer "
+        "solutions on a page or use a smaller caption size.",
+    ]
 
 
 def test_grid_too_small_fails_without_regrouping_solutions():
@@ -410,6 +441,12 @@ def test_grid_too_small_fails_without_regrouping_solutions():
     }
     puzzle_issue = next(i for i in issues if i.kind == "puzzle")
     assert puzzle_issue.subject == "p1" and puzzle_issue.required == "at least 9 pt"
+    assert puzzle_issue.actual.startswith("7.1")
+    assert puzzle_issue.message == (
+        "A 40 x 40 grid would print letters of only 7.1 pt on this page; the smallest is 9 pt. "
+        "Use a smaller grid for this level, list fewer words, make the titles smaller or choose "
+        "a larger page size."
+    )
     # One issue for the density, not one per grid; the count is never changed.
     (density,) = [i for i in issues if i.kind == "solutions"]
     assert "6 solutions a page print 40 x 40 grids" in density.message
@@ -428,6 +465,49 @@ def test_word_list_overflow_is_reported():
     report, plan = built(demo_variant(wide))
     issues = failure(plan, report).issues
     assert [(i.code, i.page, i.region) for i in issues] == [("word_list_overflow", 5, "word_list")]
+    assert issues[0].message == (
+        "'W W W W W W W W W W W W W W W W W W W W\u2026' in the word list is wider than the page. "
+        "Use a smaller word size, a shorter word or a wider page."
+    )
+
+
+def test_one_cause_on_many_pages_is_reported_once():
+    def large(data):
+        data["word_search"]["profiles"].append(
+            {"id": "huge", "width": 40, "height": 40, "directions": ["right", "down"]}
+        )
+        for puzzle in data["word_search"]["puzzles"]:
+            puzzle["difficulty"] = "huge"
+        data["composition"]["solutions"] = {"placement": "omit"}
+
+    report, plan = built(demo_variant(large, puzzles=5))
+    (issue,) = failure(plan, report).issues
+    assert (issue.code, issue.page, issue.subject) == ("grid_too_small", 5, "p1")
+    assert issue.message.endswith("larger page size. The same goes for 4 more pages.")
+
+
+def test_a_list_too_long_for_its_page_says_what_to_change():
+    def long(data):
+        data["word_search"]["puzzles"] = data["word_search"]["puzzles"][:1]
+        words = [chr(65 + n // 26) + chr(65 + n % 26) + "W" * 14 for n in range(80)]
+        data["word_search"]["banks"][0]["entries"] = [
+            {"id": word.lower(), "display": word} for word in words
+        ]
+        data["word_search"]["profiles"].append(
+            {"id": "tall", "width": 50, "height": 50, "directions": ["right", "down"]}
+        )
+        data["word_search"]["puzzles"][0].update(
+            target_ids=[word.lower() for word in words], difficulty="tall"
+        )
+        data["composition"]["solutions"] = {"placement": "omit"}
+
+    report, plan = built(demo_variant(long))
+    (issue,) = failure(plan, report).issues
+    assert issue.code == "word_list_overflow"
+    assert issue.message == (
+        "The list of 80 words leaves no room for the grid. List fewer words, use a smaller word "
+        "size or choose a larger page size."
+    )
 
 
 def test_characters_missing_from_the_bundled_font_fail(demo):
@@ -437,6 +517,10 @@ def test_characters_missing_from_the_bundled_font_fail(demo):
     report, plan = built(demo_variant(symbol))
     (issue,) = failure(plan, report).issues
     assert (issue.code, issue.page, issue.actual) == ("unsupported_character", 1, "U+2713")
+    assert issue.message == (
+        "The bundled fonts have no character for \u2713 in 'Seaside \u2713 Searches'. Write it "
+        "another way."
+    )
 
 
 def test_layout_validation_detects_corruption(demo):

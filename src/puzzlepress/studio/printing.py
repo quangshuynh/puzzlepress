@@ -19,6 +19,7 @@ from puzzlepress.engines.registry import word_search_publication
 from puzzlepress.identity import build_identity
 from puzzlepress.interior import DEFAULT_PROFILE, InteriorError, build_interior, write_interior
 from puzzlepress.interior.build import (
+    QUALITY_PAGE_NAME,
     answer_layouts,
     check_output_directory,
     sample_interior,
@@ -26,7 +27,7 @@ from puzzlepress.interior.build import (
 )
 from puzzlepress.interior.design import resolve_design
 from puzzlepress.interior.model import Box, InteriorLayout
-from puzzlepress.interior.spec import PROFILES, PrintSpecification
+from puzzlepress.interior.spec import PROFILES, PrintSpecification, book_spec
 from puzzlepress.models import Project
 from puzzlepress.preflight import (
     InteriorArtifacts,
@@ -36,15 +37,18 @@ from puzzlepress.preflight import (
     read_interior_artifacts,
     report_bytes,
 )
-from puzzlepress.preflight.context import parse_manifest
+from puzzlepress.preflight.context import built_profile
 from puzzlepress.preflight.engine import ruleset_for
 from puzzlepress.preflight.rules import ink_bounds, kdp_safe_area
+from puzzlepress.production.quality import check_interior, saved_quality, write_report
 from puzzlepress.project import resolve_output_directory
 from puzzlepress.publication import PageKind, PublicationPlan
+from puzzlepress.qa.report import QualityReport
 
 from .editing import DraftStore
+from .history import HistoryService
 from .preview import SCALES, PageOutOfRange, PageRasterizer, PreviewUnavailable
-from .service import ProjectStore, StudioError, StudioService
+from .service import ProjectStore, StudioError, StudioService, print_choice
 
 DRAFT_BUDGET = 48 * 1024 * 1024
 
@@ -97,6 +101,7 @@ class PrintService:
         self.store: ProjectStore = service.store
         self.rasterizer = rasterizer or PageRasterizer()
         self.drafts = drafts or DraftStore(service.store)
+        self.history = HistoryService(service)
         self._reports: OrderedDict[tuple[str, ...], dict[str, object]] = OrderedDict()
         # Generation and plan by build identity: a style edit never changes them.
         self._publications: OrderedDict[str, tuple[BatchReport, PublicationPlan]] = OrderedDict()
@@ -130,20 +135,17 @@ class PrintService:
             "revision": revision,
             "ruleset": ruleset,
             "profiles": [
-                {
-                    "id": spec.profile_id,
-                    "description": spec.description,
-                    "paper": spec.paper.value,
-                    "bleed": spec.bleed,
-                }
+                print_choice(spec)
                 for spec in PROFILES.values()
                 if not spec.bleed or project.coloring is not None
             ],
-            "profile": _built_profile(artifacts.manifest) or DEFAULT_PROFILE,
+            "profile": built_profile(artifacts.manifest) or DEFAULT_PROFILE,
         }
         if project.printing is not None:
             # The book's own choice (Settings); builds use it and Print proof shows it.
             base["authored_profile"] = project.printing.profile
+        state, report = saved_quality(project, artifacts.pdf, directory)
+        base["quality"] = {"state": state, "report": report}
         if artifacts.pdf is None and artifacts.manifest is None:
             return {**base, "state": "missing", "report": None, "preview": None}
         cache_key = (
@@ -207,11 +209,11 @@ class PrintService:
                     "Settings instead.",
                 )
             chosen = (
-                authored or profile or _built_profile(read_interior_artifacts(directory).manifest)
+                authored or profile or built_profile(read_interior_artifacts(directory).manifest)
             )
             if chosen is not None and chosen not in PROFILES:
                 raise StudioError(422, "unsupported_profile", "Unknown print profile.")
-            spec = PROFILES[chosen or DEFAULT_PROFILE]
+            spec = book_spec(project.printing, chosen)
             try:
                 build = build_interior(project, spec, source)
                 write_interior(build, directory, source)
@@ -232,7 +234,50 @@ class PrintService:
                 )
             except InteriorError:
                 LOGGER.warning("Could not write preflight.json", exc_info=True)
+            judged = self._check(project, source, directory, build.pdf, spec, build.manifest)
+            self.history.record(project, revision, spec, directory, build, judged)
             return {"build": {"success": True}, **self._status(key, result)}
+
+    def check(self, key: str, pdf_digest: str) -> dict[str, object]:
+        """Judge the built interior again, for example one built before reports existed."""
+        with self.service.exclusive(wait=LOCK_WAIT):
+            pdf = self.pdf(key, pdf_digest)
+            project, _, source, directory = self._locate(key)
+            manifest = read_interior_artifacts(directory).manifest
+            spec = book_spec(project.printing, built_profile(manifest))
+            self._check(project, source, directory, pdf, spec, None)
+            return self._status(key)
+
+    def _check(
+        self,
+        project: Project,
+        source: Path,
+        directory: Path,
+        pdf: bytes,
+        spec: PrintSpecification,
+        manifest: dict[str, object] | None,
+    ) -> QualityReport:
+        identity = str(manifest["interior_identity"]) if manifest else None
+        report = check_interior(project, source, pdf, spec, identity, reproduce=False)
+        try:
+            write_report(report, directory, source)
+        except InteriorError as error:
+            LOGGER.warning("Could not write the quality report", exc_info=True)
+            raise StudioError(
+                503, "write_failed", f"The quality report was not saved: {error.issues[0].message}"
+            ) from error
+        return report
+
+    def quality_page(self, key: str) -> bytes:
+        """quality-report.md, the report as a page to read."""
+        _, _, _, directory = self._locate(key)
+        page = directory / QUALITY_PAGE_NAME
+        try:
+            if page.is_file() and not page.is_symlink():
+                return page.read_bytes()
+        except OSError:
+            LOGGER.warning("Could not read the quality report", exc_info=True)
+        raise StudioError(404, "report_missing", "This interior has no quality report yet.")
 
     def draft(self, key: str, source_data: object) -> dict[str, object]:
         """Render sample pages of the unsaved draft's interior in memory (no files).
@@ -248,10 +293,10 @@ class PrintService:
         source = self.store.source(key).parent
         with self.service.exclusive():
             _, _, _, directory = self._locate(key)
-            profile = (project.printing.profile if project.printing else None) or _built_profile(
+            profile = (project.printing.profile if project.printing else None) or built_profile(
                 read_interior_artifacts(directory).manifest
             )
-            spec = PROFILES[profile or DEFAULT_PROFILE]
+            spec = book_spec(project.printing, profile)
             identity = build_identity(project)
             publication = self._publications.get(identity)
             answers: dict[str, object] | None = None
@@ -282,6 +327,7 @@ class PrintService:
             "success": True,
             "pdf_sha256": digest,
             "page_count": sample.page_count,
+            "trim": {"width": spec.trim.width, "height": spec.trim.height},
             "pages": [
                 {
                     "index": index + 1,
@@ -310,7 +356,7 @@ class PrintService:
             raise StudioError(404, "page_not_found", "The preview has no such page.") from error
         except PreviewUnavailable as error:
             raise StudioError(
-                503, "preview_unavailable", "Install the studio extra (pypdfium2) for previews."
+                503, "preview_unavailable", "Previews need pypdfium2. Install PuzzlePress again."
             ) from error
 
     def pdf(self, key: str, pdf_digest: str) -> bytes:
@@ -344,7 +390,7 @@ class PrintService:
             raise StudioError(404, "page_not_found", "The interior has no such page.") from error
         except PreviewUnavailable as error:
             raise StudioError(
-                503, "preview_unavailable", "Install the studio extra (pypdfium2) for previews."
+                503, "preview_unavailable", "Previews need pypdfium2. Install PuzzlePress again."
             ) from error
 
 
@@ -364,16 +410,6 @@ def _answers(
         "first_page": pages[0].index if pages else None,
         "choices": [fit.to_dict() for fit in answer_layouts(project, spec, publication)],
     }
-
-
-def _built_profile(manifest: bytes | None) -> str | None:
-    """The built-in profile a readable interior.json was built with, if any."""
-    if manifest is None:
-        return None
-    parsed, _ = parse_manifest(manifest)
-    profile = parsed.get("print_profile") if parsed else None
-    identifier = profile.get("profile_id") if isinstance(profile, dict) else None
-    return identifier if isinstance(identifier, str) and identifier in PROFILES else None
 
 
 def _digest(data: bytes | None) -> str:

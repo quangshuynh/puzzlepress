@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react';
 import { request } from './api';
 import { DraftToolbar, type Draft } from './draft';
 import { Field, FieldErrors, matchIssues, type Source } from './editor-fields';
-import { offeredFor, profileLabel } from './print-profiles';
+import { MarginFields, PageOutline, PrintPicker } from './print-picker';
+import { offeredFor } from './print-profiles';
 import type { ProjectTypes } from './types';
 
 // Book settings: what the book is (project details), how the author files it
-// (catalog) and how it prints (trim and paper). Content lives in Pages or Puzzles and
+// (catalog) and how it prints (page size, paper, margins). Content lives in Pages or Puzzles and
 // KDP metadata in Publishing; this page links there instead of repeating them. Python
 // validates every value when the draft is checked or saved.
 
@@ -38,19 +39,21 @@ export function Settings({ d }: { d: Draft }) {
     delete rest.catalog;
     d.change(Object.keys(next).length ? { ...rest, catalog: next } : rest);
   };
-  const paper = (profile: string) => {
+  const print = (next: Source['print']) => {
     const rest = { ...source };
     delete rest.print;
-    d.change(profile ? { ...rest, print: { profile } } : rest);
+    d.change(next ? { ...rest, print: next } : rest);
   };
-  const chosen = source.print?.profile ?? '';
-  const saved = d.saved.source?.print?.profile ?? '';
+  const margins = source.print?.margins;
+  const offered = (profiles ?? []).filter((p) => offeredFor(p, coloring));
+  const choice = offered.find((p) => p.id === source.print?.profile);
+  const unsaved = JSON.stringify(source.print) !== JSON.stringify(d.saved.source?.print);
 
   return (
     <div className="editor settings">
       <DraftToolbar d={d} title="Settings" jump={{ href: `${base}/print`, label: 'Print proof' }} />
       <div className="settings-grid">
-        <section aria-labelledby="settings-project" className="book-fields">
+        <section aria-labelledby="settings-project">
           <h3 id="settings-project">Project details</h3>
           <p className="small muted">
             The book itself: printed on the title page and cover and sent to KDP from Publishing.
@@ -137,38 +140,41 @@ export function Settings({ d }: { d: Draft }) {
 
         <section aria-labelledby="settings-print">
           <h3 id="settings-print">Print settings</h3>
-          <fieldset className="choice-group" aria-describedby="paper-note">
-            <legend>Trim and paper</legend>
-            <label>
-              <input type="radio" name="paper" checked={chosen === ''} onChange={() => paper('')} />
-              <span>Not chosen here: Print proof builds with the trim and paper chosen there</span>
-            </label>
-            {(profiles ?? [])
-              .filter((p) => offeredFor(p, coloring))
-              .map((p) => (
-                <label key={p.id}>
-                  <input
-                    type="radio"
-                    name="paper"
-                    checked={chosen === p.id}
-                    onChange={() => paper(p.id)}
-                  />
-                  <span>{profileLabel(p)}</span>
-                </label>
-              ))}
-            {profiles === undefined && <p className="small muted">Reading print profiles…</p>}
-          </fieldset>
-          <FieldErrors id="print.profile" issues={matchIssues(issues, 'print')} />
-          <p className="small muted" id="paper-note">
-            Trim is the page size; paper sets the spine width. Every choice is black ink, from KDP's
-            standard paperback sizes, with no bleed unless it says full bleed.
+          {profiles === undefined ? (
+            <p className="small muted">Reading page sizes…</p>
+          ) : (
+            <PrintPicker
+              path="print.profile"
+              profiles={offered}
+              value={source.print?.profile ?? ''}
+              none="Not chosen: Print proof decides"
+              coloring={coloring}
+              notes={{ issues, findings: [] }}
+              hint="KDP calls this the trim size. The paper sets how thick the spine is. Every page prints in black ink."
+              onChange={(profile) =>
+                print(profile ? { profile, ...(margins && { margins }) } : undefined)
+              }
+            />
+          )}
+          {choice && (
+            <div className="print-margins">
+              <MarginFields
+                choice={choice}
+                value={margins}
+                issues={issues}
+                onChange={(next) => print({ profile: choice.id, ...(next && { margins: next }) })}
+              />
+              <PageOutline choice={choice} margins={margins} />
+            </div>
+          )}
+          <p className="small muted">
             {coloring &&
-              ' Full bleed (coloring books) makes every page 0.125 in wider and 0.25 in taller; drawings may then fill the page in Pages.'}{' '}
-            Saving a different choice makes the built interior and the cover out of date; Print
-            proof and Cover then rebuild with it. A smaller page can make a word-search grid too
-            small to print; the build then says so.
-            {chosen !== saved && ' This change is not saved yet.'}
+              'Full bleed makes every page of the file 0.125 in wider and 0.25 in taller, and KDP trims it; drawings may then fill the page in Pages. '}
+            Saving a change here makes the built interior and the cover out of date; Print proof and
+            Cover then rebuild with it. A smaller page can make a word-search grid too small to
+            print; the build then says so.
           </p>
+          {unsaved && <p className="small">This change is not saved yet.</p>}
         </section>
 
         <section aria-labelledby="settings-elsewhere">

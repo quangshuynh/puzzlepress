@@ -50,7 +50,19 @@ test('build, preflight and proof the real composition demo interior', async ({ p
   await noAxeViolations(page);
   await page.screenshot({ path: shot('print'), fullPage: true });
   await verdict.screenshot({ path: shot('print-kdp-not-ready') });
+  // Tall enough that the bar over the page covers neither of the next two parts.
+  await page.setViewportSize({ width: 1440, height: 2400 });
   await findings.screenshot({ path: shot('print-findings') });
+
+  // The quality report read the same file with a second reader, and leads to its pages.
+  await expect(verdict.getByRole('link', { name: '3 warnings' })).toBeVisible();
+  const quality = page.getByRole('region', { name: 'Quality report' });
+  await expect(quality.getByText('Not evaluated (1)')).toBeVisible();
+  await quality.screenshot({ path: shot('quality-report') });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await quality.getByRole('button', { name: 'Show page 2' }).click();
+  await expect(page.locator('.print-current')).toContainText('Page 2 · Verso (left)');
+  await page.getByRole('button', { name: 'First page' }).click();
 
   // Keyboard: four pages forward from the title page reaches the first puzzle (recto).
   await page.locator('.print-canvas').focus();

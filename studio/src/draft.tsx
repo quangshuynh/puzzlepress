@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ApiError, request } from './api';
 import type { Source } from './editor-fields';
 import type { Generation, Issue, PlanResult, Project } from './types';
-import { Issues } from './ui';
+import { placeOf } from './issue-places';
 
 export type DraftAction = 'validate' | 'preview' | 'plan' | 'save' | 'reload';
 
@@ -20,7 +20,13 @@ export interface Draft {
   preview?: Generation;
   plan?: PlanResult;
   epoch: number;
-  change: (next: Source) => void;
+  /** A new draft, or what to do to the draft as it is when a slow answer arrives. */
+  change: (next: Source | ((current: Source) => Source)) => void;
+  /** An answer that refused the draft: its problems are listed like those of a validation. */
+  refuse: (error: Error) => void;
+  /** The place of a problem the author asked to see; the page that has it goes there. */
+  shown?: { path: string };
+  show: (path: string | undefined) => void;
   run: (action: DraftAction, done?: string) => Promise<void>;
   revert: () => void;
 }
@@ -44,7 +50,9 @@ export function useDraft(
   const [preview, setPreview] = useState<Generation>();
   const [plan, setPlan] = useState<PlanResult>();
   const [epoch, setEpoch] = useState(0);
+  const [shown, setShown] = useState<{ path: string }>();
   const version = useRef(0);
+  const latest = useRef(draft);
   const active = useRef<AbortController | null>(null);
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved.source);
   useEffect(() => {
@@ -69,6 +77,7 @@ export function useDraft(
 
   function reset(next: Source, text: string) {
     version.current++;
+    latest.current = next;
     setDraft(next);
     setPreview(undefined);
     setPlan(undefined);
@@ -76,15 +85,22 @@ export function useDraft(
     setError(undefined);
     setMessage(text);
   }
-  function accept(next: Project) {
+  function refuse(err: Error) {
+    setError(err);
+    setIssues(err instanceof ApiError ? err.issues : []);
+    setMessage('The operation did not complete. Your draft is retained.');
+  }
+  function accept(next: Project, kept: boolean) {
     if (!next.source || !next.revision || !next.validation?.valid)
       throw new ApiError(
         'Studio received an incomplete saved project. Reload to review.',
         'malformed_response',
       );
     setSaved(next);
-    reset(structuredClone(next.source), '');
-    setEpoch((n) => n + 1);
+    if (!kept) {
+      reset(structuredClone(next.source), '');
+      setEpoch((n) => n + 1);
+    }
     onSaved(next);
   }
   async function run(action: DraftAction, done?: string) {
@@ -105,7 +121,15 @@ export function useDraft(
           ? undefined
           : { source: draft, ...(action === 'save' ? { revision: saved.revision } : {}) },
       );
-      if (controller.signal.aborted || version.current !== current) return;
+      if (controller.signal.aborted) return;
+      if (version.current !== current) {
+        // The file was written: the newer draft goes on from it, or it could never be saved.
+        if (action === 'save') {
+          accept(data as Project, true);
+          setMessage('Saved. What you changed since is not saved yet.');
+        }
+        return;
+      }
       if (action === 'preview') {
         const result = data as Generation;
         if (!result.report?.puzzles || !result.solution_cells || !result.verification)
@@ -132,16 +156,14 @@ export function useDraft(
           );
         setMessage('Draft is valid. Python accepted the proposed project.');
       } else {
-        accept(data as Project);
+        accept(data as Project, false);
         setMessage(
           action === 'save' ? 'Saved and reloaded from source.' : 'Saved source reloaded.',
         );
       }
     } catch (err) {
       if (!controller.signal.aborted && version.current === current) {
-        setError(err as Error);
-        setIssues(err instanceof ApiError ? err.issues : []);
-        setMessage('The operation did not complete. Your draft is retained.');
+        refuse(err as Error);
       }
     } finally {
       if (!controller.signal.aborted) setBusy(false);
@@ -159,7 +181,14 @@ export function useDraft(
     preview,
     plan,
     epoch,
-    change: (next) => reset(next, 'Draft changed. Validate or preview to check these edits.'),
+    shown,
+    show: (path) => setShown(path === undefined ? undefined : { path }),
+    change: (next) =>
+      reset(
+        typeof next === 'function' ? next(latest.current) : next,
+        'Draft changed. Validate or preview to check these edits.',
+      ),
+    refuse,
     run,
     revert: () => {
       if (window.confirm('Discard unsaved edits and return to the source you opened?')) {
@@ -169,6 +198,59 @@ export function useDraft(
     },
   };
 }
+
+// Take the author to the field a problem names, once its page shows it. Fields use their path
+// as ID and a group of choices lists its problems beside it; for a path with neither, the
+// nearest one above it is used.
+export function useShownProblem(d: Draft, section: string) {
+  useEffect(() => {
+    if (!d.shown) return;
+    const { path } = d.shown;
+    const frame = requestAnimationFrame(() => {
+      for (let id = path; id; id = id.slice(0, Math.max(0, id.lastIndexOf('.')))) {
+        const element = document.getElementById(id) ?? document.getElementById(`${id}-issues`);
+        if (!element || element.closest('[hidden]')) continue;
+        for (
+          let closed = element.closest<HTMLDetailsElement>('details:not([open])');
+          closed;
+          closed = element.closest<HTMLDetailsElement>('details:not([open])')
+        )
+          closed.open = true;
+        element.focus();
+        break;
+      }
+      // Taken there once; the author goes on from here.
+      if (placeOf(path, d.draft).section === section) d.show(undefined);
+    });
+    return () => cancelAnimationFrame(frame);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d.shown, section]);
+}
+
+function Problems({ d }: { d: Draft }) {
+  const base = `/books/${encodeURIComponent(d.key)}`;
+  return (
+    <ul className="issue-list">
+      {d.issues.map((issue, i) => {
+        const place = placeOf(issue.path, d.draft);
+        return (
+          <li key={i}>
+            {place.section ? (
+              <a href={`${base}/${place.section}`} onClick={() => d.show(issue.path)}>
+                {place.label}
+              </a>
+            ) : (
+              <strong>{place.label}</strong>
+            )}
+            : {issue.message}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const RELOAD = ['source_changed', 'save_unconfirmed', 'malformed_response'];
 
 export function DraftToolbar({
   d,
@@ -185,6 +267,13 @@ export function DraftToolbar({
   previewDisabled?: boolean;
   jump: { href: string; label: string };
 }) {
+  const code = d.error instanceof ApiError ? d.error.code : '';
+  const problems = `${d.issues.length} thing${d.issues.length === 1 ? '' : 's'} to fix`;
+  const alert = useRef<HTMLDivElement>(null);
+  // The bar stays in view while the page scrolls; what it reports should too.
+  useEffect(() => {
+    if (d.error) alert.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [d.error]);
   return (
     <>
       <div className="editor-toolbar">
@@ -195,7 +284,7 @@ export function DraftToolbar({
             {d.dirty ? 'Unsaved changes' : 'Saved source'}
           </p>
           <p role="status" aria-live="polite" className="toolbar-message">
-            {d.message}
+            {d.message} {d.issues.length > 0 && <a href="#draft-problems">{problems}</a>}
           </p>
         </div>
         <div className="editor-actions">
@@ -232,28 +321,31 @@ export function DraftToolbar({
         </p>
       </div>
       {d.error && (
-        <div role="alert" className="notice error">
+        <div role="alert" className="notice error" id="draft-problems" tabIndex={-1} ref={alert}>
           <h3>
-            {d.error instanceof ApiError && d.error.code === 'source_changed'
-              ? 'Saved source has changed'
-              : 'Could not complete the request'}
+            {d.issues.length
+              ? problems
+              : code === 'source_changed'
+                ? 'Saved source has changed'
+                : 'Could not complete the request'}
           </h3>
-          <p>{d.error.message}</p>
-          <Issues issues={d.issues} />
-          <button
-            type="button"
-            disabled={d.busy}
-            onClick={() => {
-              if (
-                window.confirm(
-                  'Reload the latest saved source and discard this draft? Copy any edits you want to keep first.',
+          {d.issues.length ? <Problems d={d} /> : <p>{d.error.message}</p>}
+          {RELOAD.includes(code) && (
+            <button
+              type="button"
+              disabled={d.busy}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    'Reload the latest saved source and discard this draft? Copy any edits you want to keep first.',
+                  )
                 )
-              )
-                void d.run('reload');
-            }}
-          >
-            Reload saved source
-          </button>
+                  void d.run('reload');
+              }}
+            >
+              Reload saved source
+            </button>
+          )}
         </div>
       )}
     </>

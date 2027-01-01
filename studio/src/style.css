@@ -649,6 +649,9 @@ summary:hover {
   margin-top: 20px;
   margin-right: 12px;
 }
+#draft-problems {
+  scroll-margin-top: 130px;
+}
 .notice.error {
   background: var(--fail-bg);
   border-color: #ddc4bb;
@@ -1480,6 +1483,9 @@ summary:hover {
   color: var(--muted);
   font-size: 12px;
 }
+.nested-choice {
+  padding-left: 28px;
+}
 .field-hint {
   margin-top: 4px;
 }
@@ -1677,7 +1683,6 @@ summary:hover {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 612 / 792;
   background: #fff;
   border: 1px solid var(--line);
 }
@@ -1903,6 +1908,7 @@ summary:hover {
   min-width: 0;
 }
 .print-findings h3 {
+  margin-top: 0;
   font-family: 'Newsreader Variable', Georgia, serif;
   font-size: 22px;
   font-weight: 450;
@@ -1958,6 +1964,51 @@ summary:hover {
   min-height: 40px;
   padding: 6px 12px;
 }
+.print-canvas {
+  scroll-margin-top: 100px;
+}
+.print-reports {
+  display: grid;
+  gap: 40px;
+  min-width: 0;
+}
+.finding-list h5 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.quality-problems {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.finding-list .quality-problems li {
+  padding: 2px 0 6px;
+  border-bottom: 0;
+}
+.finding-list .quality-places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  font-size: 12px;
+}
+.finding-list .quality-places button {
+  margin-top: 0;
+  min-height: 32px;
+  padding: 3px 10px;
+  font-size: 12px;
+}
+.quality-more summary {
+  padding: 4px 0;
+  font-size: 12px;
+  cursor: pointer;
+}
+.finding-list .quality-remedy {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--muted);
+}
 .rule-list ul {
   list-style: none;
   margin: 0;
@@ -1970,8 +2021,15 @@ summary:hover {
 .rule-list li p {
   margin-top: 2px;
 }
+/* One line between two groups: a list above ends with its own. */
 .print-findings .details {
-  margin-top: 14px;
+  margin: 0;
+}
+.print-findings > div + .details {
+  border-top: 0;
+}
+.print-findings .details + p {
+  margin-top: 16px;
 }
 .print-findings .facts > div {
   grid-template-columns: 1fr;
@@ -2811,7 +2869,6 @@ summary:hover {
   max-width: none;
 }
 .front-window.empty {
-  aspect-ratio: 8.5 / 11;
   display: grid;
   place-items: center;
   padding: 12px;
@@ -3440,11 +3497,158 @@ summary:hover {
     min-height: 44px;
   }
 }
-@media (max-width: 600px) {
+@media (max-width: 760px) {
   .editor-toolbar {
     position: static;
     grid-template-columns: minmax(0, 1fr);
   }
+}
+/* With the page size beside its button the heading is too tall to stay over a proof. */
+@media (max-width: 1200px) {
+  .print-heading {
+    position: static;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The book's puzzles by theme and level: every number lists the puzzles it counts. */
+.book-mix {
+  margin: 8px 0;
+}
+.book-mix > summary {
+  padding: 8px 0;
+  font-size: 13px;
+}
+.mix-scroll {
+  overflow-x: auto;
+}
+.mix-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.mix-table th,
+.mix-table td {
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.mix-table th {
+  font-weight: 600;
+}
+.mix-table tr > :first-child {
+  min-width: 112px;
+  padding-left: 0;
+  text-align: left;
+}
+.mix-table thead th {
+  vertical-align: bottom;
+}
+/* In line with the numbers, which are buttons with a border and padding of their own. */
+.mix-table thead th:not(:first-child) {
+  padding-right: 15px;
+}
+.mix-table thead small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+}
+.mix-table tbody th {
+  font-weight: 500;
+}
+.editor .mix-table button {
+  min-width: 36px;
+  min-height: 32px;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+.editor .mix-table td:not(.mix-order) button {
+  border-color: transparent;
+  background: none;
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 4px;
+}
+.editor .mix-table td:not(.mix-order) button:hover {
+  border-color: var(--green);
+}
+.mix-table td > .muted {
+  padding-right: 9px;
+}
+.mix-order {
+  white-space: nowrap;
+}
+.mix-order button + button {
+  margin-left: 4px;
+}
+.mix-advice {
+  margin-top: 12px;
+}
+.mix-advice p {
+  margin: 0 0 8px;
+}
+
+/* One change to all the puzzles the navigator lists. */
+.change-listed {
+  margin-top: 4px;
+}
+.change-listed summary {
+  padding: 4px 0;
+}
+.change-listed label {
+  display: block;
+  margin: 4px 0 2px;
+  font-size: 12px;
+}
+.editor .change-listed input,
+.editor .change-listed select {
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.change-listed button {
+  margin-top: 8px;
+}
+.navigator-status:empty {
+  display: none;
+}
+
+.word-picker summary,
+.editor-settings .add-words summary {
+  padding: 8px 0;
+  font-size: 13px;
+  font-weight: 550;
+}
+.word-picker fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 4px 14px;
+  max-height: 300px;
+  margin: 0 0 12px;
+  padding: 0 0 4px;
+  border: 0;
+  overflow-y: auto;
+}
+.word-picker label {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  align-items: center;
+  gap: 0 8px;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+.word-picker input {
+  width: 18px;
+  min-height: 18px;
+  accent-color: var(--green);
+}
+.word-picker small {
+  grid-column: 2;
+  color: var(--muted);
+  line-height: 1.2;
 }
 
 /* Puzzles: a filterable navigator, one puzzle's fields and its preview side by side. */
@@ -3560,8 +3764,72 @@ summary:hover {
   overflow-y: auto;
   padding-left: 20px;
 }
+/* Below the fields it is part of the page, not a box that scrolls inside it. */
+@media (max-width: 1200px) {
+  .draft-preview {
+    position: static;
+    max-height: none;
+    overflow-y: visible;
+    padding-left: 0;
+  }
+}
 .draft-preview .section-heading {
   margin-top: 0;
+}
+/* Two grids for the same words, side by side; letters shrink so both fit. */
+.grid-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 12px 0;
+}
+.grid-tools p {
+  flex: 1 1 220px;
+  margin: 0;
+}
+.grid-tools p:empty {
+  display: none;
+}
+.grid-compare {
+  margin: 12px 0 20px;
+  padding: 0 12px 4px;
+  border: 1px solid var(--line);
+}
+.grid-compare h3 {
+  scroll-margin-top: 128px;
+}
+.grid-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 20px;
+}
+.grid-side {
+  min-width: 0;
+  font-size: 12px;
+}
+.grid-side h4 {
+  margin: 0;
+}
+.grid-side .grid-scroll {
+  container-type: inline-size;
+  margin: 8px 0;
+  padding: 0;
+}
+.grid-side .letter-grid {
+  width: 100%;
+  max-width: calc(var(--columns) * 30px);
+  margin: 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+.grid-side .letter-grid td {
+  width: auto;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  font-size: clamp(9px, calc(58cqi / var(--columns)), 16px);
+  line-height: 1.75;
 }
 .preview-empty {
   padding: 32px 20px;
@@ -3573,9 +3841,13 @@ summary:hover {
   .editor-layout.with-navigator {
     grid-template-columns: minmax(220px, 250px) minmax(0, 1fr);
   }
+  /* Below the fields here, and over the list, which stays in view while they scroll. */
   .editor-layout.with-navigator .draft-preview {
     grid-column: 1 / -1;
-    position: static;
+    position: relative;
+    top: auto;
+    z-index: 1;
+    background: var(--canvas);
     max-height: none;
     border-left: 0;
     border-top: 1px solid var(--line);
@@ -5094,16 +5366,20 @@ button.primary.danger {
   cursor: pointer;
 }
 .settings-grid {
-  display: grid;
-  gap: var(--space-3);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  columns: 2 460px;
+  column-gap: var(--space-3);
 }
 .settings-grid > section {
+  break-inside: avoid;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: var(--space-2);
+  margin: 0 0 var(--space-3);
   background: var(--paper);
   min-width: 0;
+}
+.settings-grid > section > h3 {
+  margin-top: 0;
 }
 .link-list,
 .journey {
@@ -5176,6 +5452,12 @@ button.primary.danger {
   gap: var(--space-2);
   max-width: 900px;
 }
+.create-details > fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
 .create-details h2:focus {
   outline: none;
 }
@@ -5195,6 +5477,19 @@ button.primary.danger {
   display: grid;
   gap: var(--space-3);
 }
+.produce > section {
+  margin-top: 0;
+}
+.produce .section-heading {
+  margin-bottom: 0;
+}
+.produce h3 {
+  margin-top: 0;
+}
+.produce h3 .status,
+.produce p .status + .status {
+  margin-left: 8px;
+}
 .produce-run,
 .produce-release {
   border: 1px solid var(--line);
@@ -5206,8 +5501,9 @@ button.primary.danger {
 .produce-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
-  padding-left: 1.2em;
+  gap: 2px 18px;
+  padding-left: 0;
+  list-style-position: inside;
 }
 .produce-steps li[aria-current='true'] {
   font-weight: 600;
@@ -5219,9 +5515,11 @@ button.primary.danger {
   overflow-wrap: anywhere;
 }
 .produce-findings {
-  display: grid;
-  gap: var(--space-1);
   margin-bottom: var(--space-2);
+}
+.produce-release summary {
+  width: fit-content;
+  padding: 6px 0;
 }
 
 /* ---------------------------------------------------------- Interval 8: production jobs */
@@ -5248,6 +5546,63 @@ button.primary.danger {
 }
 .produce-history ul {
   padding-left: 1.2em;
+}
+
+/* What changed from build to build: when on the left, what on the right. */
+.build-history {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.build-history h3 {
+  margin: 0;
+}
+.build-history > p {
+  margin: 6px 0 14px;
+}
+.build-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.build {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 68ch);
+  gap: 4px var(--space-3);
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.build p {
+  margin: 0;
+}
+.build time {
+  font-weight: 600;
+}
+.build .status {
+  margin-right: 10px;
+}
+.build-changes {
+  margin: 0;
+  padding-left: 18px;
+  list-style: disc;
+}
+.stale-banner .build-changes {
+  margin: 2px 0 10px;
+}
+.build-differs {
+  color: var(--fail);
+}
+.build details {
+  font-size: 13px;
+}
+.build summary {
+  width: fit-content;
+  padding: 6px 0 2px;
+}
+@media (max-width: 720px) {
+  .build {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* ---------------------------------------------------------- Interval 9: full bleed */
@@ -5371,4 +5726,146 @@ button.primary.danger {
   padding: 4px 10px;
   border-bottom: 1px solid var(--line);
   text-align: left;
+}
+
+/* ---------------------------------------------------- Page size, paper and margins */
+.print-picker {
+  min-width: 0;
+}
+.print-picker .editor-field {
+  margin: 14px 0 8px;
+}
+.print-picker select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 9px 10px;
+  border: 1px solid #9aa592;
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+}
+.print-picker p {
+  margin: 4px 0;
+}
+.print-picker .print-waiting:empty {
+  margin: 0;
+}
+.print-picker .print-waiting {
+  color: var(--review);
+  font-weight: 600;
+}
+.choice-row > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+}
+.print-picker .choice-group {
+  margin: 8px 0 0;
+}
+.print-picker .choice-row label,
+.print-picker .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 400;
+}
+.print-picker .choice-row input,
+.print-picker .check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+}
+/* Beside a page's build button: the controls in one line, the explanation for readers of
+   the page's structure only (Settings shows it in full). */
+.print-picker.compact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+.print-picker.compact .editor-field,
+.print-picker.compact .choice-row > div,
+.print-picker.compact .choice-group {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+}
+.print-picker.compact legend {
+  float: left;
+  margin: 0;
+}
+.print-picker.compact .editor-field label {
+  font-size: 12px;
+  font-weight: 600;
+}
+.print-margins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
+  align-items: end;
+}
+.print-margins > .margin-fields {
+  flex: 1 1 300px;
+}
+.print-margins > .page-outline {
+  flex: 0 1 260px;
+}
+.margin-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--space-2);
+}
+.margin-sides .editor-field {
+  margin: 8px 0;
+}
+.margin-sides .number-field > div {
+  gap: 8px;
+}
+.editor .margin-sides label {
+  display: block;
+  min-height: 0;
+  margin-bottom: 5px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.editor .margin-sides input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  height: auto;
+  min-height: 36px;
+  margin: 0;
+}
+.page-outline {
+  max-width: 300px;
+  margin: 8px 0 16px;
+}
+.page-outline svg {
+  display: block;
+  width: 100%;
+  max-height: 240px;
+}
+.page-outline .sheet,
+.page-outline .live {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1px;
+}
+.page-outline .sheet {
+  fill: #fff;
+  stroke: #9aa592;
+}
+.page-outline .live {
+  fill: var(--wash);
+  stroke: var(--green);
+  stroke-dasharray: 4 3;
 }

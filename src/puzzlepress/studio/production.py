@@ -10,20 +10,22 @@ result always reports the state recomputed afterwards, never a hoped-for one.
 
 import hashlib
 from collections import OrderedDict
+from functools import partial
 from pathlib import Path
 
-from puzzlepress.interior import DEFAULT_PROFILE, InteriorError
+from puzzlepress.interior import InteriorError
 from puzzlepress.interior.build import check_output_directory
-from puzzlepress.interior.spec import PROFILES
+from puzzlepress.interior.spec import book_spec
 from puzzlepress.models import Project
 from puzzlepress.preflight import read_interior_artifacts
+from puzzlepress.preflight.context import built_profile
 from puzzlepress.production.artifacts import assess
 from puzzlepress.production.guidance import overview
 from puzzlepress.production.rebuild import SourceChanged, rebuild
 from puzzlepress.project import resolve_output_directory
 from puzzlepress.publishing import evaluate_readiness
 
-from .printing import _built_profile
+from .history import HistoryService
 from .service import StudioError, StudioService
 
 LOCK_WAIT = 60.0
@@ -31,6 +33,7 @@ WATCHED = (
     "interior.pdf",
     "interior.json",
     "preflight.json",
+    "quality-report.json",
     "cover.pdf",
     "cover.json",
     "cover-preflight.json",
@@ -51,6 +54,7 @@ class ProductionService:
     def __init__(self, service: StudioService) -> None:
         self.service = service
         self.store = service.store
+        self.history = HistoryService(service)
         self._cache: OrderedDict[tuple[str, ...], dict[str, object]] = OrderedDict()
 
     def _folders(self, key: str, project: Project) -> tuple[Path, Path]:
@@ -109,10 +113,10 @@ class ProductionService:
             assessment = assess(
                 project, evaluate_readiness(project, source, directory), source, directory
             )
-            profile = (project.printing.profile if project.printing else None) or _built_profile(
+            profile = (project.printing.profile if project.printing else None) or built_profile(
                 read_interior_artifacts(directory).manifest
             )
-            spec = PROFILES[profile or DEFAULT_PROFILE]
+            spec = book_spec(project.printing, profile)
 
             def unchanged() -> None:
                 if self.store.snapshot(key)[1] != revision:
@@ -126,6 +130,7 @@ class ProductionService:
                     spec,
                     tuple(step.action for step in assessment.steps),
                     unchanged,
+                    partial(self.history.record, project, revision, spec, directory),
                 )
                 outcome: dict[str, object] = {
                     "success": all(r.status != "failed" for r in results),

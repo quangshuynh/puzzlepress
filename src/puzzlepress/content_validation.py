@@ -1,7 +1,7 @@
 """Schema-v1 optional word_search section, including reference and fit checks."""
 
-import math
 import re
+from dataclasses import replace
 from typing import cast
 
 from .content import (
@@ -11,15 +11,32 @@ from .content import (
     MAX_PROFILES,
     MAX_PUZZLE_TARGETS,
     MAX_PUZZLES,
+    MAX_VARIANT,
     DifficultyProfile,
     PuzzleDefinition,
     QualityConfig,
     WordBank,
     WordSearchContent,
 )
-from .errors import ValidationIssue
-from .wordsearch.models import Direction, GenerationConfig, GridSize, TargetEntry, WordSearchError
-from .wordsearch.validation import normalize_config, normalize_targets, validate_fit
+from .errors import NOT_TEXT, ValidationIssue
+from .numeric import finite
+from .wordsearch.models import (
+    GENERATION_VERSION,
+    GENERATION_VERSIONS,
+    Direction,
+    GenerationConfig,
+    GridSize,
+    TargetEntry,
+    WordSearchError,
+)
+from .wordsearch.validation import (
+    normalize_config,
+    normalize_targets,
+    validate_fit,
+    validate_separate,
+)
+
+MAX_TEXT = 200  # Characters in an ID, title, theme or level name.
 
 
 class _Reader:
@@ -38,32 +55,48 @@ class _Reader:
                 self.issue(f"{path}.{key}", "unknown_field", "Unknown field.")
         return cast(dict[str, object], value)
 
-    def sequence(self, value: object, path: str, maximum: int, minimum: int = 1) -> list[object]:
-        if not isinstance(value, list) or not minimum <= len(value) <= maximum:
-            self.issue(path, "count", f"Expected a list with {minimum}..{maximum} entries.")
+    def sequence(
+        self, value: object, path: str, maximum: int, minimum: int = 1, noun: str = "entries"
+    ) -> list[object]:
+        if not isinstance(value, list):
+            self.issue(path, "count", "Expected a list.")
+            return []
+        if not minimum <= len(value) <= maximum:
+            allowed = f"{minimum} to {maximum}" if minimum else f"at most {maximum}"
+            self.issue(path, "count", f"List {allowed} {noun}; there are {len(value)}.")
             return []
         return cast(list[object], value)
 
     def text(self, value: object, path: str, identifier: bool = False) -> str:
-        if (
-            not isinstance(value, str)
-            or not value.strip()
-            or len(value) > 200
-            or any(0xD800 <= ord(c) <= 0xDFFF for c in value)
-        ):
-            self.issue(path, "text", "Expected 1..200 characters of nonempty valid text.")
+        problem = ""
+        if value is None or isinstance(value, str) and not value.strip():
+            problem = "This cannot be empty."
+        elif not isinstance(value, str):
+            problem = NOT_TEXT
+        elif len(value) > MAX_TEXT:
+            problem = f"Use at most {MAX_TEXT} characters; this has {len(value)}."
+        elif any(0xD800 <= ord(c) <= 0xDFFF for c in value):
+            problem = "This contains characters that are not valid text."
+        if problem:
+            self.issue(path, "text", problem)
             return ""
-        value = value.strip()
+        value = cast(str, value).strip()
         if identifier and not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", value):
-            self.issue(path, "id", "Use 1..64 ASCII letters/digits/_/-.")
+            self.issue(path, "id", "Use 1 to 64 letters, digits, hyphens or underscores (A-Z).")
         return value
 
-    def unique(self, ids: list[str], path: str) -> None:
+    def unique(self, ids: list[str], path: str, field: str = "") -> None:
+        """Report a repeated ID where it is written: the entry, or `field` inside it."""
         seen: set[str] = set()
         for index, identifier in enumerate(ids):
             if identifier in seen:
-                self.issue(f"{path}.{index}", "duplicate_id", f"Duplicate ID: {identifier}.")
-            seen.add(identifier)
+                self.issue(
+                    f"{path}.{index}{field}",
+                    "duplicate_id",
+                    f"{identifier} is already used. Every ID in this list must be different.",
+                )
+            if identifier:
+                seen.add(identifier)
 
     def engine_issues(
         self,
@@ -87,16 +120,25 @@ def validate_word_search_content(
     value: object,
 ) -> tuple[WordSearchContent | None, tuple[ValidationIssue, ...]]:
     reader = _Reader()
-    root = reader.mapping(value, "word_search", {"banks", "profiles", "puzzles", "quality"})
-    banks = _banks(reader, root.get("banks"))
-    profiles = _profiles(reader, root.get("profiles"))
+    root = reader.mapping(
+        value, "word_search", {"generation_version", "banks", "profiles", "puzzles", "quality"}
+    )
+    generation = root.get("generation_version", GENERATION_VERSION)
+    if type(generation) is not int or generation not in GENERATION_VERSIONS:
+        reader.issue("word_search.generation_version", "version", "Use generation 1 or 2.")
+        generation = GENERATION_VERSION
+    # `broken` holds the IDs of banks and profiles already reported, so that one mistake in
+    # a shared bank is not repeated for every puzzle that uses it.
+    broken: set[tuple[str, str]] = set()
+    banks = _banks(reader, root.get("banks"), broken)
+    profiles = _profiles(reader, root.get("profiles"), broken)
     puzzles: list[PuzzleDefinition] = []
     for i, raw in enumerate(
-        reader.sequence(root.get("puzzles"), "word_search.puzzles", MAX_PUZZLES)
+        reader.sequence(root.get("puzzles"), "word_search.puzzles", MAX_PUZZLES, noun="puzzles")
     ):
         path = f"word_search.puzzles.{i}"
         data = reader.mapping(
-            raw, path, {"id", "title", "theme", "bank", "target_ids", "difficulty"}
+            raw, path, {"id", "title", "theme", "bank", "target_ids", "difficulty", "variant"}
         )
         values = {
             key: reader.text(data.get(key), f"{path}.{key}", key not in ("title", "theme"))
@@ -105,10 +147,17 @@ def validate_word_search_content(
         target_ids = tuple(
             reader.text(item, f"{path}.target_ids.{j}", True)
             for j, item in enumerate(
-                reader.sequence(data.get("target_ids"), f"{path}.target_ids", MAX_PUZZLE_TARGETS)
+                reader.sequence(
+                    data.get("target_ids"), f"{path}.target_ids", MAX_PUZZLE_TARGETS, noun="words"
+                )
             )
         )
         reader.unique(list(target_ids), f"{path}.target_ids")
+        variant = data.get("variant", 0)
+        if type(variant) is not int or not 0 <= variant <= MAX_VARIANT:
+            message = f"Use a whole number from 0 to {MAX_VARIANT}."
+            reader.issue(f"{path}.variant", "range", message)
+            variant = 0
         definition = PuzzleDefinition(
             values["id"],
             values["title"],
@@ -116,30 +165,34 @@ def validate_word_search_content(
             values["bank"],
             target_ids,
             values["difficulty"],
+            variant,
         )
         puzzles.append(definition)
         bank = next((b for b in banks if b.id == definition.bank), None)
         profile = next((p for p in profiles if p.id == definition.difficulty), None)
-        if bank is None:
-            reader.issue(f"{path}.bank", "reference", "Unknown or invalid word bank.")
-        if profile is None:
-            reader.issue(
-                f"{path}.difficulty", "reference", "Unknown or invalid difficulty profile."
-            )
+        for kind, name, found in (
+            ("bank", definition.bank, bank),
+            ("difficulty", definition.difficulty, profile),
+        ):
+            if found is None and name and (kind, name) not in broken:
+                noun = "word bank" if kind == "bank" else "difficulty profile"
+                message = f"The book has no {noun} with the ID {name}."
+                reader.issue(f"{path}.{kind}", "reference", message)
         if bank is not None:
             entries = {entry.id: entry for entry in bank.entries}
             for j, target_id in enumerate(target_ids):
-                if target_id not in entries:
-                    reader.issue(
-                        f"{path}.target_ids.{j}", "reference", f"Unknown target {target_id}."
-                    )
-            if profile is not None and target_ids and all(t in entries for t in target_ids):
+                if target_id and target_id not in entries:
+                    message = f"The word bank {bank.id} has no word with the ID {target_id}."
+                    reader.issue(f"{path}.target_ids.{j}", "reference", message)
+            known = bool(target_ids) and all(t in entries for t in target_ids)
+            if profile is not None and known and len(set(target_ids)) == len(target_ids):
                 try:
                     targets = normalize_targets(tuple(entries[t] for t in target_ids))
                     validate_fit(targets, profile.config)
+                    validate_separate(targets, replace(profile.config, version=generation))
                 except WordSearchError as error:
                     reader.engine_issues(error, path, scalar_targets=True)
-    reader.unique([p.id for p in puzzles], "word_search.puzzles")
+    reader.unique([p.id for p in puzzles], "word_search.puzzles", ".id")
     budgets = {profile.id: profile.config.max_attempts for profile in profiles}
     work = sum(budgets.get(p.difficulty, 0) for p in puzzles)
     if work > MAX_BATCH_ATTEMPTS:
@@ -152,20 +205,20 @@ def validate_word_search_content(
     quality = _quality(reader, root.get("quality", {}))
     if reader.issues:
         return None, tuple(reader.issues)
-    return WordSearchContent(tuple(banks), tuple(profiles), tuple(puzzles), quality), ()
+    return WordSearchContent(tuple(banks), tuple(profiles), tuple(puzzles), quality, generation), ()
 
 
-def _banks(reader: _Reader, raw: object) -> list[WordBank]:
+def _banks(reader: _Reader, raw: object, broken: set[tuple[str, str]]) -> list[WordBank]:
     banks: list[WordBank] = []
     ids: list[str] = []
-    for i, item in enumerate(reader.sequence(raw, "word_search.banks", MAX_BANKS)):
+    for i, item in enumerate(reader.sequence(raw, "word_search.banks", MAX_BANKS, noun="banks")):
         path = f"word_search.banks.{i}"
         data = reader.mapping(item, path, {"id", "entries"})
         identifier = reader.text(data.get("id"), f"{path}.id", True)
         ids.append(identifier)
         entries: list[TargetEntry] = []
         for j, raw_entry in enumerate(
-            reader.sequence(data.get("entries"), f"{path}.entries", MAX_BANK_ENTRIES)
+            reader.sequence(data.get("entries"), f"{path}.entries", MAX_BANK_ENTRIES, noun="words")
         ):
             entry_path = f"{path}.entries.{j}"
             entry = reader.mapping(raw_entry, entry_path, {"id", "display"})
@@ -173,22 +226,28 @@ def _banks(reader: _Reader, raw: object) -> list[WordBank]:
             # Pass untrimmed display through the engine's exact ASCII policy.
             display = entry.get("display")
             entries.append(TargetEntry(entry_id, cast(str, display)))
-        if entries:
-            try:
-                normalized = normalize_targets(entries)
-                banks.append(
-                    WordBank(identifier, tuple(TargetEntry(t.id, t.display) for t in normalized))
-                )
-            except WordSearchError as error:
-                reader.engine_issues(error, path, "entries")
-    reader.unique(ids, "word_search.banks")
+        try:
+            normalized = normalize_targets(entries) if entries else ()
+        except WordSearchError as error:
+            reader.engine_issues(error, path, "entries")
+            normalized = ()
+        if normalized:
+            words = tuple(TargetEntry(t.id, t.display) for t in normalized)
+            banks.append(WordBank(identifier, words))
+        else:
+            broken.add(("bank", identifier))
+    reader.unique(ids, "word_search.banks", ".id")
     return banks
 
 
-def _profiles(reader: _Reader, raw: object) -> list[DifficultyProfile]:
+def _profiles(
+    reader: _Reader, raw: object, broken: set[tuple[str, str]]
+) -> list[DifficultyProfile]:
     profiles: list[DifficultyProfile] = []
     ids: list[str] = []
-    for i, item in enumerate(reader.sequence(raw, "word_search.profiles", MAX_PROFILES)):
+    for i, item in enumerate(
+        reader.sequence(raw, "word_search.profiles", MAX_PROFILES, noun="difficulty profiles")
+    ):
         path = f"word_search.profiles.{i}"
         data = reader.mapping(
             item, path, {"id", "width", "height", "directions", "max_restarts", "max_attempts"}
@@ -197,9 +256,12 @@ def _profiles(reader: _Reader, raw: object) -> list[DifficultyProfile]:
         ids.append(identifier)
         directions: list[Direction] = []
         names = {d.name.lower().replace("_", "-"): d for d in Direction}
-        for j, name in enumerate(reader.sequence(data.get("directions"), f"{path}.directions", 8)):
+        for j, name in enumerate(
+            reader.sequence(data.get("directions"), f"{path}.directions", 8, noun="directions")
+        ):
             if not isinstance(name, str) or name not in names:
-                reader.issue(f"{path}.directions.{j}", "direction", "Unknown direction name.")
+                message = f"Use one of: {', '.join(names)}."
+                reader.issue(f"{path}.directions.{j}", "direction", message)
             else:
                 directions.append(names[name])
         config = GenerationConfig(
@@ -211,8 +273,13 @@ def _profiles(reader: _Reader, raw: object) -> list[DifficultyProfile]:
         try:
             profiles.append(DifficultyProfile(identifier, normalize_config(config)))
         except WordSearchError as error:
-            reader.engine_issues(error, path)
-    reader.unique(ids, "word_search.profiles")
+            if directions:
+                reader.engine_issues(error, path)
+            else:  # The missing directions are reported above.
+                sizes = tuple(i for i in error.issues if i.path != "config.directions")
+                reader.engine_issues(WordSearchError(sizes), path)
+            broken.add(("difficulty", identifier))
+    reader.unique(ids, "word_search.profiles", ".id")
     return profiles
 
 
@@ -230,7 +297,7 @@ def _quality(reader: _Reader, raw: object) -> QualityConfig:
     )
     reuse = data.get("max_word_reuse", 2)
     if type(reuse) is not int or not 1 <= reuse <= 20:
-        reader.issue(f"{path}.max_word_reuse", "range", "Use an integer 1..20.")
+        reader.issue(f"{path}.max_word_reuse", "range", "Use a whole number from 1 to 20.")
         reuse = 2
     thresholds: list[float] = []
     for key, default in (("target_similarity_threshold", 0.8), ("grid_similarity_threshold", 0.9)):
@@ -238,11 +305,9 @@ def _quality(reader: _Reader, raw: object) -> QualityConfig:
         if (
             type(value) not in (int, float)
             or not 0 < cast(float, value) <= 1
-            or not math.isfinite(cast(float, value))
+            or not finite(cast(float, value))
         ):
-            reader.issue(
-                f"{path}.{key}", "range", "Use a finite number greater than 0 and at most 1."
-            )
+            reader.issue(f"{path}.{key}", "range", "Use a number above 0 and up to 1.")
             value = default
         thresholds.append(float(cast(float, value)))
     words = reader.sequence(data.get("prohibited_words", []), f"{path}.prohibited_words", 100, 0)

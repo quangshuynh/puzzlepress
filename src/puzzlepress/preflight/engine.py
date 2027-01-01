@@ -16,7 +16,7 @@ from ..interior.design import resolve_design
 from ..interior.inspection import PdfFacts, read_pdf_facts
 from ..interior.issues import InteriorError, LayoutIssue
 from ..interior.model import InteriorLayout
-from ..interior.spec import PROFILES, PrintSpecification, to_inches
+from ..interior.spec import PROFILES, PrintSpecification, book_spec
 from ..models import Project
 from ..publication import PublicationPlan
 from .context import Context, InteriorArtifacts, parse_manifest
@@ -33,12 +33,14 @@ class PreflightResult:
     plan: PublicationPlan | None
 
 
-def _spec(manifest: dict[str, object] | None) -> PrintSpecification | None:
+def _spec(project: Project, manifest: dict[str, object] | None) -> PrintSpecification | None:
+    """The specification a build of this project would use for the recorded profile."""
     if manifest is None:
         return None
     profile = manifest["print_profile"]
     assert isinstance(profile, dict)
-    return PROFILES.get(str(profile.get("profile_id")))
+    built = str(profile.get("profile_id"))
+    return book_spec(project.printing, built) if built in PROFILES else None
 
 
 def preflight_interior(
@@ -57,7 +59,7 @@ def preflight_interior(
     manifest, manifest_problem = (
         parse_manifest(artifacts.manifest) if artifacts.manifest is not None else (None, None)
     )
-    spec = _spec(manifest)
+    spec = _spec(project, manifest)
     build_error: InteriorError | None = None
     if spec is not None and not (
         expected is not None
@@ -162,8 +164,8 @@ def _profile(spec: PrintSpecification | None) -> dict[str, object] | None:
         "description": spec.description,
         "trim": {
             "name": spec.trim.name,
-            "width_in": to_inches(spec.trim.width),
-            "height_in": to_inches(spec.trim.height),
+            "width_in": spec.trim.inches[0],
+            "height_in": spec.trim.inches[1],
         },
         "bleed": spec.bleed,
     }

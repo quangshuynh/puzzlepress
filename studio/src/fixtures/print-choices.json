@@ -1,0 +1,1666 @@
+[
+  {
+    "id": "paperback-8.5x11",
+    "description": "8.5 x 11 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 612.0,
+      "height": 792
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 590
+    }
+  },
+  {
+    "id": "paperback-8.5x11-cream",
+    "description": "8.5 x 11 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 612.0,
+      "height": 792
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 550
+    }
+  },
+  {
+    "id": "paperback-5x8",
+    "description": "5 x 8 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 360,
+      "height": 576
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-5x8-cream",
+    "description": "5 x 8 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 360,
+      "height": 576
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-5.06x7.81",
+    "description": "5.06 x 7.81 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 364.32,
+      "height": 562.32
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-5.06x7.81-cream",
+    "description": "5.06 x 7.81 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 364.32,
+      "height": 562.32
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-5.25x8",
+    "description": "5.25 x 8 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 378.0,
+      "height": 576
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-5.25x8-cream",
+    "description": "5.25 x 8 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 378.0,
+      "height": 576
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-5.5x8.5",
+    "description": "5.5 x 8.5 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 396.0,
+      "height": 612.0
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-5.5x8.5-cream",
+    "description": "5.5 x 8.5 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 396.0,
+      "height": 612.0
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-6x9",
+    "description": "6 x 9 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 432,
+      "height": 648
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-6x9-cream",
+    "description": "6 x 9 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 432,
+      "height": 648
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-6.14x9.21",
+    "description": "6.14 x 9.21 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 442.08,
+      "height": 663.12
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-6.14x9.21-cream",
+    "description": "6.14 x 9.21 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 442.08,
+      "height": 663.12
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-6.69x9.61",
+    "description": "6.69 x 9.61 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 481.68,
+      "height": 691.92
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-6.69x9.61-cream",
+    "description": "6.69 x 9.61 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 481.68,
+      "height": 691.92
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-7x10",
+    "description": "7 x 10 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 504,
+      "height": 720
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-7x10-cream",
+    "description": "7 x 10 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 504,
+      "height": 720
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-7.44x9.69",
+    "description": "7.44 x 9.69 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 535.68,
+      "height": 697.68
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-7.44x9.69-cream",
+    "description": "7.44 x 9.69 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 535.68,
+      "height": 697.68
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-7.5x9.25",
+    "description": "7.5 x 9.25 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 540.0,
+      "height": 666.0
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-7.5x9.25-cream",
+    "description": "7.5 x 9.25 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 540.0,
+      "height": 666.0
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-8x10",
+    "description": "8 x 10 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 576,
+      "height": 720
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-8x10-cream",
+    "description": "8 x 10 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 576,
+      "height": 720
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-8.25x6",
+    "description": "8.25 x 6 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 594.0,
+      "height": 432
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 800
+    }
+  },
+  {
+    "id": "paperback-8.25x6-cream",
+    "description": "8.25 x 6 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 594.0,
+      "height": 432
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 750
+    }
+  },
+  {
+    "id": "paperback-8.25x8.25",
+    "description": "8.25 x 8.25 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 594.0,
+      "height": 594.0
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 800
+    }
+  },
+  {
+    "id": "paperback-8.25x8.25-cream",
+    "description": "8.25 x 8.25 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 594.0,
+      "height": 594.0
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 750
+    }
+  },
+  {
+    "id": "paperback-8.27x11.69",
+    "description": "8.27 x 11.69 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 595.44,
+      "height": 841.68
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 780
+    }
+  },
+  {
+    "id": "paperback-8.27x11.69-cream",
+    "description": "8.27 x 11.69 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 595.44,
+      "height": 841.68
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 730
+    }
+  },
+  {
+    "id": "paperback-8.5x8.5",
+    "description": "8.5 x 8.5 in paperback interior, black ink on white paper, no bleed",
+    "paper": "white",
+    "trim": {
+      "width": 612.0,
+      "height": 612.0
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 590
+    }
+  },
+  {
+    "id": "paperback-8.5x8.5-cream",
+    "description": "8.5 x 8.5 in paperback interior, black ink on cream paper, no bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 612.0,
+      "height": 612.0
+    },
+    "bleed": false,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.25,
+      "top": 0.25,
+      "bottom": 0.25
+    },
+    "pages": {
+      "min": 24,
+      "max": 550
+    }
+  },
+  {
+    "id": "paperback-8.5x11-bleed",
+    "description": "8.5 x 11 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 612.0,
+      "height": 792
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 590
+    }
+  },
+  {
+    "id": "paperback-8.5x11-cream-bleed",
+    "description": "8.5 x 11 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 612.0,
+      "height": 792
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 550
+    }
+  },
+  {
+    "id": "paperback-5x8-bleed",
+    "description": "5 x 8 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 360,
+      "height": 576
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-5x8-cream-bleed",
+    "description": "5 x 8 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 360,
+      "height": 576
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-5.06x7.81-bleed",
+    "description": "5.06 x 7.81 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 364.32,
+      "height": 562.32
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-5.06x7.81-cream-bleed",
+    "description": "5.06 x 7.81 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 364.32,
+      "height": 562.32
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-5.25x8-bleed",
+    "description": "5.25 x 8 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 378.0,
+      "height": 576
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-5.25x8-cream-bleed",
+    "description": "5.25 x 8 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 378.0,
+      "height": 576
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-5.5x8.5-bleed",
+    "description": "5.5 x 8.5 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 396.0,
+      "height": 612.0
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-5.5x8.5-cream-bleed",
+    "description": "5.5 x 8.5 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 396.0,
+      "height": 612.0
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-6x9-bleed",
+    "description": "6 x 9 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 432,
+      "height": 648
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-6x9-cream-bleed",
+    "description": "6 x 9 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 432,
+      "height": 648
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-6.14x9.21-bleed",
+    "description": "6.14 x 9.21 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 442.08,
+      "height": 663.12
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-6.14x9.21-cream-bleed",
+    "description": "6.14 x 9.21 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 442.08,
+      "height": 663.12
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-6.69x9.61-bleed",
+    "description": "6.69 x 9.61 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 481.68,
+      "height": 691.92
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-6.69x9.61-cream-bleed",
+    "description": "6.69 x 9.61 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 481.68,
+      "height": 691.92
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-7x10-bleed",
+    "description": "7 x 10 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 504,
+      "height": 720
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-7x10-cream-bleed",
+    "description": "7 x 10 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 504,
+      "height": 720
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-7.44x9.69-bleed",
+    "description": "7.44 x 9.69 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 535.68,
+      "height": 697.68
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-7.44x9.69-cream-bleed",
+    "description": "7.44 x 9.69 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 535.68,
+      "height": 697.68
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-7.5x9.25-bleed",
+    "description": "7.5 x 9.25 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 540.0,
+      "height": 666.0
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-7.5x9.25-cream-bleed",
+    "description": "7.5 x 9.25 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 540.0,
+      "height": 666.0
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-8x10-bleed",
+    "description": "8 x 10 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 576,
+      "height": 720
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 828
+    }
+  },
+  {
+    "id": "paperback-8x10-cream-bleed",
+    "description": "8 x 10 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 576,
+      "height": 720
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 776
+    }
+  },
+  {
+    "id": "paperback-8.25x6-bleed",
+    "description": "8.25 x 6 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 594.0,
+      "height": 432
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 800
+    }
+  },
+  {
+    "id": "paperback-8.25x6-cream-bleed",
+    "description": "8.25 x 6 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 594.0,
+      "height": 432
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.5,
+      "bottom": 0.5
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 750
+    }
+  },
+  {
+    "id": "paperback-8.25x8.25-bleed",
+    "description": "8.25 x 8.25 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 594.0,
+      "height": 594.0
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 800
+    }
+  },
+  {
+    "id": "paperback-8.25x8.25-cream-bleed",
+    "description": "8.25 x 8.25 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 594.0,
+      "height": 594.0
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 750
+    }
+  },
+  {
+    "id": "paperback-8.27x11.69-bleed",
+    "description": "8.27 x 11.69 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 595.44,
+      "height": 841.68
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 780
+    }
+  },
+  {
+    "id": "paperback-8.27x11.69-cream-bleed",
+    "description": "8.27 x 11.69 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 595.44,
+      "height": 841.68
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 730
+    }
+  },
+  {
+    "id": "paperback-8.5x8.5-bleed",
+    "description": "8.5 x 8.5 in paperback interior, black ink on white paper, full bleed",
+    "paper": "white",
+    "trim": {
+      "width": 612.0,
+      "height": 612.0
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 590
+    }
+  },
+  {
+    "id": "paperback-8.5x8.5-cream-bleed",
+    "description": "8.5 x 8.5 in paperback interior, black ink on cream paper, full bleed",
+    "paper": "cream",
+    "trim": {
+      "width": 612.0,
+      "height": 612.0
+    },
+    "bleed": true,
+    "margins": {
+      "inside": 0.75,
+      "outside": 0.5,
+      "top": 0.625,
+      "bottom": 0.625
+    },
+    "least_margins": {
+      "inside": 0.375,
+      "outside": 0.375,
+      "top": 0.375,
+      "bottom": 0.375
+    },
+    "pages": {
+      "min": 24,
+      "max": 550
+    }
+  }
+]

@@ -20,9 +20,9 @@ import {
 } from './cover-elements-model';
 import { ROLES, bodyFace, layerOf, round, setLayer } from './cover-model';
 import { RichTextEditor } from './rich-text';
-import { BUNDLED, Group, NumberField, PhotoInspector, SEVERITY, Slider } from './cover-inspector';
+import { BUNDLED, Group, PhotoInspector, SEVERITY } from './cover-inspector';
 import { ColorField, EyeIcon, Segmented } from './cover-tools';
-import { FieldErrors, matchIssues, type Source } from './editor-fields';
+import { FieldErrors, matchIssues, NumberField, Slider, type Source } from './editor-fields';
 import type {
   CoverCheck,
   CoverConfig,

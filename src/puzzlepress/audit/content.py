@@ -14,6 +14,12 @@ from ..batch import BatchReport, PuzzleResult
 from ..wordsearch import Direction
 from .model import Basis, Category, LevelFacts, Priority, Recommendation
 
+REDRAW = "A new variant number draws another grid for one puzzle."
+SPREAD = (
+    " Version 2 of the grid rules (Puzzles page, or generation_version: 2 in book.yaml) draws "
+    "every grid anew and spreads the words over the level's directions."
+)
+
 
 def is_diagonal(direction: Direction) -> bool:
     return direction.dx != 0 and direction.dy != 0
@@ -82,6 +88,8 @@ def _unused_directions(report: BatchReport, pages: Mapping[str, int]) -> list[Re
     by_level: dict[str, list[PuzzleResult]] = {}
     for result in _generated(report):
         by_level.setdefault(result.difficulty, []).append(result)
+    older = any(r.puzzle.generation_version < 2 for r in _generated(report) if r.puzzle)
+    redraw = REDRAW + (SPREAD if older else "")
     for level, results in by_level.items():
         for label, test in (("diagonal", is_diagonal), ("backward", is_backward)):
             allowing = [
@@ -105,8 +113,7 @@ def _unused_directions(report: BatchReport, pages: Mapping[str, int]) -> list[Re
                     f"The level allows {label} words, but the generator placed none in "
                     f"{', '.join(none)}. The grids are valid; this is how words happened to fit.",
                     "Nothing needs fixing unless the instructions or description promise "
-                    f"{label} words in every puzzle; say words may run that way. Changing it "
-                    "means regenerating those grids.",
+                    f"{label} words in every puzzle; say words may run that way. {redraw}",
                     "quality",
                     pages=_pages(none, pages),
                     puzzles=tuple(none),
@@ -131,8 +138,7 @@ def _unused_directions(report: BatchReport, pages: Mapping[str, int]) -> list[Re
                         f"The level's median is {middle:g} backward words per puzzle; "
                         + ", ".join(f"{i} has {backward[i]}" for i in sparse)
                         + ".",
-                        "Review whether these puzzles feel easier than their neighbours; "
-                        "regenerating with a new seed would change their grids.",
+                        f"Review whether these puzzles feel easier than their neighbours. {redraw}",
                         "quality",
                         pages=_pages(sparse, pages),
                         puzzles=tuple(sparse),

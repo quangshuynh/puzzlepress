@@ -8,8 +8,9 @@ rejects content that does not fit instead of shrinking it below profile limits.
 import hashlib
 import json
 import math
+from collections import Counter
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ..batch import BatchReport, puzzle_digest
 from ..cover_config import Crop
@@ -46,12 +47,14 @@ from .geometry import (
     fit_grid,
     max_cell_for_letter,
     page_frame,
+    solution_arrangement,
     solution_slots,
     solution_template,
 )
 from .images import NO_PHOTOS, InteriorPhotos, place_photo
 from .issues import InteriorError, LayoutIssue
 from .model import (
+    EPSILON,
     Anchor,
     Box,
     Element,
@@ -64,6 +67,7 @@ from .model import (
     Polygon,
     Rule,
     SolutionMark,
+    TextLine,
 )
 from .spec import KDP, FolioPlacement, PrintSpecification, to_inches, validate_print_spec
 from .text import text_line, wrap_text
@@ -73,6 +77,7 @@ RENDERER_VERSION = 2
 
 # Template spacing (points). Changing any value changes output: bump RENDERER_VERSION.
 FOLIO_BAND = 24.0  # Reserved at the bottom of every live area for the page number.
+HEAD_BAND = 30.0  # Reserved at the top of the live area of a page with a running head.
 TEXT_MEASURE = 396.0  # 5.5 in reading measure for running text.
 HEADING_GAP = 24.0
 WORD_GAP = 22.0  # Between a puzzle grid's painted frame and its word list.
@@ -83,6 +88,10 @@ SOLUTION_GAP_X = 24.0
 SOLUTION_GAP_Y = 20.0
 CAPTION_GAP = 6.0
 NOTES_SPACING = 27.0
+CONTENTS_SIZE = 13.0  # Every line of a contents page, as large as a word list.
+CONTENTS_LEADING = 1.3  # Between the lines of one wrapped title.
+CONTENTS_COLUMN = 16.0  # Between the page numbers and the titles beside them.
+CONTENTS_GAPS = (13.0, 9.0, 6.0, 3.0)  # Between two entries; the widest that fits is used.
 MARK_RADIUS = 0.4  # Capsule radius as a fraction of one cell.
 MUTED_GRAY = 0.55  # Non-solution letters on solution pages.
 NOTES_GRAY = 0.6
@@ -102,6 +111,19 @@ BANNER_PAD_Y = 7.0
 BANNER_RADIUS = 6.0
 BANNER_RULE = 2.0  # The heavy rule of a `rule` banner.
 OUTLINE_STROKE = 1.25
+FOLIO_RULE = 24.0  # The short rule above a page number.
+
+# What an author can change about text that does not fit.
+CHOSEN_SIZES = {"title": "title size", "puzzle_title": "title size", "theme": "theme size"}
+WIDER = " or choose a wider page."
+FEWER_WORDS = "List fewer words, use a smaller word size or choose a larger page size."
+TITLE_PAGE_FULL = (
+    "The title page is too full. Shorten the title or subtitle, or use a smaller title size."
+)
+# Problems of the content, which repeat wherever the same content does.
+CONTENT_CODES = frozenset(
+    {"grid_too_small", "text_overflow", "unsupported_character", "word_list_overflow"}
+)
 PAGE_FRAME_PAD = 14.0  # Content keeps this far inside a page frame's stroke.
 PAGE_FRAME_RADIUS = 10.0
 MOTIF_HEIGHT = {
@@ -139,6 +161,7 @@ def verify_puzzle_bindings(
     Puzzle IDs alone are never trusted. Nothing is regenerated.
     """
     issues: list[LayoutIssue] = []
+    explained = {d.path for d in plan.diagnostics}  # Said once, not for every page it is on.
     if not plan.complete:
         issues.extend(
             LayoutIssue("incomplete_plan", d.message, region=d.path) for d in plan.diagnostics
@@ -180,7 +203,8 @@ def verify_puzzle_bindings(
 
             result = results.get(ref.id)
             if result is None or result.puzzle is None or result.errors:
-                fail("missing_puzzle", "No generated puzzle for entry.")
+                if f"word_search.puzzles.{ref.ordinal - 1}" not in explained:
+                    fail("missing_puzzle", f"Puzzle {ref.id} was not generated for this page.")
                 continue
             actual = puzzle_digest(result.puzzle)
             if ref.digest != actual:
@@ -263,9 +287,10 @@ class _Page:
 
     @property
     def page_body(self) -> Box:
-        """The live area above the folio band."""
+        """The live area above the folio band and below any running head."""
         content = self.frame.content
-        return Box(content.x, content.y + FOLIO_BAND, content.width, content.height - FOLIO_BAND)
+        reserved = FOLIO_BAND + (HEAD_BAND if self.plan_page.running_head is not None else 0.0)
+        return Box(content.x, content.y + FOLIO_BAND, content.width, content.height - reserved)
 
     @property
     def body(self) -> Box:
@@ -326,7 +351,8 @@ class _Page:
         if missing:
             self.issue(
                 "unsupported_character",
-                "The bundled font cannot draw these characters.",
+                f"The bundled fonts have no character for {' '.join(missing)} in {_quoted(text)}. "
+                "Write it another way.",
                 region=region,
                 actual=" ".join(f"U+{ord(c):04X}" for c in missing),
             )
@@ -360,9 +386,11 @@ class _Page:
         """Place wrapped text from `top` downward; return the block's bottom edge."""
         wrapped = wrap_text(text, face, size, measure.width)
         if wrapped.overflow_word is not None:
+            chosen = CHOSEN_SIZES.get(role)
             self.issue(
                 "text_overflow",
-                "A word is wider than the available measure.",
+                f"{_quoted(wrapped.overflow_word)} is wider than the space for it. Shorten it"
+                + (f", or use a smaller {chosen} or a wider page." if chosen else WIDER),
                 region=role,
                 actual=f"{wrapped.overflow_width:.2f} pt",
                 required=f"at most {measure.width:.2f} pt",
@@ -381,11 +409,13 @@ class _Page:
                 self.line(role, text_value, face, size, x, baseline, anchor, gray)
         return baseline - DESCENT * size
 
-    def require_within(self, role: str, bottom: float, floor: float, height: float) -> None:
+    def require_within(
+        self, role: str, bottom: float, floor: float, height: float, message: str
+    ) -> None:
         if bottom < floor - 1e-6:
             self.issue(
                 "text_overflow",
-                "Text does not fit its region.",
+                message,
                 region=role,
                 actual=f"{height + (floor - bottom):.2f} pt tall",
                 required=f"at most {height:.2f} pt",
@@ -401,6 +431,36 @@ class _Page:
             elements=tuple(self.elements),
             folio=number.label if number.displayed else None,
         )
+
+
+def _quoted(text: str) -> str:
+    """Authored text as a message names it: on one line and cut to a readable length."""
+    line = " ".join(text.split())
+    return repr(line if len(line) <= 40 else line[:39].rstrip() + "\u2026")
+
+
+def _too_long(text: str, over: float, leading: float) -> str:
+    lines = math.ceil(over / leading - 1e-6)
+    return (
+        f"{text} is {lines} line{'' if lines == 1 else 's'} too long for its page. Shorten it or "
+        "choose a larger page size."
+    )
+
+
+def once_each(issues: list[LayoutIssue]) -> tuple[LayoutIssue, ...]:
+    """The same problem of the content on many pages, once: where it first occurs."""
+    times = Counter((i.code, i.message) for i in issues if i.code in CONTENT_CODES)
+    kept: list[LayoutIssue] = []
+    for issue in issues:
+        more = times.get((issue.code, issue.message))
+        if more is None:
+            kept.append(issue)
+        elif more:
+            pages = "one more page" if more == 2 else f"{more - 1} more pages"
+            also = f" The same goes for {pages}." if more > 1 else ""
+            kept.append(replace(issue, message=issue.message + also))
+            times[issue.code, issue.message] = 0
+    return tuple(kept)
 
 
 def layout_interior(
@@ -451,12 +511,14 @@ def layout_interior(
             ),
         )
     density = solution_template(largest) if largest else 1
+    padded = _frame_crosses_dividers(plan, spec, design, photos)
     unreadable = _unreadable_solutions(plan, puzzles, spec, design, density) if largest else None
     # Spreads put each word list on its own page, facing a grid-only page.
     spread = {p.puzzle.id for p in plan.pages if p.kind is PageKind.PUZZLE_WORDS and p.puzzle}
     renderers: dict[PageKind, Callable[[_Page], None]] = {
         PageKind.TITLE_PAGE: _title_page,
         PageKind.COPYRIGHT_PAGE: _copyright_page,
+        PageKind.CONTENTS: lambda page: _contents_page(page, plan),
         PageKind.INSTRUCTIONS: _text_page,
         PageKind.ABOUT: _text_page,
         PageKind.NOTES: _notes_page,
@@ -466,7 +528,7 @@ def layout_interior(
             page, puzzles, plan, density, unreadable is not None
         ),
         PageKind.BLANK: lambda page: None,
-        PageKind.DIVIDER: _divider_page,
+        PageKind.DIVIDER: lambda page: _divider_page(page, padded),
     }
     pages: list[PhysicalPage] = []
     issues: list[LayoutIssue] = [] if unreadable is None else [unreadable]
@@ -482,13 +544,15 @@ def layout_interior(
             if page.themed:
                 _decorate(page)
             renderer(page)
+            if plan_page.running_head is not None:
+                _running_head(page, plan_page.running_head)
             if plan_page.number.displayed:
                 _folio(page)
         issues.extend(page.issues)
         style_warnings.extend(page.warnings)
         pages.append(page.freeze())
     if issues:
-        raise InteriorError("layout", tuple(issues))
+        raise InteriorError("layout", once_each(issues))
     return InteriorLayout(
         spec=spec,
         book_id=plan.book_id,
@@ -558,11 +622,13 @@ def answer_fits(
     """Each supported density's smallest solution letter for these grid sizes.
 
     Computed with the solution renderer's own slot geometry on a page with the
-    section heading and one without, so it agrees with what a build would draw.
+    section heading and one without, so it agrees with what a build would draw. A
+    running head on later pages takes less room than that heading.
     """
     t = spec.typography
     found: list[AnswerFit] = []
-    for density, (columns, rows) in sorted(SOLUTION_TEMPLATES.items()):
+    for density in sorted(SOLUTION_TEMPLATES):
+        columns, rows = solution_arrangement(density, spec.trim.landscape)
         letter, worst = t.solution_letter_max, None
         probes = (_solution_probe(spec, design, heading, 1), _solution_probe(spec, design, None, 2))
         for probe in probes:
@@ -598,11 +664,12 @@ def _unreadable_solutions(
     if chosen.fits:
         return None
     viable = [n for n, fit in fits.items() if fit.fits]
-    advice = (
-        f"Choose {max(viable)} solutions a page or fewer."
-        if viable
-        else "No solutions-per-page choice fits these grids on this trim size."
-    )
+    if not viable:
+        advice = "No solutions-per-page choice fits these grids on this trim size."
+    elif max(viable) == 1:
+        advice = "Choose 1 solution a page."
+    else:
+        advice = f"Choose {max(viable)} solutions a page or fewer."
     width, height = chosen.grid or (0, 0)
     return LayoutIssue(
         "solution_layout_unreadable",
@@ -616,15 +683,43 @@ def _unreadable_solutions(
     )
 
 
+def _placement(page: _Page) -> FolioPlacement:
+    """Where the page number stands, and any running head above it."""
+    folio = page.design.folio
+    return page.spec.folio_placement if folio is None else FolioPlacement(folio)
+
+
+def _running_head(page: _Page, text: str) -> None:
+    """One quiet line at the top of the live area, in line with the page number."""
+    text = " ".join(text.split())
+    size = page.spec.typography.folio
+    content = page.frame.content
+    width = text_width(text, Face.REGULAR, size)
+    if width > content.width:
+        page.issue(
+            "text_overflow",
+            f"The running head {text!r} is wider than the page. Shorten that title, or let "
+            "running heads name something else on this side.",
+            region="running_head",
+            actual=f"{width:.2f} pt",
+            required=f"at most {content.width:.2f} pt",
+        )
+        return
+    if _placement(page) is FolioPlacement.CENTER:
+        x, anchor = page.center_x, Anchor.MIDDLE
+    elif page.frame.recto:
+        x, anchor = content.right, Anchor.END
+    else:
+        x, anchor = content.x, Anchor.START
+    baseline = content.top - ASCENT * size
+    page.line("running_head", text, Face.REGULAR, size, x, baseline, anchor, LABEL_GRAY)
+
+
 def _folio(page: _Page) -> None:
     size = page.spec.typography.folio
     content = page.frame.content
     baseline = content.y + DESCENT * size
-    placement = (
-        page.spec.folio_placement
-        if page.design.folio is None
-        else FolioPlacement(page.design.folio)
-    )
+    placement = _placement(page)
     style = FolioStyle.PLAIN.value if page.look is None else page.look.folio_style
     label = page.plan_page.number.label
     inset = 0.0
@@ -646,8 +741,11 @@ def _folio(page: _Page) -> None:
     text = page.elements[-1].bounds
     if style == FolioStyle.RULE.value:
         y = text.top + 4.0
-        middle = text.x + text.width / 2
-        _rule(page, "folio_rule", middle - 12, middle + 12, y, _stroke_gray(look.accent_gray))
+        start = text.x + text.width / 2 - FOLIO_RULE / 2
+        if placement is not FolioPlacement.CENTER:
+            # Centred on a short number at the outer edge, the rule would leave the live area.
+            start = content.right - FOLIO_RULE if page.frame.recto else content.x
+        _rule(page, "folio_rule", start, start + FOLIO_RULE, y, _stroke_gray(look.accent_gray))
         return
     box = Box(
         text.x - 4.0,
@@ -744,7 +842,7 @@ def _title_page(page: _Page) -> None:
             Anchor.MIDDLE,
         )
         floor = body.y + height + 18
-    page.require_within("title_page", bottom, floor, body.top - floor)
+    page.require_within("title_page", bottom, floor, body.top - floor, TITLE_PAGE_FULL)
 
 
 def _copyright_page(page: _Page) -> None:
@@ -758,7 +856,7 @@ def _copyright_page(page: _Page) -> None:
     if wrapped.overflow_word is None and height > measure.height:
         page.issue(
             "text_overflow",
-            "Text does not fit its region.",
+            _too_long("The copyright text", height - measure.height, leading),
             region="copyright",
             actual=f"{height:.2f} pt tall",
             required=f"at most {measure.height:.2f} pt",
@@ -879,7 +977,77 @@ def _text_page(page: _Page) -> None:
     bottom = page.block(
         "body", matter.text, Face.REGULAR, t.body, t.body * 1.45, measure, top, Anchor.START
     )
-    page.require_within("body", bottom, measure.y, top - measure.y)
+    page.require_within(
+        "body",
+        bottom,
+        measure.y,
+        top - measure.y,
+        _too_long(f"The text under {_quoted(matter.title)}", measure.y - bottom, t.body * 1.45),
+    )
+
+
+def _contents_page(page: _Page, plan: PublicationPlan) -> None:
+    """Page numbers in one column with the parts they lead to beside them, no dot leaders.
+
+    The list is centred as one block, like a word list. A long one closes up; one that
+    still does not fit is refused, never set smaller or continued on another page.
+    """
+    matter, entries = page.plan_page.matter, page.plan_page.contents
+    assert matter is not None and matter.title is not None and entries
+    top = _heading(page, matter.title) - HEADING_GAP
+    measure, size = _measure(page), CONTENTS_SIZE
+    leading = size * CONTENTS_LEADING
+    labels = [plan.pages[entry.page - 1].number.label for entry in entries]
+    column = max(text_width(label, Face.REGULAR, size) for label in labels) + CONTENTS_COLUMN
+    wrapped = [wrap_text(e.title, Face.REGULAR, size, measure.width - column) for e in entries]
+    for title in wrapped:
+        if title.overflow_word is not None:
+            page.issue(
+                "text_overflow",
+                f"{_quoted(title.overflow_word)} is wider than a line of the contents page. "
+                "Shorten the title it stands in or choose a wider page.",
+                region="contents",
+                actual=f"{title.overflow_width:.2f} pt",
+                required=f"at most {measure.width - column:.2f} pt",
+            )
+            return
+    lines = sum(len(title.lines) for title in wrapped)
+    room = top - measure.y
+    heights = [
+        (lines - len(entries)) * leading
+        + (len(entries) - 1) * (leading + gap)
+        + (ASCENT + DESCENT) * size
+        for gap in CONTENTS_GAPS
+    ]
+    gap = next((g for g, tall in zip(CONTENTS_GAPS, heights, strict=True) if tall <= room), None)
+    if gap is None:
+        page.issue(
+            "contents_too_long",
+            f"The contents page has no room for the {len(entries)} parts of this book. Give "
+            "the puzzles fewer themes, or leave the contents page out.",
+            region="contents",
+            actual=f"{heights[-1]:.2f} pt tall",
+            required=f"at most {room:.2f} pt",
+        )
+        return
+    widest = max(text_width(line, Face.REGULAR, size) for title in wrapped for line in title.lines)
+    x = page.center_x - (column + widest) / 2 + column
+    baseline = top - ASCENT * size
+    for label, title in zip(labels, wrapped, strict=True):
+        page.line(
+            "contents_page",
+            label,
+            Face.REGULAR,
+            size,
+            x - CONTENTS_COLUMN,
+            baseline,
+            Anchor.END,
+            LABEL_GRAY,
+        )
+        for line in title.lines:
+            page.line("contents_title", line, Face.REGULAR, size, x, baseline)
+            baseline -= leading
+        baseline -= gap
 
 
 def _notes_page(page: _Page) -> None:
@@ -941,11 +1109,13 @@ def _word_table(
         leading = WORD_LEADING if look is None else look.word_leading
     gap = page.gap(WORD_COLUMN_GAP)
     width = page.body.width
-    widest = max(text_width(word, face, size) for word in words)
+    longest = max(words, key=lambda word: text_width(word, face, size))
+    widest = text_width(longest, face, size)
     if widest > width:
         page.issue(
             "word_list_overflow",
-            "A word-list entry is wider than the page's live area.",
+            f"{_quoted(longest)} in the word list is wider than the page. Use a smaller word "
+            "size, a shorter word or a wider page.",
             region="word_list",
             actual=f"{widest:.2f} pt",
             required=f"at most {width:.2f} pt",
@@ -981,11 +1151,28 @@ def _place_word_table(page: _Page, table: _WordTable, top: float) -> None:
         page.line("word_list", word, table.face, table.size, x, baseline)
 
 
-def _grid_letters_fit(page: _Page, geometry: GridGeometry, minimum: float, region: str) -> bool:
+def _grid_letters_fit(
+    page: _Page, puzzle: WordSearch, geometry: GridGeometry, minimum: float, region: str
+) -> bool:
     if geometry.cell <= 0 or geometry.letter_size < minimum - 1e-6:
+        size = puzzle.config.size
+        letters = math.floor(max(geometry.letter_size, 0) * 10) / 10
         page.issue(
             "grid_too_small",
-            "Grid letters would fall below the profile's minimum size.",
+            f"A {size.width} x {size.height} grid "
+            + (
+                f"would print letters of only {letters:g} pt on this page; the smallest is "
+                f"{minimum:g} pt. "
+                if letters >= 1
+                else "has no room on this page. "
+            )
+            + "Use a smaller grid for this level, "
+            + (
+                "list fewer words, make the titles smaller "
+                if region == "puzzle_grid"
+                else "print fewer solutions on a page "
+            )
+            + "or choose a larger page size.",
             region=region,
             actual=f"{max(geometry.letter_size, 0):.2f} pt",
             required=f"at least {minimum:g} pt",
@@ -1132,7 +1319,8 @@ def _answer_reference(page: _Page, plan: PublicationPlan) -> float:
     if width > body.width:
         page.issue(
             "text_overflow",
-            "The answer reference is wider than the page.",
+            f"The answer reference {_quoted(text)} is wider than the page. Shorten it or use a "
+            "smaller caption size.",
             region="answer_reference",
             actual=f"{width:.2f} pt",
             required=f"at most {body.width:.2f} pt",
@@ -1185,7 +1373,7 @@ def _puzzle_page(
         # A spread's grid page: the grid alone, centred in the space below the header.
         geometry = _fit_puzzle_grid(page, puzzle, Box(body.x, floor, body.width, available))
         if not _grid_letters_fit(
-            page, geometry, page.spec.typography.grid_letter_min, "puzzle_grid"
+            page, puzzle, geometry, page.spec.typography.grid_letter_min, "puzzle_grid"
         ):
             return
         geometry = geometry.moved(-(available - geometry.bounds.height) / 2)
@@ -1199,7 +1387,7 @@ def _puzzle_page(
     if grid_height <= 0:
         page.issue(
             "word_list_overflow",
-            "The word list leaves no room for the grid.",
+            f"The list of {len(table.words)} words leaves no room for the grid. {FEWER_WORDS}",
             region="word_list",
             actual=f"{table.height:.2f} pt tall",
             required=f"less than {available - gap:.2f} pt",
@@ -1210,7 +1398,8 @@ def _puzzle_page(
     geometry = _fit_puzzle_grid(
         page, puzzle, Box(body.x, grid_top - grid_height, body.width, grid_height)
     )
-    if not _grid_letters_fit(page, geometry, page.spec.typography.grid_letter_min, "puzzle_grid"):
+    minimum = page.spec.typography.grid_letter_min
+    if not _grid_letters_fit(page, puzzle, geometry, minimum, "puzzle_grid"):
         return
     # Center the painted grid and word list together in the space below the header.
     block = geometry.bounds.height + gap + table.height
@@ -1248,7 +1437,7 @@ def _word_page(page: _Page, puzzles: dict[str, WordSearch]) -> None:
     if table.height > available:
         page.issue(
             "word_list_overflow",
-            "The word list does not fit its page.",
+            f"The list of {len(table.words)} words does not fit its page. {FEWER_WORDS}",
             region="word_list",
             actual=f"{table.height:.2f} pt tall",
             required=f"at most {available:.2f} pt",
@@ -1264,7 +1453,13 @@ def _solution_slots(page: _Page, density: int) -> tuple[tuple[Box, ...], float]:
     if page.plan_page.heading:
         top = _heading(page, page.plan_page.heading) - page.gap(HEADING_GAP) + 6
     region = Box(body.x, body.y, body.width, top - body.y)
-    slots = solution_slots(density, region, page.gap(SOLUTION_GAP_X), page.gap(SOLUTION_GAP_Y))
+    slots = solution_slots(
+        density,
+        region,
+        page.gap(SOLUTION_GAP_X),
+        page.gap(SOLUTION_GAP_Y),
+        page.spec.trim.landscape,
+    )
     d = page.design
     caption = page.spec.typography.caption if d.caption_size is None else d.caption_size
     return slots, caption
@@ -1306,7 +1501,7 @@ def _solution_page(
         geometry = _solution_grid(page, size.width, size.height, slot, caption, density)
         if reported and geometry.letter_size < t.solution_letter_min - 1e-6:
             continue
-        if not _grid_letters_fit(page, geometry, t.solution_letter_min, "solution_grid"):
+        if not _grid_letters_fit(page, puzzle, geometry, t.solution_letter_min, "solution_grid"):
             continue
         if geometry.letter_size < COMFORT_SOLUTION_LETTER - 1e-6 and not cramped:
             cramped = True
@@ -1325,7 +1520,9 @@ def _solution_page(
         if combined > slot.width:
             page.issue(
                 "text_overflow",
-                "Solution caption is wider than its slot.",
+                f"The caption {_quoted(item.puzzle.title)} is wider than its solution. Shorten "
+                "the puzzle's title, print fewer solutions on a page or use a smaller caption "
+                "size.",
                 region="solution_caption",
                 subject=item.puzzle.id,
                 actual=f"{combined:.2f} pt",
@@ -1464,16 +1661,32 @@ def _panel(
     fill = None if tint <= 0 else 1 - tint / 100
     panel = Panel(role, box, fill, 0.0 if stroke else None, FRAME_STROKE if stroke else 0.0)
     page.elements.append(panel)
-    trim = page.frame.trim
+    _note_heavy_ink(page, panel, tint)
+    return panel
+
+
+def _note_heavy_ink(page: _Page, panel: Panel, tint: int) -> None:
+    trim, box = page.frame.trim, panel.box
     share = box.width * box.height / (trim.width * trim.height)
     if tint >= HEAVY_TINT and share >= HEAVY_SHARE:
         page.warn(
             "heavy_ink_coverage",
             f"A {tint}% black block covers {share:.0%} of the page; heavy ink can show "
             "through thin paper and darken facing pages.",
-            role,
+            panel.role,
         )
-    return panel
+
+
+def _grown(page: _Page, panel: Panel, bottom: float, tint: int) -> Panel:
+    """The block made taller, down to `bottom`, for text its usual height cannot hold."""
+    box = Box(panel.box.x, bottom, panel.box.width, panel.box.top - bottom)
+    taller = replace(panel, box=box)
+    page.elements[page.elements.index(panel)] = taller
+    page.warnings[:] = [
+        w for w in page.warnings if (w.code, w.region) != ("heavy_ink_coverage", panel.role)
+    ]
+    _note_heavy_ink(page, taller, tint)
+    return taller
 
 
 def _image(page: _Page, role: str, box: Box, sha256: str, crop: Crop) -> None:
@@ -1569,11 +1782,13 @@ def _styled_title_page(page: _Page, layout: TitleLayout) -> None:
         _image(page, "title_photo", box, photo.image.sha256, photo.crop)
         title_top = box.y - 30
     elif layout is TitleLayout.FRAMED:
+        # A printed page number keeps its place below the frame.
+        low = body.y if page.plan_page.number.displayed else page.frame.content.y
         frame = Box(
             body.x + FRAME_INSET,
-            page.frame.content.y + FRAME_INSET,
+            low + FRAME_INSET,
             body.width - 2 * FRAME_INSET,
-            body.top - page.frame.content.y - 2 * FRAME_INSET,
+            body.top - low - 2 * FRAME_INSET,
         )
         panel = _panel(page, "title_frame", frame, d.title_tint, stroke=True)
         text_gray = _text_gray(panel.fill_gray)
@@ -1622,12 +1837,14 @@ def _styled_title_page(page: _Page, layout: TitleLayout) -> None:
         )
     if panel is not None and panel.fill_gray is not None and layout is TitleLayout.COLOR_BLOCK:
         if bottom < panel.box.y + PANEL_PAD - 1e-6:
-            page.issue(
-                "text_overflow",
-                "The title and subtitle do not fit the tinted block.",
-                region="title_block",
-            )
-            return
+            if bottom - PANEL_PAD < body.y:
+                page.issue(
+                    "text_overflow",
+                    TITLE_PAGE_FULL,
+                    region="title_block",
+                )
+                return
+            bottom = _grown(page, panel, bottom - PANEL_PAD, d.title_tint).box.y
         text_gray = 0.0  # The author and imprint sit on paper below the block.
     floor = _imprint_floor(
         page, anchor, floor_measure, text_gray if layout is TitleLayout.FRAMED else 0.0
@@ -1664,11 +1881,36 @@ def _styled_title_page(page: _Page, layout: TitleLayout) -> None:
                 anchor,
                 author_gray,
             )
-    page.require_within("title_page", bottom, floor, body.top - floor)
+    page.require_within("title_page", bottom, floor, body.top - floor, TITLE_PAGE_FULL)
 
 
-def _divider_page(page: _Page) -> None:
-    """A theme divider: its title, the author's description and quote, if any."""
+def _frame_crosses_dividers(
+    plan: PublicationPlan, spec: PrintSpecification, design: InteriorDesign, photos: InteriorPhotos
+) -> bool:
+    """Whether the frame of a framed divider would run through its text at the usual measure.
+
+    One answer for the whole book, so that all its dividers look alike.
+    """
+    if design.divider_layout != DividerLayout.FRAMED.value:
+        return False
+    for entry in plan.pages:
+        if entry.divider is None:
+            continue
+        page = _Page(spec, entry, entry.index, page_frame(spec, entry.index), design, photos)
+        _divider_page(page, padded=False)
+        (frame,) = (e for e in page.elements if isinstance(e, Panel))
+        inner = frame.box.expanded(-FRAME_STROKE / 2)
+        lines = [e.bounds for e in page.elements if isinstance(e, TextLine)]
+        if any(b.x < inner.x - EPSILON or b.right > inner.right + EPSILON for b in lines):
+            return True
+    return False
+
+
+def _divider_page(page: _Page, padded: bool = False) -> None:
+    """A theme divider: its title, the author's description and quote, if any.
+
+    `padded` keeps text well inside a frame that the usual measure would cross.
+    """
     divider = page.plan_page.divider
     assert divider is not None
     t, d, body = page.spec.typography, page.design, page.body
@@ -1703,6 +1945,9 @@ def _divider_page(page: _Page) -> None:
         )
         panel = _panel(page, "divider_frame", frame, d.divider_tint, stroke=True)
         text_gray = _text_gray(panel.fill_gray)
+        if padded:
+            width = min(measure.width, frame.width - 2 * PANEL_PAD)
+            measure = Box(page.center_x - width / 2, measure.y, width, measure.height)
     bottom = page.block(
         "divider_title",
         divider.title,
@@ -1734,12 +1979,7 @@ def _divider_page(page: _Page) -> None:
     if layout is DividerLayout.BAND:
         assert panel is not None
         if bottom < panel.box.y + 12:
-            page.issue(
-                "text_overflow",
-                "The divider title does not fit its band.",
-                region="divider_band",
-            )
-            return
+            panel = _grown(page, panel, bottom - 12, d.divider_tint or 85)
         bottom = panel.box.y - 30
         text_gray = 0.0
     floor = body.y + (FRAME_INSET + PANEL_PAD if layout is DividerLayout.FRAMED else 0.0)
@@ -1779,4 +2019,15 @@ def _divider_page(page: _Page) -> None:
                 Anchor.MIDDLE,
                 text_gray,
             )
-    page.require_within("divider", bottom, floor, title_top - floor)
+    page.require_within(
+        "divider",
+        bottom,
+        floor,
+        title_top - floor,
+        f"The divider page {_quoted(divider.title)} is too full. "
+        + (
+            "Shorten its text or its quote."
+            if divider.text or divider.quote
+            else "Shorten its title, or choose another divider layout or a smaller photograph area."
+        ),
+    )

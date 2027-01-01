@@ -104,6 +104,7 @@ def run(directory: Path, spec: jobs.JobSpec, limits: dict[str, object]) -> dict[
     """Steps 2-6; returns the terminal event. Raises for failures and cancellation."""
     from ..identity import build_identity
     from ..project import load_project
+    from . import history
     from .lock import production_lock
     from .produce import check_disjoint, produce
 
@@ -155,6 +156,11 @@ def run(directory: Path, spec: jobs.JobSpec, limits: dict[str, object]) -> dict[
         finally:
             _remove_staging(root, target)
     outcome = "ready" if result.ready else "blocked"
+    if spec.builds is not None:
+        try:
+            history.keep(Path(spec.builds), "release", spec.revision, result.built, outcome)
+        except OSError as error:
+            notes.append(f"This release is missing from the build history: {error}")
     summary = manifest.get("result") if isinstance(manifest.get("result"), dict) else {}
     data = (target / "production.json").read_bytes()
     return {

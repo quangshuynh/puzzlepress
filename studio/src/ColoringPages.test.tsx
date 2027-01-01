@@ -156,6 +156,8 @@ test('front matter, layout and numbering edit the composition the plan reads', a
   await user.selectOptions(screen.getByLabelText('Page border'), 'double');
   await user.click(screen.getByRole('checkbox', { name: 'Coloring pages' }));
   await user.click(screen.getByRole('button', { name: 'Remove Instructions' }));
+  await user.click(screen.getByRole('button', { name: 'Add contents page' }));
+  expect(screen.getByRole('main')).not.toHaveTextContent(WORD_SEARCH_TERMS);
   await waitFor(() => {
     const source = plans.at(-1)!.source;
     expect(source.coloring!.layout).toEqual({ blank_reverse: false, border: 'double' });
@@ -167,8 +169,25 @@ test('front matter, layout and numbering edit the composition the plan reads', a
     expect(composition.front_matter.map((item) => item.kind)).toEqual([
       'title_page',
       'copyright_page',
+      'contents',
     ]);
   });
+});
+
+test('the title and copyright pages can count without a printed number', async () => {
+  const { plans } = mockApi();
+  const user = userEvent.setup();
+  await open();
+  const numbered = screen.getByRole('group', { name: 'Print page numbers on' });
+  const front = within(numbered).getByRole('checkbox', { name: 'Front matter pages' });
+  if (!(front as HTMLInputElement).checked) await user.click(front);
+  await user.click(within(numbered).getByRole('checkbox', { name: /^Title and copyright pages/ }));
+  await waitFor(() =>
+    expect(plans.at(-1)!.source.composition!.page_numbers).toMatchObject({
+      show_front_matter: true,
+      show_title_pages: false,
+    }),
+  );
 });
 
 test('a slow plan answer never replaces the plan of a newer draft', async () => {
@@ -206,7 +225,7 @@ test('a busy Python is retried instead of shown as an error', async () => {
   });
   history.pushState(null, '', '/books/coloring-pages/pages');
   render(<App />);
-  expect(await screen.findByText('Plan verified', {}, { timeout: 4000 })).toBeVisible();
+  expect(await screen.findByText('Plan verified')).toBeVisible();
   expect(screen.queryByText(/Generation is running/)).not.toBeInTheDocument();
   expect(calls).toBe(2);
 });

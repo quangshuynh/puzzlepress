@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from puzzlepress import dump_project, load_project, validate_project
+from puzzlepress.book_cli import describe
 from puzzlepress.publication import build_publication
 from tests.helpers import DEMO, ROOT, demo_variant, installed_puzzlepress
 
@@ -43,6 +44,18 @@ def test_text_plan_lists_reading_order_numbering_and_statistics():
     assert "blanks: 1" in result.stdout and "not a final printed page count" in result.stdout
     assert DEMO.joinpath("book.yaml").read_bytes() == before
     assert (sorted(build_dir.iterdir()) if build_dir.exists() else None) == build_before
+
+
+def test_the_pages_of_a_spread_are_told_apart():
+    def spread(data):
+        data["composition"]["puzzles"] = {"layout": "spread", "dividers": {"themes": []}}
+
+    _, plan = build_publication(demo_variant(spread))
+    lines = [describe(page, plan) for page in plan.pages]
+    first = lines.index("Word list for puzzle 1: Along the Shoreline [shoreline]")
+    assert lines[first + 1].startswith("Puzzle 1: Along the Shoreline [shoreline]; solution p. ")
+    assert lines[first - 1] == "Blank: puzzle spread starts on verso"
+    assert len(set(lines[first : first + 4])) == 4
 
 
 def test_json_plan_matches_core_and_is_identical_across_processes(tmp_path):
@@ -216,7 +229,7 @@ def test_build_with_failed_generation_reports_incomplete_plan(tmp_path):
     assert result.returncode == 1
     payload = json.loads(result.stdout)
     assert payload["stage"] == "integrity"
-    assert {d["code"] for d in payload["diagnostics"]} == {"incomplete_plan", "missing_puzzle"}
+    assert [d["code"] for d in payload["diagnostics"]] == ["incomplete_plan"]
     assert not (tmp_path / "build").exists()
 
 

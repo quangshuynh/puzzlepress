@@ -5,7 +5,6 @@ duplicates) need the files and are reported by `coloring.inspection`, never as
 schema errors, so a project with a weak drawing still loads and can be fixed.
 """
 
-import math
 import re
 
 from .coloring_config import (
@@ -30,6 +29,7 @@ from .coloring_config import (
 )
 from .content_validation import _Reader
 from .errors import ValidationIssue
+from .numeric import finite
 
 # Content-addressed artwork names: lowercase stem, then the first 12 hex digits of
 # the file's SHA-256, then the extension of its detected format.
@@ -54,7 +54,7 @@ def _number(
 ) -> float:
     if value is None:
         return default
-    if isinstance(value, bool) or not isinstance(value, int | float) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, int | float) or not finite(value):
         reader.issue(path, "type", f"Expected a number from {low} to {high}.")
         return default
     if not low <= value <= high:

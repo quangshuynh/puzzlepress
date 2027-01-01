@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import type { Generation, Project, PuzzleResult } from './types';
+import { useState, type CSSProperties } from 'react';
+import type { Cell, Generation, Project, PuzzleResult } from './types';
 import { Details, Findings, Issues, Status } from './ui';
 
 function MiniGrid({ result }: { result: PuzzleResult }) {
@@ -10,6 +10,57 @@ function MiniGrid({ result }: { result: PuzzleResult }) {
         .map((row, i) => <div key={i}>{row.slice(0, 8).split('').join(' ')}</div>) ?? (
         <span>No grid</span>
       )}
+    </div>
+  );
+}
+
+export function LetterGrid({
+  puzzle,
+  caption,
+  label = 'Letter grid',
+  cells = {},
+}: {
+  puzzle: NonNullable<PuzzleResult['puzzle']>;
+  caption: string;
+  /** Tells one grid from another on a page with several. */
+  label?: string;
+  /** The cells of each word to mark; none by default. */
+  cells?: Record<string, Cell[]>;
+}) {
+  const membership = new Map<string, string[]>();
+  for (const [target, coordinates] of Object.entries(cells))
+    for (const { x, y } of coordinates)
+      membership.set(`${x},${y}`, [...(membership.get(`${x},${y}`) ?? []), target]);
+  return (
+    <div
+      className="grid-scroll"
+      tabIndex={0}
+      role="region"
+      aria-label={`${label}, scroll horizontally for large puzzles`}
+    >
+      <table className="letter-grid" style={{ '--columns': puzzle.config.width } as CSSProperties}>
+        <caption className="sr-only">{caption}</caption>
+        <tbody>
+          {puzzle.grid.map((row, y) => (
+            <tr key={y}>
+              {[...row].map((letter, x) => {
+                const targets = membership.get(`${x},${y}`);
+                return (
+                  <td
+                    key={x}
+                    className={targets ? 'solution-cell' : ''}
+                    data-x={x}
+                    data-y={y}
+                    aria-label={`Row ${y + 1}, column ${x + 1}: ${letter}${targets ? `, solution for ${targets.join(', ')}` : ''}`}
+                  >
+                    {letter}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -94,14 +145,6 @@ export function Inspector({
 }) {
   const [solution, setSolution] = useState(false);
   const puzzle = result.puzzle;
-  const cells = generation.solution_cells[result.id] ?? {};
-  const membership = new Map<string, string[]>();
-  if (solution)
-    for (const [target, coordinates] of Object.entries(cells))
-      for (const cell of coordinates) {
-        const key = `${cell.x},${cell.y}`;
-        membership.set(key, [...(membership.get(key) ?? []), target]);
-      }
   const findings = generation.report.findings.filter((f) => f.puzzle_ids.includes(result.id));
   return (
     <>
@@ -129,8 +172,15 @@ export function Inspector({
         <section className="notice error">
           <h3>Generation failed</h3>
           <Issues issues={result.errors} />
-          <p>The engine kept the authored words, dimensions, and search limits.</p>
-          <p>Review the source configuration on disk before trying again.</p>
+          <p>
+            Your words, grid size and limits were kept as they are. A larger grid, more directions
+            or fewer words make room; another grid may already do.
+          </p>
+          <p>
+            <a href={`/books/${project.key}/edit?puzzle=${encodeURIComponent(result.id)}`}>
+              Open the puzzle
+            </a>
+          </p>
           {result.failure_stats && (
             <p>
               {result.failure_stats.attempts} attempts · {result.failure_stats.restarts} restarts
@@ -151,39 +201,11 @@ export function Inspector({
               <p className="paper-instruction">
                 {solution ? 'Authoritative solution placements' : 'Find the words. Take your time.'}
               </p>
-              <div
-                className="grid-scroll"
-                tabIndex={0}
-                role="region"
-                aria-label="Letter grid, scroll horizontally for large puzzles"
-              >
-                <table className="letter-grid">
-                  <caption className="sr-only">
-                    {result.title}, {puzzle.config.height} rows and {puzzle.config.width} columns.{' '}
-                    {solution ? 'Solution cells are marked and listed below.' : 'Puzzle view.'}
-                  </caption>
-                  <tbody>
-                    {puzzle.grid.map((row, y) => (
-                      <tr key={y}>
-                        {[...row].map((letter, x) => {
-                          const targets = membership.get(`${x},${y}`);
-                          return (
-                            <td
-                              key={x}
-                              className={targets ? 'solution-cell' : ''}
-                              data-x={x}
-                              data-y={y}
-                              aria-label={`Row ${y + 1}, column ${x + 1}: ${letter}${targets ? `, solution for ${targets.join(', ')}` : ''}`}
-                            >
-                              {letter}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <LetterGrid
+                puzzle={puzzle}
+                cells={solution ? generation.solution_cells[result.id] : undefined}
+                caption={`${result.title}, ${puzzle.config.height} rows and ${puzzle.config.width} columns. ${solution ? 'Solution cells are marked and listed below.' : 'Puzzle view.'}`}
+              />
               <p className="paper-footer">
                 {solution
                   ? 'Underlined letters belong to the solution.'
@@ -298,7 +320,7 @@ export function Inspector({
   );
 }
 
-export function Quality({ generation }: { generation: Generation }) {
+export function Quality({ generation, base }: { generation: Generation; base?: string }) {
   const report = generation.report;
   return (
     <>
@@ -307,6 +329,12 @@ export function Quality({ generation }: { generation: Generation }) {
           <h2>A considered review</h2>
           <p className="muted">
             Descriptive checks on this generated batch. Findings never change a puzzle.
+            {base && (
+              <>
+                {' '}
+                The printed pages have a <a href={`${base}/print`}>quality report</a> of their own.
+              </>
+            )}
           </p>
         </div>
         <Status tone={!report.success ? 'fail' : report.clean ? 'pass' : 'review'}>

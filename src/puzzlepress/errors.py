@@ -3,6 +3,8 @@
 from dataclasses import dataclass
 
 MAX_SEED = 2**64 - 1
+# YAML reads an unquoted 1984 as a number and an unquoted Yes as true.
+NOT_TEXT = "This must be text; put it in quotes."
 
 
 @dataclass(frozen=True)

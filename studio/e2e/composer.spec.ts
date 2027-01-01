@@ -127,7 +127,9 @@ test('compose, preview, save, reload and recover from invalid and stale drafts',
   await page.getByLabel('Section heading').fill('');
   await page.getByRole('button', { name: 'Validate draft' }).click();
   await expect(page.getByLabel('Section heading')).toHaveAttribute('aria-invalid', 'true');
-  await expect(page.getByLabel('Section heading')).toHaveAccessibleDescription(/1\.\.200/);
+  await expect(page.getByLabel('Section heading')).toHaveAccessibleDescription(
+    'This cannot be empty.',
+  );
   await axe(page);
   await page.getByLabel('Section heading').scrollIntoViewIfNeeded();
   await page.screenshot({ path: '../docs/images/studio/composer-validation.png' });

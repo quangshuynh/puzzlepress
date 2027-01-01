@@ -26,6 +26,7 @@ from ..identity import IDENTITY_VERSION
 from ..interior.build import check_output_directory
 from ..interior.issues import InteriorError
 from ..preflight.engine import ruleset_for as interior_ruleset_for
+from ..renaming import replace_when_free
 from .identity import canonical
 from .provenance import provenance_record
 from .readiness import PublishingReadinessReport, readiness_bytes
@@ -55,8 +56,9 @@ ZIP_DATE = (1980, 1, 1, 0, 0, 0)
 class PackageError(Exception):
     """An expected package failure: not ready, unsafe output or a failed write."""
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: str, message: str, problems: tuple[str, ...] = ()) -> None:
         self.code = code
+        self.problems = problems  # What exactly is wrong, where the message only counts it.
         super().__init__(message)
 
 
@@ -336,12 +338,12 @@ def write_package(
         _owned(target, package.book_id)
         if target.exists():
             retired = staged.with_name(staged.name + "-old")
-            os.replace(target, retired)
+            replace_when_free(target, retired)
         try:
-            os.replace(staged, target)
+            replace_when_free(staged, target)
         except OSError:
             if retired is not None:
-                os.replace(retired, target)
+                replace_when_free(retired, target)
                 retired = None
             raise
     except InteriorError as error:
@@ -390,9 +392,14 @@ def _write_archive(package: PublishingPackage, directory: Path) -> Path:
             os.fsync(stream.fileno())
         if staged.read_bytes() != data:
             raise PackageError("write_failed", "The archive did not read back as written.")
-        os.replace(staged, target)
+        replace_when_free(staged, target)
     except OSError as error:
-        raise PackageError("write_failed", f"Cannot write the archive: {error}") from error
+        raise PackageError(
+            "archive_not_written",
+            f"The package folder is new, but {ARCHIVE} could not be replaced and still holds "
+            f"what it held before. Close it if it is open in another program, then export "
+            f"again. ({error.strerror or error})",
+        ) from error
     finally:
         staged.unlink(missing_ok=True)
     return target

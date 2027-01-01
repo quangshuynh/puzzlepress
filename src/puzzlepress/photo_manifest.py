@@ -20,8 +20,9 @@ photos:
 ```
 
 Without `base_directory`, relative entries resolve from the manifest's folder.
-Resolution is reported at the largest size each role prints at cover-fit:
-the front panel with bleed (cover) and the interior live area (interior).
+Resolution is reported at the largest size each role prints at cover-fit on the
+book's own page: the front panel with bleed (cover) and the page inside its margins
+(interior).
 """
 
 from __future__ import annotations
@@ -30,19 +31,18 @@ import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
+from typing import TYPE_CHECKING
 
 from .errors import ProjectError, ValidationIssue
+
+if TYPE_CHECKING:
+    from .interior.spec import PrintSpecification
 
 MANIFEST_VERSION = 1
 MAX_PHOTOS = 200
 ROLES = ("cover", "interior")
 MIN_DPI = 300.0  # KDP's minimum image resolution for print.
 POOR_DPI = 150.0  # Below this, a photo is reported as unsuitable, not just low.
-# Inches each role must fill at cover-fit on the 8.5 x 11 in paperback.
-PRINT_AREA = {
-    "cover": (8.5 + 0.125, 11.0 + 0.25),  # Front panel with outside and top/bottom bleed.
-    "interior": (8.5 - 0.75 - 0.5, 11.0 - 2 * 0.625),  # Live area inside the margins.
-}
 
 
 class ManifestError(ProjectError):
@@ -185,13 +185,30 @@ def resolve_entry(raw: str, base: str | None, manifest_directory: Path | None) -
     return (manifest_directory or Path.cwd()) / path
 
 
+def print_area(spec: PrintSpecification) -> dict[str, tuple[float, float]]:
+    """The width and height in inches that a photo of each role fills at cover-fit."""
+    from .interior.spec import KDP_COVER, to_inches
+
+    trim, margins, bleed = spec.trim, spec.margins, KDP_COVER.bleed
+    return {
+        # The front panel with its outside, top and bottom bleed.
+        "cover": (to_inches(trim.width + bleed), to_inches(trim.height + 2 * bleed)),
+        "interior": (
+            to_inches(trim.width - margins.inside - margins.outside),
+            to_inches(trim.height - margins.top - margins.bottom),
+        ),
+    }
+
+
 def _windows_only(raw: str) -> bool:
     """A drive-letter path such as E:\\cameras\\x.jpg read on a non-Windows system."""
     return os.name != "nt" and bool(PureWindowsPath(raw).drive)
 
 
-def check_photo(entry: PhotoEntry, resolved: Path) -> tuple[PhotoCheck, bytes | None]:
-    """Read one file (never writing to it) and report its print suitability."""
+def check_photo(
+    entry: PhotoEntry, resolved: Path, area: tuple[float, float]
+) -> tuple[PhotoCheck, bytes | None]:
+    """Read one file (never writing to it) and report how it prints at `area` inches."""
     from .cover.assets import MAX_ASSET_BYTES, inspect_photo
     from .cover.issues import CoverError
 
@@ -221,7 +238,7 @@ def check_photo(entry: PhotoEntry, resolved: Path) -> tuple[PhotoCheck, bytes | 
         first = failure.issues[0]
         return error(first.code, first.message)
     width, height = info.width, info.height
-    area_w, area_h = PRINT_AREA[entry.role]
+    area_w, area_h = area
     # Cover-fit: the photo scales uniformly until it fills the area; the tighter
     # axis decides how many pixels per printed inch remain.
     dpi = min(width / area_w, height / area_h)
@@ -268,18 +285,21 @@ def check_photo(entry: PhotoEntry, resolved: Path) -> tuple[PhotoCheck, bytes | 
 def check_photos(
     manifest: PhotoManifest,
     manifest_directory: Path | None,
+    spec: PrintSpecification,
     project_directory: Path | None = None,
 ) -> PhotoReport:
-    """Check each listed photo; with `project_directory`, import the usable ones."""
+    """Check each listed photo at the size a book of `spec` prints it; with
+    `project_directory`, import the usable ones."""
     from dataclasses import replace
 
     from .cover.assets import import_photo
     from .cover.issues import CoverError
 
+    areas = print_area(spec)
     checks: list[PhotoCheck] = []
     for entry in manifest.entries:
         resolved = resolve_entry(entry.path, manifest.base_directory, manifest_directory)
-        check, data = check_photo(entry, resolved)
+        check, data = check_photo(entry, resolved, areas[entry.role])
         if project_directory is not None and data is not None and check.status != "error":
             try:
                 imported = import_photo(project_directory, data, resolved.name)

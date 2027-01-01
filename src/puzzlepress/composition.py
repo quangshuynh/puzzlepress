@@ -13,17 +13,28 @@ COMPOSITION_VERSION = 1
 class MatterKind(StrEnum):
     TITLE_PAGE = "title_page"
     COPYRIGHT_PAGE = "copyright_page"
+    CONTENTS = "contents"  # Lists the titled parts that follow it, with their pages.
     INSTRUCTIONS = "instructions"
     ABOUT = "about"
     NOTES = "notes"
 
 
-FRONT_MATTER_KINDS = (MatterKind.TITLE_PAGE, MatterKind.COPYRIGHT_PAGE, MatterKind.INSTRUCTIONS)
+FRONT_MATTER_KINDS = (
+    MatterKind.TITLE_PAGE,
+    MatterKind.COPYRIGHT_PAGE,
+    MatterKind.CONTENTS,
+    MatterKind.INSTRUCTIONS,
+)
 BACK_MATTER_KINDS = (MatterKind.ABOUT, MatterKind.NOTES)
+# Pages of the author's own text: a section may hold several, such as a glossary and a
+# note about the author. Every other kind appears once.
+TEXT_KINDS = (MatterKind.INSTRUCTIONS, MatterKind.ABOUT)
+MAX_MATTER_PAGES = 8  # In the front matter, and again in the back matter.
 # Fields each kind accepts, in addition to `kind`; all listed fields are required.
 MATTER_FIELDS: dict[MatterKind, tuple[str, ...]] = {
     MatterKind.TITLE_PAGE: (),
     MatterKind.COPYRIGHT_PAGE: ("text",),
+    MatterKind.CONTENTS: ("title",),
     MatterKind.INSTRUCTIONS: ("title", "text"),
     MatterKind.ABOUT: ("title", "text"),
     MatterKind.NOTES: ("title",),
@@ -43,6 +54,13 @@ class SolutionPlacement(StrEnum):
 class NumberingScheme(StrEnum):
     CONTINUOUS = "continuous"
     ROMAN_FRONT_MATTER = "roman_front_matter"
+
+
+class RunningHead(StrEnum):
+    """What the line at the top of a page names."""
+
+    BOOK_TITLE = "book_title"
+    SECTION = "section"  # The theme (by its divider's title, if any) or the solutions.
 
 
 class PuzzleLayout(StrEnum):
@@ -109,21 +127,38 @@ class PageNumberPolicy:
     # Coloring books only (None for word search, so its identities never change):
     # whether coloring pages print their number. Coloring books have no solutions.
     show_artwork: bool | None = None
+    # Whether the title and copyright pages are among the front matter that prints its
+    # number. Without one they still count, as in most printed books. Written only when
+    # false, so sources that do not say keep their identity.
+    show_title_pages: bool = True
 
     def to_dict(self) -> dict[str, object]:
-        if self.show_artwork is not None:
-            return {
-                "scheme": self.scheme.value,
-                "show_front_matter": self.show_front_matter,
-                "show_artwork": self.show_artwork,
-                "show_back_matter": self.show_back_matter,
-            }
+        body: dict[str, object] = (
+            {"show_solutions": self.show_solutions}
+            if self.show_artwork is None
+            else {"show_artwork": self.show_artwork}
+        )
         return {
             "scheme": self.scheme.value,
             "show_front_matter": self.show_front_matter,
-            "show_solutions": self.show_solutions,
+            **({} if self.show_title_pages else {"show_title_pages": False}),
+            **body,
             "show_back_matter": self.show_back_matter,
         }
+
+
+@dataclass(frozen=True)
+class RunningHeads:
+    """A line at the top of puzzle and solution pages that says where the reader is.
+
+    The page that opens the solutions prints its heading instead.
+    """
+
+    left: RunningHead = RunningHead.BOOK_TITLE
+    right: RunningHead = RunningHead.SECTION
+
+    def to_dict(self) -> dict[str, object]:
+        return {"left": self.left.value, "right": self.right.value}
 
 
 @dataclass(frozen=True)
@@ -206,6 +241,14 @@ class Composition:
     puzzle_layout: PuzzleLayout = PuzzleLayout.SINGLE
     # Coloring books only: the artwork section's placement.
     artwork: ArtworkPolicy | None = None
+    # Present only when the author turns them on, so earlier identities never change.
+    running_heads: RunningHeads | None = None
+
+    @property
+    def contents(self) -> int | None:
+        """The contents page's place in the front matter, from 0, if the book has one."""
+        kinds = [item.kind for item in self.front_matter]
+        return kinds.index(MatterKind.CONTENTS) if MatterKind.CONTENTS in kinds else None
 
     def to_dict(self) -> dict[str, object]:
         if self.artwork is not None:
@@ -220,10 +263,13 @@ class Composition:
             puzzles["layout"] = self.puzzle_layout.value
         if self.dividers is not None:
             puzzles["dividers"] = self.dividers.to_dict()
-        return {
+        data: dict[str, object] = {
             "front_matter": [item.to_dict() for item in self.front_matter],
             "puzzles": puzzles,
             "solutions": self.solutions.to_dict(),
             "back_matter": [item.to_dict() for item in self.back_matter],
             "page_numbers": self.page_numbers.to_dict(),
         }
+        if self.running_heads is not None:
+            data["running_heads"] = self.running_heads.to_dict()
+        return data

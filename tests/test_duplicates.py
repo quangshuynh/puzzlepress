@@ -10,7 +10,6 @@ import pytest
 from pypdf import PdfReader, PdfWriter
 from reportlab.pdfgen.canvas import Canvas
 
-from puzzlepress.answer_key import check_answer_key
 from puzzlepress.duplicates import (
     Thresholds,
     compare_inventories,
@@ -148,6 +147,48 @@ def test_report_separates_exact_near_within_book_and_unverified() -> None:
     )
 
 
+def test_a_repeated_grid_can_be_redrawn_for_that_puzzle_alone() -> None:
+    letters = ("ABCDEFGH",) * 8
+    old = inventory("book-1", puzzle("p1", ["ABC"], letters))
+    new = inventory("book-2", puzzle("n1", ["DEF"], letters))
+    (advice,) = compare_inventories(new, [old]).recommendations
+    assert "variant" in advice.action and "puzzle ID" not in advice.action
+
+
+def test_words_an_earlier_book_already_asked_for_are_listed_book_by_book() -> None:
+    """Not a duplicate puzzle, so not a fault, but a reader of the series meets them again."""
+    first = inventory("book-1", puzzle("p1", ["CAMSHAFT", "VALVE"]), puzzle("p2", ["CLAYTABLET"]))
+    second = inventory("book-2", puzzle("p1", ["CAMSHAFT", "SPOKE"]))
+    tablet = InventoryPuzzle(
+        "n1", ("CLAYTABLET", "PAPYRUS"), None, "verified", display_words=("PAPYRUS", "CLAY TABLET")
+    )
+    new = inventory("new", tablet, puzzle("n2", ["CAMSHAFT", "VELLUM", "PAPYRUS"]))
+    report = compare_inventories(new, [first, second])
+    assert report.clean and not report.matches
+    # Written the way the new book prints them; a word used twice in it counts once.
+    assert [(r.source, r.words) for r in report.used_before] == [
+        ("book-1", ("CAMSHAFT", "CLAY TABLET")),
+        ("book-2", ("CAMSHAFT",)),
+    ]
+    assert report.to_dict()["vocabulary"] == {
+        "words": 4,
+        "used_before": 2,
+        "previous_books": [
+            {"label": "book-1", "words": ["CAMSHAFT", "CLAY TABLET"]},
+            {"label": "book-2", "words": ["CAMSHAFT"]},
+        ],
+    }
+    text = report_markdown(report)
+    assert "## Words used before (2 of 4)" in text
+    assert "- book-1 (2): CAMSHAFT, CLAY TABLET\n- book-2 (1): CAMSHAFT\n" in text
+
+
+def test_a_book_with_only_new_words_says_so() -> None:
+    old = inventory("old", puzzle("p1", ["CCC", "DDD"]))
+    report = compare_inventories(inventory("new", puzzle("n1", ["AAA", "BBB"])), [old])
+    assert "## Words used before (0 of 2)\n\nNone.\n" in report_markdown(report)
+
+
 def test_clean_needs_complete_coverage_everywhere() -> None:
     new = inventory("new", puzzle("n1", ["AAA", "BBB"]))
     old = inventory("old", puzzle("p1", ["CCC", "DDD"]), status="unconfirmed")
@@ -275,19 +316,3 @@ def test_load_inventory_detects_each_source_kind(built, tmp_path) -> None:
     (tmp_path / "notes.txt").write_text("x", encoding="utf-8")
     with pytest.raises(InventoryError):
         load_inventory(tmp_path / "notes.txt")
-
-
-def test_answer_key_read_back(built, tmp_path) -> None:
-    _, pdf, count = built
-    result = check_answer_key(pdf)
-    assert result.complete and result.matched == result.solutions == count
-    pages = PdfReader(pdf).pages
-    last = len(pages) - 1
-    while "Solutions" not in (pages[last].extract_text() or "") and last > 0:
-        last -= 1
-    truncated = tmp_path / "missing-solution.pdf"
-    blank = PdfWriter().add_blank_page(612, 792)
-    _rewrite(pdf, truncated, lambda i, _: blank if i == last else None)
-    broken = check_answer_key(truncated)
-    assert not broken.complete
-    assert any("no solution grid" in issue for issue in broken.issues)

@@ -126,6 +126,23 @@ def test_long_titles_step_down_within_the_preset_and_then_fail():
     assert (error.value.stage, error.value.issues[0].code) == ("layout", "text_overflow")
 
 
+def test_type_scale_sets_front_and_back_type_smaller_but_readable():
+    def sizes(layout):
+        return {t.role: t.size for t in layout.texts}
+
+    full, small = lay(), lay(config=replace(CONFIG, type=CoverType(scale=0.6)))
+    assert sizes(small)["title"] == pytest.approx(sizes(full)["title"] * 0.6, abs=0.5)
+    assert (sizes(small)["subtitle"], sizes(small)["author"]) == (12, 10.2)
+    # Back text and the imprint stop at 9 pt; the spine already fits itself.
+    assert sizes(small)["back_text"] == sizes(small)["imprint"] == 9
+    assert sizes(small)["spine_title"] == sizes(full)["spine_title"]
+    long = replace(COPY, title=" ".join(["Puzzles"] * 13))
+    shorter = sizes(lay(copy=long, config=replace(CONFIG, type=CoverType(scale=0.6))))["title"]
+    assert 21 <= shorter < sizes(small)["title"]
+    assert sizes(lay(config=replace(CONFIG, type=CoverType(scale=1.2))))["subtitle"] == 24
+    assert lay(config=replace(CONFIG, type=CoverType(scale=1.0))) == full
+
+
 def test_unsupported_characters_and_overlong_back_text_fail():
     with pytest.raises(CoverError) as error:
         lay(copy=replace(COPY, title="Ω Searches"))

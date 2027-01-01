@@ -42,6 +42,7 @@ def provenance_record(report: PublishingReadinessReport) -> dict[str, object]:
     cover = _manifest(cover_pair[1] if cover_pair else None)
     identities = report.identities()
     puzzles = project.word_search.puzzles if project.word_search else ()
+    generation = project.word_search.generation_version if project.word_search else 1
     photo = cover.get("photo")
     photo_facts = (
         {
@@ -93,7 +94,10 @@ def provenance_record(report: PublishingReadinessReport) -> dict[str, object]:
                 "generator": "PuzzlePress word-search generator: seeded, deterministic "
                 "procedural placement, independently verified; no machine-learning model",
                 "pipeline_version": PIPELINE_VERSION,
-                "seeds": "derived per puzzle from build.seed and the puzzle ID",
+                **({"generation_version": generation} if generation > 1 else {}),
+                "seeds": "derived per puzzle from build.seed, the puzzle ID and its variant"
+                if any(puzzle.variant for puzzle in puzzles)
+                else "derived per puzzle from build.seed and the puzzle ID",
             }
         }
     )

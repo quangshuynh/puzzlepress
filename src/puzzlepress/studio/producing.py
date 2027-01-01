@@ -32,7 +32,6 @@ import os
 import subprocess
 import sys
 import threading
-import time
 import zipfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -40,13 +39,13 @@ from io import BytesIO
 from pathlib import Path
 
 from puzzlepress.errors import ProjectError
-from puzzlepress.identity import build_identity
 from puzzlepress.models import Project
-from puzzlepress.production import jobs
+from puzzlepress.production import history, jobs
 from puzzlepress.production.limits import DEFAULT_MEMORY_MB
 from puzzlepress.production.lock import lock_held
-from puzzlepress.production.release import pending_recovery
+from puzzlepress.production.release import changed_since, made_from, pending_recovery
 from puzzlepress.project import resolve_output_directory
+from puzzlepress.renaming import replace_when_free
 
 from .service import StudioError, StudioService
 
@@ -54,14 +53,11 @@ LOGGER = logging.getLogger(__name__)
 MANIFEST = "production.json"
 STARTING_GRACE = 30.0  # Seconds a worker not started by this Studio may take to lock.
 LOG_LIMIT = 1024 * 1024  # worker.log keeps at most its last megabyte.
-# Windows refuses to replace a file another process has open (a reader of the log, an
-# indexer): the bound retries briefly instead of leaving the log unbounded.
-LOG_REPLACE_ATTEMPTS = 40
-LOG_REPLACE_PAUSE = 0.05
 STEP_LABELS = {
     "interior": "Building the interior PDF",
     "interior_preflight": "Checking the interior",
     "answer_key": "Reading the answers back from the PDF",
+    "quality": "Checking every printed page and building the book again",
     "duplicates": "Looking for duplicates",
     "cover": "Building and checking the cover",
     "readiness": "Checking publishing readiness",
@@ -142,16 +138,11 @@ def _bound_log(path: Path) -> None:
     except OSError:
         LOGGER.warning("Could not bound %s", path)
         return
-    for attempt in range(LOG_REPLACE_ATTEMPTS):
-        try:
-            os.replace(staged, path)
-            return
-        except PermissionError:
-            if attempt + 1 < LOG_REPLACE_ATTEMPTS:
-                time.sleep(LOG_REPLACE_PAUSE)
-        except OSError:
-            break
-    LOGGER.warning("Could not bound %s", path)
+    try:
+        replace_when_free(staged, path)
+        return
+    except OSError:
+        LOGGER.warning("Could not bound %s", path)
     try:
         staged.unlink()
     except OSError:
@@ -197,10 +188,9 @@ class ProducingService:
         self._lock = threading.Lock()
         self._jobs: dict[str, _Worker] = {}  # By release directory; queued or running.
         self._queue: list[str] = []  # Release directories waiting for a worker.
-        # Parsed sources by key: (revision, project, build identity), reused only for
-        # the identical bytes.
-        self._parsed: dict[str, tuple[str, Project, str]] = {}
-        self._parsed_lock = threading.Lock()
+        # What a release of the saved source would record, by key, for one revision.
+        self._made: dict[str, tuple[str, dict[str, object]]] = {}
+        self._made_lock = threading.Lock()
 
     # ------------------------------------------------------------- locating
 
@@ -212,11 +202,6 @@ class ProducingService:
         never serves a project that differs from the file."""
         source = self.service.store.source(key)
         project, revision = self.service.store.snapshot(key)
-        with self._parsed_lock:
-            cached = self._parsed.get(key)
-        if cached is None or cached[0] != revision:
-            with self._parsed_lock:
-                self._parsed[key] = (revision, project, build_identity(project))
         try:
             directory = release_directory(project, source.parent)
         except ProjectError as error:
@@ -225,12 +210,13 @@ class ProducingService:
             ) from error
         return project, revision, source, directory
 
-    def _identity(self, key: str, revision: str, project: Project) -> str:
-        with self._parsed_lock:
-            cached = self._parsed.get(key)
-        return (
-            cached[2] if cached is not None and cached[0] == revision else build_identity(project)
-        )
+    def _made_from(self, key: str, revision: str, project: Project) -> dict[str, object]:
+        """`made_from` of the saved source, worked out once per revision."""
+        with self._made_lock:
+            cached = self._made.get(key)
+            if cached is None or cached[0] != revision:
+                cached = self._made[key] = (revision, made_from(project))
+            return cached[1]
 
     # ------------------------------------------------------------- jobs
 
@@ -423,15 +409,16 @@ class ProducingService:
         release: dict[str, object] | None = None
         if manifest is not None:
             result = manifest.get("result") if isinstance(manifest.get("result"), dict) else {}
-            recorded = manifest.get("build_identity")
+            changed = changed_since(manifest, self._made_from(key, revision, project))
             release = {
                 "verified": problem is None,
                 "problem": problem,
                 "engine": manifest.get("engine", "word_search"),
                 "profile": manifest.get("profile"),
                 "result": result,
-                "build_identity": recorded,
-                "stale": recorded != self._identity(key, revision, project),
+                "build_identity": manifest.get("build_identity"),
+                "stale": bool(changed),
+                "changed": list(changed),
                 "manifest_sha256": _manifest_digest(directory),
                 "files": [
                     {"name": f["name"], "bytes": f["bytes"], "sha256": f["sha256"]}
@@ -531,6 +518,7 @@ class ProducingService:
                 self.memory_limit_mb,
                 _manifest_digest(directory),
                 self.lower_priority,
+                str(history.folder(resolve_output_directory(project, source.parent))),
             )
             try:
                 job = jobs.create_job(spec)
@@ -597,6 +585,10 @@ class ProducingService:
         )
         if not names:
             raise StudioError(404, "no_package", "This release has no upload package.")
+        result = manifest.get("result")
+        if isinstance(result, dict) and result.get("status") == "blocked":
+            message = "This release has errors, so its package is not for upload. Produce again."
+            raise StudioError(404, "no_package", message)
         buffer = BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
             for name in names:

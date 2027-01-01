@@ -12,6 +12,8 @@ export interface Definition {
   bank: string;
   target_ids: string[];
   difficulty: string;
+  /** Another number draws another grid for the same words; absent means 0. */
+  variant?: number;
 }
 export interface Profile {
   id: string;
@@ -44,9 +46,12 @@ export interface Composition {
   page_numbers: {
     scheme: string;
     show_front_matter: boolean;
+    /** Absent: like the rest of the front matter. */
+    show_title_pages?: boolean;
     show_solutions: boolean;
     show_back_matter: boolean;
   };
+  running_heads?: { left: string; right: string };
 }
 export interface Project {
   key: string;
@@ -71,6 +76,8 @@ export interface Project {
     content: { items: string[] };
     output: { directory: string };
     word_search?: {
+      /** The rules every grid follows; absent means 1. */
+      generation_version?: number;
       banks: { id: string; entries: { id: string; display: string }[] }[];
       profiles: Profile[];
       puzzles: Definition[];
@@ -84,7 +91,7 @@ export interface Project {
     /** How the author files the book in the Library; read by nothing else. */
     catalog?: { subject?: string; collection?: string };
     /** The print profile (trim and paper) the author chose; builds use it. */
-    print?: { profile: string };
+    print?: { profile: string; margins?: Margins };
   };
 }
 /** Python's lossless placement of one drawing inside its art box. */
@@ -111,14 +118,29 @@ export interface ProjectTypes {
     default_template: string;
     templates: { id: string; label: string; description: string }[];
   }[];
-  profiles: {
-    id: string;
-    description: string;
-    paper: string;
-    trim: { width: number; height: number };
-    /** Full bleed: coloring books only (Python refuses it for word search). */
-    bleed?: boolean;
-  }[];
+  profiles: PrintChoice[];
+}
+/** Page margins in inches; inside is the binding edge. */
+export interface Margins {
+  inside?: number;
+  outside?: number;
+  top?: number;
+  bottom?: number;
+}
+/** A print profile an author can choose: trim (points) and paper together. */
+export interface PrintChoice {
+  id: string;
+  description: string;
+  paper: string;
+  trim: { width: number; height: number };
+  /** Full bleed: coloring books only (Python refuses it for word search). */
+  bleed?: boolean;
+  /** This size's own margins, in inches, unless the book sets others. */
+  margins: Required<Margins>;
+  /** KDP's smallest margins, in inches; inside grows with the page count. */
+  least_margins: Required<Margins>;
+  /** How many pages KDP prints at this size on this paper. */
+  pages: { min: number; max: number };
 }
 /** The authored coloring section, as Python normalized it. */
 export interface ColoringSource {
@@ -259,6 +281,19 @@ export interface Generation {
   verification: Record<string, { valid: boolean; issues: Issue[] } | null>;
   solution_cells: Record<string, Record<string, Cell[]>>;
 }
+/** One puzzle as Python draws it for a variant, with its own checks. */
+export interface DrawnGrid {
+  variant: number;
+  result: PuzzleResult;
+  verification: { valid: boolean; issues: Issue[] } | null;
+  solution_cells: Record<string, Cell[]>;
+  findings: Finding[];
+}
+export interface GridComparison {
+  puzzle: string;
+  current: DrawnGrid;
+  candidate: DrawnGrid;
+}
 export interface PlanPuzzle {
   id: string;
   ordinal: number;
@@ -284,6 +319,9 @@ export interface PlanPage {
   puzzle: PlanPuzzle | null;
   solution_page: number | null;
   solutions: { puzzle: PlanPuzzle; puzzle_page: number }[];
+  /** Contents pages only: the parts of the book and the page each starts on. */
+  contents?: { title: string; page: number }[];
+  running_head?: string;
   blank: { reason: string; before_section: string | null } | null;
 }
 export interface PlanResult {
@@ -412,16 +450,44 @@ export interface BuildDiagnostic {
   actual: string | null;
   required: string | null;
 }
+// The quality report: an independent reading of the finished PDF, judged in Python.
+export interface QualityProblem {
+  message: string;
+  remedy: string;
+  severity: 'error' | 'warning';
+  /** A page of the PDF, from 1; null for the whole book. */
+  page: number | null;
+  puzzle: string | null;
+}
+export interface QualityCheck {
+  id: string;
+  area: 'file' | 'pages' | 'puzzles' | 'print';
+  title: string;
+  outcome: 'passed' | 'warning' | 'failed' | 'not_evaluated' | 'not_applicable';
+  summary: string;
+  problems: QualityProblem[];
+  /** Problems beyond the ones listed. */
+  omitted: number;
+}
+export interface QualityReport {
+  verdict: 'passed' | 'passed_with_warnings' | 'failed';
+  complete: boolean;
+  errors: number;
+  warnings: number;
+  pdf: { sha256: string };
+  checks: QualityCheck[];
+}
 export interface InteriorStatus {
   key: string;
   revision: string;
   ruleset: number;
-  profiles?: { id: string; description: string; paper: string }[];
+  profiles?: PrintChoice[];
   profile?: string;
   /** The book's own print profile (Settings), when it chose one. */
   authored_profile?: string;
   state: 'missing' | 'current' | 'stale' | 'invalid';
   report: PreflightReport | null;
+  quality?: { state: 'missing' | 'current' | 'stale'; report: QualityReport | null };
   preview: {
     pdf_sha256: string;
     page_count: number;
@@ -443,6 +509,8 @@ export interface CoverConfig {
     position: 'top' | 'middle' | 'bottom';
     align: 'center' | 'left';
     tone: 'light' | 'dark';
+    /** Multiplies the preset's front and back sizes; absent means 1. */
+    scale?: number;
   };
   legibility: 'shade' | 'panel' | 'none';
   background?: string;
@@ -870,6 +938,7 @@ export interface PublishingStatus {
     success: boolean;
     code?: string;
     message?: string;
+    problems?: string[];
     identity?: string;
     archive?: boolean;
     files?: { name: string; sha256: string; bytes: number; purpose: string }[];
@@ -1132,7 +1201,7 @@ export interface PlanningStatus {
   options: PlanningOptions;
 }
 export interface PlanningOptions {
-  print_profiles: { id: string; description: string }[];
+  print_profiles: PrintChoice[];
   puzzle_types: string[];
   directions: string[];
 }
@@ -1242,6 +1311,7 @@ export interface ThemeDivider {
 }
 export type SampleRole =
   | 'title'
+  | 'contents'
   | 'instructions'
   | 'divider'
   | 'puzzle'
@@ -1286,6 +1356,8 @@ export interface InteriorDraft {
   diagnostics?: BuildDiagnostic[];
   pdf_sha256?: string;
   page_count?: number;
+  /** The page size these samples were laid out for (points). */
+  trim?: { width: number; height: number };
   pages?: {
     index: number;
     physical_page: number;
@@ -1336,6 +1408,8 @@ export interface PuzzleReviewState {
   identity: string;
   state: ReviewState;
   recorded: RecordedReview | null;
+  /** What made a review stale. */
+  changed?: ('content' | 'grid')[];
 }
 export interface ReviewSummary {
   total: number;

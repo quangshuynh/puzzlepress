@@ -1,7 +1,10 @@
 """Editorial reviews and proof records: identities, staleness, storage and isolation."""
 
+import hashlib
+
 import pytest
 
+from puzzlepress.batch import generate_batch
 from puzzlepress.editorial import (
     REVIEW_FILE,
     ReviewDocument,
@@ -78,6 +81,116 @@ def test_reviews_go_stale_on_edit_and_return_on_revert():
         evaluate_reviews(edited(title="Along the Shoreline"), document).puzzles[0].state
         == "reviewed"
     )
+
+
+# ------------------------------------------------------------------ the grid that was approved
+
+
+def approved(project, puzzle=PUZZLE):
+    return record_review(
+        project,
+        ReviewDocument(),
+        puzzle,
+        ReviewStatus.REVIEWED,
+        review_identity(project, puzzle),
+    )
+
+
+def state(project, document):
+    found = evaluate_reviews(project, document).puzzles[0]
+    return found.state, found.changed
+
+
+def seeded(seed):
+    return demo_variant(lambda data: data["build"].update(seed=str(seed)))
+
+
+def test_an_approval_covers_the_grid_the_reviewer_saw():
+    base = demo_variant()
+    document = approved(base)
+    (review,) = document.puzzles
+    rows = generate_batch(base).puzzles[0].puzzle.grid.rows
+    assert review.grid == "sha256-" + hashlib.sha256("\n".join(rows).encode()).hexdigest()
+    assert validate_reviews(document.to_dict())[0] == document
+    assert state(base, document) == ("reviewed", ())
+    assert state(seeded(99), document) == ("stale", ("grid",))
+    assert state(seeded(base.build.seed), document) == ("reviewed", ())
+    assert state(edited(variant=1), document) == ("stale", ("grid",))
+    assert state(edited(title="New title"), document) == ("stale", ("content",))
+    assert state(edited(title="New title", variant=1), document) == ("stale", ("content", "grid"))
+
+
+def test_another_puzzles_new_grid_leaves_an_approval_alone():
+    def redraw_second(data):
+        data["word_search"]["puzzles"][1]["variant"] = 4
+
+    assert state(demo_variant(redraw_second), approved(demo_variant())) == ("reviewed", ())
+
+
+def test_reviews_recorded_before_grids_were_covered_keep_their_meaning():
+    data = approved(demo_variant()).to_dict()
+    del data["puzzles"][0]["grid"]
+    document, issues = validate_reviews(data)
+    assert not issues and document.puzzles[0].grid is None
+    assert state(seeded(99), document) == ("reviewed", ())
+    assert state(edited(title="New title"), document) == ("stale", ("content",))
+
+    # What was judged then was drawn by the only rules and the only variant there were.
+    def newer_rules(data):
+        data["word_search"]["generation_version"] = 2
+
+    for other in (edited(variant=1), demo_variant(newer_rules)):
+        assert state(other, document) == ("stale", ("grid",))
+
+
+def test_a_new_screened_word_only_outdates_grids_that_change():
+    def screened(*words):
+        def change(data):
+            data["word_search"]["generation_version"] = 2
+            data["word_search"]["quality"] = {"prohibited_words": list(words)}
+
+        return demo_variant(change)
+
+    before = screened("cat")
+    document = approved(before)
+    grid = "".join(generate_batch(before).puzzles[0].puzzle.grid.rows)
+    missing = next(a + b for a in "QZXJ" for b in "QZXJ" if a + b not in grid)
+    assert state(screened("cat", missing * 3), document) == ("reviewed", ())
+
+
+def test_a_puzzle_without_a_grid_can_be_sent_back_but_not_approved():
+    def impossible(data):
+        data["word_search"]["profiles"][0]["max_attempts"] = 1
+        data["word_search"]["profiles"][1]["max_attempts"] = 1
+
+    broken = demo_variant(impossible)
+    with pytest.raises(ReviewError) as caught:
+        approved(broken)
+    assert caught.value.code == "no_grid"
+    puzzle = broken.word_search.puzzles[0].id
+    identity = review_identity(broken, puzzle)
+    document = record_review(
+        broken, ReviewDocument(), puzzle, ReviewStatus.NEEDS_CHANGES, identity=identity
+    )
+    assert document.puzzles[0].grid is None
+    assert state(broken, approved(demo_variant())) == ("stale", ("grid",))
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"grid": "sha256-1234"}, "identity"),
+        ({"grid": 7}, "identity"),
+        ({"status": "not_reviewed", "content": None}, "not_applicable"),
+    ],
+)
+def test_a_damaged_grid_digest_is_refused(change, code):
+    data = approved(demo_variant()).to_dict()
+    entry = {**data["puzzles"][0], **change}
+    data["puzzles"] = [{k: v for k, v in entry.items() if v is not None}]
+    document, issues = validate_reviews(data)
+    assert document is None
+    assert [(i.path, i.code) for i in issues] == [("reviews.puzzles.0.grid", code)]
 
 
 def test_judgments_must_name_the_current_content():

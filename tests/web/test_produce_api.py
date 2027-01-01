@@ -12,18 +12,20 @@ import shutil
 import sys
 import time
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import ExitStack
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
-from puzzlepress.production import jobs
+from puzzlepress import renaming
+from puzzlepress.production import history, jobs
 from puzzlepress.production.lock import production_lock
 from puzzlepress.studio import producing
 from puzzlepress.studio.server import create_app
 from tests.coloring_helpers import composed_coloring_book
-from tests.helpers import DEMO
+from tests.helpers import DEMO, ROOT
 
 MEDIUM = (1088, 1463)
 HARNESS = Path(__file__).resolve().parents[1] / "worker_harness.py"
@@ -40,16 +42,25 @@ def library(tmp_path: Path) -> Path:
     return books
 
 
-def app(library: Path, tmp_path: Path) -> TestClient:
+@pytest.fixture
+def studio(tmp_path: Path) -> Iterator[Callable[..., TestClient]]:
+    """Opens Studio on a library. A client keeps one event loop for all its requests: these
+    tests ask often, and a loop per request, with two sockets each, can leave a busy
+    computer without any."""
     frontend = tmp_path / "frontend"
     frontend.mkdir(exist_ok=True)
     (frontend / "index.html").write_text("<!doctype html>", encoding="utf-8")
-    return TestClient(create_app(library, frontend))
+    with ExitStack() as clients:
+
+        def open_studio(library: Path, *options: Callable[..., object]) -> TestClient:
+            return clients.enter_context(TestClient(create_app(library, frontend, *options)))
+
+        yield open_studio
 
 
 @pytest.fixture
-def client(library: Path, tmp_path: Path) -> TestClient:
-    return app(library, tmp_path)
+def client(library: Path, studio: Callable[..., TestClient]) -> TestClient:
+    return studio(library)
 
 
 def harness(monkeypatch: pytest.MonkeyPatch, *options: str) -> None:
@@ -96,12 +107,14 @@ def at_step(client: TestClient, key: str, step: str) -> dict:
 
 
 def leftovers(book: Path) -> list[str]:
-    """Dot-entries beside the release other than its job records."""
+    """Dot-entries beside the release other than its job records and the build history."""
     release = release_folder(book)
+    kept = {
+        jobs.jobs_directory(release).name,
+        history.folder(release.with_name(release.name.removesuffix("-release"))).name,
+    }
     return sorted(
-        p.name
-        for p in release.parent.iterdir()
-        if p.name.startswith(".") and p.name != jobs.jobs_directory(release).name
+        p.name for p in release.parent.iterdir() if p.name.startswith(".") and p.name not in kept
     )
 
 
@@ -160,7 +173,31 @@ def test_the_release_goes_stale_when_the_source_changes(client: TestClient) -> N
         "/api/projects/colors/draft/save", json={"source": source, "revision": detail["revision"]}
     )
     assert saved.status_code == 200, saved.text
-    assert client.get("/api/projects/colors/produce").json()["release"]["stale"] is True
+    release = client.get("/api/projects/colors/produce").json()["release"]
+    assert release["stale"] is True and release["changed"] == ["book"]
+
+
+def test_the_release_names_changed_kdp_details_but_not_a_changed_catalog(
+    client: TestClient,
+) -> None:
+    from puzzlepress.project import load_project
+
+    details = load_project(ROOT / "books" / "publishing-demo").project.to_dict()["publishing"]
+    start(client, "colors")
+    assert finish(client, "colors")["release"]["changed"] == []
+
+    def save(edit) -> dict:
+        detail = client.get("/api/projects/colors").json()
+        edit(detail["source"])
+        body = {"source": detail["source"], "revision": detail["revision"]}
+        saved = client.post("/api/projects/colors/draft/save", json=body)
+        assert saved.status_code == 200, saved.text
+        return client.get("/api/projects/colors/produce").json()["release"]
+
+    release = save(lambda source: source.update(catalog={"subject": "Gardens"}))
+    assert release["stale"] is False and release["changed"] == []
+    release = save(lambda source: source.update(publishing=details))
+    assert release["stale"] is True and release["changed"] == ["publishing"]
 
 
 def test_word_search_jobs_produce_the_cli_files(client: TestClient) -> None:
@@ -175,12 +212,14 @@ def test_word_search_jobs_produce_the_cli_files(client: TestClient) -> None:
     assert client.get("/api/projects/words/produce/package.zip").status_code == 404
 
 
-def test_the_package_zip_holds_the_verified_package(tmp_path: Path) -> None:
+def test_the_package_zip_holds_the_verified_package(
+    tmp_path: Path, studio: Callable[..., TestClient]
+) -> None:
     from tests.coloring_production import write_book
 
     books = tmp_path / "ready"
     write_book(books)  # SYNTHETIC decisions, in books/book.
-    ready = app(books, tmp_path)
+    ready = studio(books)
     start(ready, "book")
     status = finish(ready, "book", 300)
     assert status["run"]["state"] == "completed" and status["run"]["outcome"] == "ready"
@@ -192,6 +231,13 @@ def test_the_package_zip_holds_the_verified_package(tmp_path: Path) -> None:
         listed = {f["name"]: f["sha256"] for f in status["release"]["files"]}
         for name in names:
             assert hashlib.sha256(archive.read(name)).hexdigest() == listed[name]
+    # A release an earlier version packaged although its pages had errors.
+    (manifest,) = tmp_path.rglob(f"{status['directory']}/production.json")
+    saved = json.loads(manifest.read_bytes())
+    saved["result"]["status"] = "blocked"
+    manifest.write_text(json.dumps(saved), encoding="utf-8")
+    refused = ready.get("/api/projects/book/produce/package.zip")
+    assert refused.status_code == 404 and refused.json()["error"]["code"] == "no_package"
 
 
 # ---------------------------------------------------------------- cancellation
@@ -282,10 +328,12 @@ def test_one_writer_per_release_and_independent_books(
 
 
 def test_jobs_beyond_the_worker_limit_wait_their_turn(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(producing, "default_workers", lambda: 1)
-    client = app(library, tmp_path)
+    client = studio(library)
     harness(monkeypatch, "--slow", "interior", "3")
     start(client, "colors")
     queued = start(client, "words")["run"]
@@ -295,10 +343,12 @@ def test_jobs_beyond_the_worker_limit_wait_their_turn(
 
 
 def test_a_queued_job_can_be_cancelled_before_it_starts(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(producing, "default_workers", lambda: 1)
-    client = app(library, tmp_path)
+    client = studio(library)
     harness(monkeypatch, "--slow", "interior", "3")
     start(client, "colors")
     start(client, "words")
@@ -391,14 +441,16 @@ def test_a_source_saved_after_the_request_is_refused_by_the_worker(
 
 
 def test_jobs_survive_a_studio_restart(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    first = app(library, tmp_path)
+    first = studio(library)
     harness(monkeypatch, "--slow", "duplicates", "30")
     job = start(first, "colors")["run"]["job_id"]
     at_step(first, "colors", "duplicates")
     # A new Studio process: no memory of the job, only its record and the lock.
-    second = app(library, tmp_path)
+    second = studio(library)
     seen = second.get("/api/projects/colors/produce").json()["run"]
     assert seen["job_id"] == job and seen["state"] == "running" and seen["step"] == "duplicates"
     refused = second.post(
@@ -410,11 +462,13 @@ def test_jobs_survive_a_studio_restart(
 
 
 def test_a_job_whose_worker_is_gone_is_interrupted_after_a_restart(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from puzzlepress.project import load_project
 
-    client = app(library, tmp_path)
+    client = studio(library)
     release = release_folder(library / "colors")
     spec = jobs.JobSpec(
         jobs.new_job_id(),
@@ -587,12 +641,14 @@ def test_two_workers_racing_for_one_release_never_both_write(library: Path) -> N
 
 
 def test_a_second_studio_waits_for_a_job_another_one_is_starting(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    first = app(library, tmp_path)
+    first = studio(library)
     harness(monkeypatch, "--hold", "4")  # The worker takes 4 s to report anything.
     start(first, "colors")
-    second = app(library, tmp_path)
+    second = studio(library)
     seen = second.get("/api/projects/colors/produce/job").json()["run"]
     assert seen["state"] == "queued"  # Not called interrupted while it may be starting.
     refused = second.post(
@@ -603,11 +659,13 @@ def test_a_second_studio_waits_for_a_job_another_one_is_starting(
 
 
 def test_a_starting_job_whose_worker_never_came_is_interrupted_after_the_grace(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from puzzlepress.project import load_project
 
-    client = app(library, tmp_path)
+    client = studio(library)
     book = library / "colors"
     spec = jobs.JobSpec(
         jobs.new_job_id(),
@@ -628,15 +686,14 @@ def test_a_starting_job_whose_worker_never_came_is_interrupted_after_the_grace(
 
 
 def test_the_memory_cap_fails_the_job_and_keeps_the_release(
-    library: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    library: Path,
+    studio: Callable[..., TestClient],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def capped(service: object) -> producing.ProducingService:
         return producing.ProducingService(service, memory_limit_mb=1024)  # type: ignore[arg-type]
 
-    frontend = tmp_path / "frontend"
-    frontend.mkdir(exist_ok=True)
-    (frontend / "index.html").write_text("<!doctype html>", encoding="utf-8")
-    client = TestClient(create_app(library, frontend, capped))
+    client = studio(library, capped)
     start(client, "colors")
     before = finish(client, "colors")["release"]
     harness(monkeypatch, "--allocate", "duplicates", "2048")
@@ -680,7 +737,7 @@ def _flaky_replace(monkeypatch: pytest.MonkeyPatch, refusals: int | None) -> lis
         real(source, target)  # type: ignore[arg-type]
 
     monkeypatch.setattr(producing.os, "replace", replace)
-    monkeypatch.setattr(producing, "LOG_REPLACE_PAUSE", 0.0)
+    monkeypatch.setattr(renaming, "PAUSE", 0.0)
     return calls
 
 
@@ -705,6 +762,6 @@ def test_a_log_that_stays_open_is_kept_whole_and_leaves_no_staged_copy(
     log.write_bytes(original)
     calls = _flaky_replace(monkeypatch, None)
     producing._bound_log(log)  # Bounded attempts, then gives up with a warning.
-    assert len(calls) == producing.LOG_REPLACE_ATTEMPTS
+    assert len(calls) == renaming.ATTEMPTS
     assert log.read_bytes() == original
     assert sorted(p.name for p in tmp_path.iterdir()) == [jobs.LOG_NAME]

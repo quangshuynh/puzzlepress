@@ -3,8 +3,8 @@
 A coloring book whose drawings run to the edge of the page. Every value below comes
 from Python; Studio shows it. Rules and sources: [print-interior.md](print-interior.md#full-bleed-coloring-books-interval-9).
 
-1. **Choose a full-bleed profile.** Settings → Print settings → a trim and paper ending
-   in "full bleed" (offered to coloring books only). Save. Every page becomes 0.125 in
+1. **Turn on full bleed.** Settings → Print settings → choose a page size and paper, then
+   "Full bleed" (offered to coloring books only). Save. Every page becomes 0.125 in
    wider and 0.25 in taller than the trim; the cover keeps its own bleed and size.
 2. **Hide page numbers on artwork pages.** A number cannot print over a drawing that
    fills the page; the build says so (`folio_over_bleed_art`) instead of moving it.

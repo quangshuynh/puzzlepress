@@ -2,8 +2,9 @@
 
 from collections.abc import Mapping, Sequence
 
-from ..inventory import Inventory, normalize_word
+from ..inventory import Inventory
 from ..models import Project
+from ..printed_list import normalize_word
 
 
 def replacement_candidates(

@@ -1,11 +1,13 @@
 """Studio's New book: POST /api/projects and GET /api/project-types."""
 
+import json
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from puzzlepress.creation import CREATION_MARKER
+from puzzlepress.print_config import PROFILE_IDS, TRIM_NAMES
 from puzzlepress.studio.server import create_app
 
 
@@ -29,7 +31,34 @@ def test_types_list_both_engines_and_the_print_profiles(client: TestClient) -> N
     assert [t["kind"] for t in data["types"]] == ["word_search", "coloring"]
     assert {p["paper"] for p in data["profiles"]} == {"white", "cream"}
     trims = {(p["trim"]["width"], p["trim"]["height"]) for p in data["profiles"]}
-    assert trims == {(612, 792), (432, 648), (576, 720), (612, 612)}
+    assert trims >= {(612, 792), (432, 648), (576, 720), (612, 612)}
+    assert len(trims) == len(TRIM_NAMES) and [p["id"] for p in data["profiles"]] == [*PROFILE_IDS]
+
+
+def test_print_choices_state_their_margins_and_page_limits(client: TestClient) -> None:
+    """Studio shows these beside the choice; it never works them out."""
+    choices = {p["id"]: p for p in client.get("/api/project-types").json()["profiles"]}
+    letter = choices["paperback-8.5x11"]
+    assert letter["margins"] == {"inside": 0.75, "outside": 0.5, "top": 0.625, "bottom": 0.625}
+    assert letter["least_margins"] == {
+        "inside": 0.375,
+        "outside": 0.25,
+        "top": 0.25,
+        "bottom": 0.25,
+    }
+    assert letter["pages"] == {"min": 24, "max": 590}
+    assert choices["paperback-8.5x11-cream"]["pages"] == {"min": 24, "max": 550}
+    assert choices["paperback-6x9"]["margins"]["top"] == 0.5
+    assert choices["paperback-6x9"]["pages"]["max"] == 828
+    bleed = choices["paperback-8.5x11-bleed"]["least_margins"]
+    assert bleed == {"inside": 0.375, "outside": 0.375, "top": 0.375, "bottom": 0.375}
+
+
+def test_the_studio_fixture_is_what_python_sends(client: TestClient) -> None:
+    """The front-end tests choose from this list, so it may not drift from the engine."""
+    fixture = Path(__file__).parents[2] / "studio" / "src" / "fixtures" / "print-choices.json"
+    sent = client.get("/api/project-types").json()["profiles"]
+    assert json.loads(fixture.read_text(encoding="utf-8")) == sent
 
 
 def test_created_books_are_immediately_in_the_library(client: TestClient, library: Path) -> None:

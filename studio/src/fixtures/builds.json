@@ -1,0 +1,149 @@
+{
+  "key": "composition-demo",
+  "revision": "sha256-2d83d0b6732ef2903a7d6c05cbca1b6879516ff7fa381547b74ef32bef4fdc7a",
+  "folder": ".composition-demo.builds",
+  "kept": 50,
+  "unrecorded": [],
+  "builds": [
+    {
+      "id": "20261221T160512000000Z-653324d7",
+      "at": "2026-12-21T16:05:12.000Z",
+      "kind": "release",
+      "outcome": "blocked",
+      "revision": "sha256-31c7a2a3bd8e324339a967876494d8412e8e8b32bc9557dc62b0041b5b8e0859",
+      "identity": "pp1-interior-sha256-5415c4b7e595ce8bf7bc687d7f02296b5f78f25f7f52b36e393c0534a010a934",
+      "pdf_sha256": "3e74b85a9402725196e9da2542a7403c90eea01ef9ec56106636c2f6f04e24d1",
+      "pages": 11,
+      "profile": "paperback-8.5x11",
+      "trim": "8.5x11",
+      "errors": 0,
+      "warnings": 3,
+      "changes": [
+        "Puzzle 2 has another grid.",
+        "Puzzle 3 has another title or theme.",
+        "The interior design changed."
+      ],
+      "same_file": false,
+      "differs": false,
+      "since": [
+        "Puzzle 4 has another grid."
+      ],
+      "current": true
+    },
+    {
+      "id": "20261221T160140000000Z-2045ff7e",
+      "at": "2026-12-21T16:01:40.000Z",
+      "kind": "interior",
+      "outcome": null,
+      "revision": "sha256-31c7a2a3bd8e324339a967876494d8412e8e8b32bc9557dc62b0041b5b8e0859",
+      "identity": "pp1-interior-sha256-5415c4b7e595ce8bf7bc687d7f02296b5f78f25f7f52b36e393c0534a010a934",
+      "pdf_sha256": "3e74b85a9402725196e9da2542a7403c90eea01ef9ec56106636c2f6f04e24d1",
+      "pages": 11,
+      "profile": "paperback-8.5x11",
+      "trim": "8.5x11",
+      "errors": 0,
+      "warnings": 3,
+      "changes": [],
+      "same_file": true,
+      "differs": false,
+      "since": [
+        "Puzzle 4 has another grid."
+      ],
+      "current": true
+    },
+    {
+      "id": "20261221T155803000000Z-1158ccae",
+      "at": "2026-12-21T15:58:03.000Z",
+      "kind": "interior",
+      "outcome": null,
+      "revision": "sha256-31c7a2a3bd8e324339a967876494d8412e8e8b32bc9557dc62b0041b5b8e0859",
+      "identity": "pp1-interior-sha256-5415c4b7e595ce8bf7bc687d7f02296b5f78f25f7f52b36e393c0534a010a934",
+      "pdf_sha256": "3e74b85a9402725196e9da2542a7403c90eea01ef9ec56106636c2f6f04e24d1",
+      "pages": 11,
+      "profile": "paperback-8.5x11",
+      "trim": "8.5x11",
+      "errors": 0,
+      "warnings": 3,
+      "changes": [
+        "Puzzle 3 has another title or theme."
+      ],
+      "same_file": false,
+      "differs": false,
+      "since": [
+        "Puzzle 4 has another grid."
+      ],
+      "current": false
+    },
+    {
+      "id": "20261220T101255000000Z-9797e0a1",
+      "at": "2026-12-20T10:12:55.000Z",
+      "kind": "interior",
+      "outcome": null,
+      "revision": "sha256-7e5a73b92819e3af8f34f729d2549b049d968d8c4ff1f9e8ebc6a14a13d5d5d5",
+      "identity": "pp1-interior-sha256-d2340db084eedbfdbb50a8e7423f5702cf6050b9dc2927eb74d134cc1d321e08",
+      "pdf_sha256": "a482ad3f00fbae82079ada9a8714f6d217d55e920d48b761bf8c7814aa82b922",
+      "pages": 11,
+      "profile": "paperback-8.5x11",
+      "trim": "8.5x11",
+      "errors": 0,
+      "warnings": 3,
+      "changes": [
+        "Puzzle 2 has another grid.",
+        "The interior design changed."
+      ],
+      "same_file": false,
+      "differs": false,
+      "since": [
+        "Puzzle 4 has another grid.",
+        "Puzzle 3 has another title or theme."
+      ],
+      "current": false
+    },
+    {
+      "id": "20261218T093120000000Z-370787ad",
+      "at": "2026-12-18T09:31:20.000Z",
+      "kind": "release",
+      "outcome": "blocked",
+      "revision": "sha256-b15651cddf6ae73c7ce5da8df967b64cb952dd0ca2f6d15b4684905db85330c7",
+      "identity": "pp1-interior-sha256-f9d1f639f952bc330b8bae73929140801798569910fd693c3a5eb61c56519ac9",
+      "pdf_sha256": "4e0748fb26162fbe45ae12942d6c4c8abea1ee341c6d5df137fcfceede24d7ab",
+      "pages": 11,
+      "profile": "paperback-8.5x11",
+      "trim": "8.5x11",
+      "errors": 0,
+      "warnings": 3,
+      "changes": null,
+      "same_file": false,
+      "differs": false,
+      "since": [
+        "Puzzles 2 and 4 have another grid.",
+        "Puzzle 3 has another title or theme.",
+        "The interior design changed."
+      ],
+      "current": false
+    },
+    {
+      "id": "20261218T092407000000Z-e1d1731b",
+      "at": "2026-12-18T09:24:07.000Z",
+      "kind": "interior",
+      "outcome": null,
+      "revision": "sha256-b15651cddf6ae73c7ce5da8df967b64cb952dd0ca2f6d15b4684905db85330c7",
+      "identity": "pp1-interior-sha256-f9d1f639f952bc330b8bae73929140801798569910fd693c3a5eb61c56519ac9",
+      "pdf_sha256": "4e0748fb26162fbe45ae12942d6c4c8abea1ee341c6d5df137fcfceede24d7ab",
+      "pages": 11,
+      "profile": "paperback-8.5x11",
+      "trim": "8.5x11",
+      "errors": 0,
+      "warnings": 3,
+      "changes": null,
+      "same_file": false,
+      "differs": false,
+      "since": [
+        "Puzzles 2 and 4 have another grid.",
+        "Puzzle 3 has another title or theme.",
+        "The interior design changed."
+      ],
+      "current": false
+    }
+  ]
+}

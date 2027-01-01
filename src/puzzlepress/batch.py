@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from itertools import combinations
 
 from .cancellation import checkpoint
-from .content import PIPELINE_VERSION, QualityConfig, WordSearchContent
+from .content import PIPELINE_VERSION, PuzzleDefinition, QualityConfig, WordSearchContent
 from .content_validation import validate_word_search_content
 from .errors import ProjectError, ValidationIssue
 from .identity import build_identity
@@ -23,6 +23,7 @@ from .quality import (
 from .validation import validate_project
 from .wordsearch import (
     GenerationStats,
+    Target,
     WordSearch,
     WordSearchError,
     generate_word_search,
@@ -30,6 +31,18 @@ from .wordsearch import (
     verify_word_search,
 )
 from .wordsearch.validation import normalize_seed
+
+FOUND_TWICE = (
+    "A listed word can be found in a second place, so a reader may circle the wrong one. Draw "
+    "another grid for this puzzle (a new variant)."
+)
+HELD_TWICE = (
+    "{word} is part of {holder}, so every grid of this puzzle holds it twice. Replace one of them."
+)
+KEPT_OUT = (
+    "The grid spells a word this book keeps out. Draw another grid for this puzzle (a new "
+    "variant), or replace the listed word it is part of."
+)
 
 
 @dataclass(frozen=True)
@@ -50,6 +63,19 @@ class PuzzleResult:
     quality: PuzzleQuality | None
     errors: tuple[ValidationIssue, ...] = ()
     failure_stats: GenerationStats | None = None
+
+    def to_dict(self) -> dict[str, object]:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "theme": self.theme,
+            "difficulty": self.difficulty,
+            "seed": str(self.seed),
+            "errors": [asdict(error) for error in self.errors],
+            "failure_stats": asdict(self.failure_stats) if self.failure_stats else None,
+            "quality": asdict(self.quality) if self.quality else None,
+            "puzzle": _puzzle_dict(self.puzzle) if self.puzzle else None,
+        }
 
 
 @dataclass(frozen=True)
@@ -77,20 +103,7 @@ class BatchReport:
             "success": self.success,
             "clean": self.clean,
             "quality_config": asdict(self.quality_config),
-            "puzzles": [
-                {
-                    "id": result.id,
-                    "title": result.title,
-                    "theme": result.theme,
-                    "difficulty": result.difficulty,
-                    "seed": str(result.seed),
-                    "errors": [asdict(error) for error in result.errors],
-                    "failure_stats": asdict(result.failure_stats) if result.failure_stats else None,
-                    "quality": asdict(result.quality) if result.quality else None,
-                    "puzzle": _puzzle_dict(result.puzzle) if result.puzzle else None,
-                }
-                for result in self.puzzles
-            ],
+            "puzzles": [result.to_dict() for result in self.puzzles],
             "reuse": [asdict(reuse) for reuse in self.content.reuse],
             "similarities": [asdict(similarity) for similarity in self.content.similarities],
             "findings": [asdict(finding) for finding in self.findings],
@@ -106,6 +119,7 @@ def _puzzle_dict(puzzle: WordSearch) -> dict[str, object]:
             "directions": [d.name.lower().replace("_", "-") for d in puzzle.config.directions],
             "max_restarts": puzzle.config.max_restarts,
             "max_attempts": puzzle.config.max_attempts,
+            **({"avoid": list(puzzle.config.avoid)} if puzzle.config.version > 1 else {}),
         },
         "grid": list(puzzle.grid.rows),
         "targets": [asdict(target) for target in puzzle.targets],
@@ -131,14 +145,17 @@ def puzzle_digest(puzzle: WordSearch) -> str:
     return "sha256-" + hashlib.sha256(material).hexdigest()
 
 
-def derive_puzzle_seed(seed: int | str, puzzle_id: str) -> int:
-    """Stable SHA-256 domain-separated derivation, independent of batch order."""
+def derive_puzzle_seed(seed: int | str, puzzle_id: str, variant: int = 0) -> int:
+    """Stable SHA-256 domain-separated derivation, independent of batch order.
+
+    Variant 0 is the grid a puzzle has always had; any other number adds itself to the
+    material, so only that puzzle's grid changes.
+    """
     if not isinstance(puzzle_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", puzzle_id):
         raise WordSearchError((ValidationIssue("puzzle_id", "id", "Expected a valid puzzle ID."),))
+    parts = ["puzzlepress-word-search", PIPELINE_VERSION, normalize_seed(seed), puzzle_id]
     material = json.dumps(
-        ["puzzlepress-word-search", PIPELINE_VERSION, normalize_seed(seed), puzzle_id],
-        ensure_ascii=True,
-        separators=(",", ":"),
+        [*parts, variant] if variant else parts, ensure_ascii=True, separators=(",", ":")
     ).encode("ascii")
     return int.from_bytes(hashlib.sha256(material).digest()[:8], "big")
 
@@ -173,7 +190,9 @@ def _analyze_content(
             findings.append(
                 QualityFinding(
                     "word_reuse",
-                    "Word exceeds configured reuse limit.",
+                    f"This word is in {len(item.puzzle_ids)} puzzles; the book allows "
+                    f"{content.quality.max_word_reuse}. Replace it in some of them, or raise "
+                    "max_word_reuse.",
                     item.puzzle_ids,
                     (item.word,),
                 )
@@ -194,7 +213,7 @@ def _analyze_content(
             findings.append(
                 QualityFinding(
                     "duplicate_targets",
-                    "Puzzles use identical normalized target sets.",
+                    "These puzzles list the same words. Replace the words of one.",
                     (left.id, right.id),
                     similarity.shared_words,
                 )
@@ -203,7 +222,8 @@ def _analyze_content(
             findings.append(
                 QualityFinding(
                     "similar_targets",
-                    "Target Jaccard similarity meets the configured threshold.",
+                    f"These puzzles share {len(similarity.shared_words)} of their "
+                    f"{len(forms[left.id] | forms[right.id])} words. Replace some in one of them.",
                     (left.id, right.id),
                     similarity.shared_words,
                 )
@@ -215,11 +235,96 @@ def _analyze_content(
             findings.append(
                 QualityFinding(
                     "similar_grids",
-                    "Grid agreement meets the configured threshold.",
+                    f"{similarity.grid_agreement:.0%} of the letters in these two grids are the "
+                    "same. Draw another grid for one of them (a new variant).",
                     (left.id, right.id),
                 )
             )
     return ContentAnalysis(reuse, tuple(similarities), tuple(findings))
+
+
+def generate_puzzle(
+    project: Project, definition: PuzzleDefinition
+) -> tuple[PuzzleResult, tuple[QualityFinding, ...]]:
+    """One puzzle of a valid project as its batch makes it, and what its grid check found."""
+    content = project.word_search
+    assert content is not None
+    seed = derive_puzzle_seed(project.build.seed, definition.id, definition.variant)
+
+    def result(
+        puzzle: WordSearch | None = None,
+        quality: PuzzleQuality | None = None,
+        errors: tuple[ValidationIssue, ...] = (),
+        stats: GenerationStats | None = None,
+    ) -> PuzzleResult:
+        d = definition
+        return PuzzleResult(
+            d.id, d.title, d.theme, d.difficulty, seed, puzzle, quality, errors, stats
+        )
+
+    try:
+        puzzle = generate_word_search(
+            content.entries_for(definition), content.config_for(definition), seed
+        )
+    except WordSearchError as error:
+        return result(errors=error.issues, stats=error.stats), ()
+    verification = verify_word_search(puzzle)
+    if not verification.valid:
+        raise RuntimeError(f"Generated puzzle failed verification: {verification.issues!r}")
+    quality = analyze_word_search(puzzle, content.quality.prohibited_words)
+    findings: list[QualityFinding] = []
+    for code, scan, message in (
+        ("accidental_target", quality.accidental_targets, FOUND_TWICE),
+        ("prohibited_word", quality.prohibited, KEPT_OUT),
+    ):
+        if words := tuple(sorted({o.word for o in scan.occurrences})):
+            findings.append(
+                QualityFinding(
+                    code,
+                    _inside(code, words, puzzle.targets) or message,
+                    (definition.id,),
+                    words,
+                )
+            )
+        if scan.truncated:
+            findings.append(
+                QualityFinding(
+                    "scan_truncated",
+                    "This grid has more of these words than a report lists "
+                    f"({len(scan.occurrences)}), so some are missing here ({code}).",
+                    (definition.id,),
+                )
+            )
+    return result(puzzle, quality), tuple(findings)
+
+
+def _inside(code: str, words: tuple[str, ...], targets: tuple[Target, ...]) -> str | None:
+    """What to do when the word list itself is the cause: another grid would not help."""
+    said: list[str] = []
+    for word in words:
+        itself = next((t.display for t in targets if t.search == word), None)
+        holders = [
+            (t.display, "" if word in t.search else " read backwards")
+            for t in targets
+            if t.search != word and (word in t.search or word[::-1] in t.search)
+        ]
+        if code == "prohibited_word" and itself is not None:
+            said.append(
+                f"{itself} is a word this book keeps out, and it is in this puzzle's word list. "
+                f"Replace {itself}; another grid would spell it too."
+            )
+        elif not holders:
+            return None
+        elif code == "prohibited_word":
+            holder, how = holders[0]
+            said.append(
+                f"{word} is a word this book keeps out, and it is part of {holder}{how}. Replace "
+                f"{holder}; another grid would spell it too."
+            )
+        else:
+            holder, how = holders[0]
+            said.append(HELD_TWICE.format(word=itself or word, holder=f"{holder}{how}"))
+    return " ".join(said)
 
 
 def generate_batch(project: Project) -> BatchReport:
@@ -240,63 +345,11 @@ def generate_batch(project: Project) -> BatchReport:
     generated: dict[str, WordSearch] = {}
     for index, definition in enumerate(content.puzzles):
         checkpoint("generate_puzzles", index, len(content.puzzles))
-        seed = derive_puzzle_seed(project.build.seed, definition.id)
-        try:
-            puzzle = generate_word_search(
-                content.entries_for(definition), content.config_for(definition), seed
-            )
-        except WordSearchError as error:
-            results.append(
-                PuzzleResult(
-                    definition.id,
-                    definition.title,
-                    definition.theme,
-                    definition.difficulty,
-                    seed,
-                    None,
-                    None,
-                    error.issues,
-                    error.stats,
-                )
-            )
-            continue
-        verification = verify_word_search(puzzle)
-        if not verification.valid:
-            raise RuntimeError(f"Generated puzzle failed verification: {verification.issues!r}")
-        quality = analyze_word_search(puzzle, content.quality.prohibited_words)
-        generated[definition.id] = puzzle
-        results.append(
-            PuzzleResult(
-                definition.id,
-                definition.title,
-                definition.theme,
-                definition.difficulty,
-                seed,
-                puzzle,
-                quality,
-            )
-        )
-        for code, scan in (
-            ("accidental_target", quality.accidental_targets),
-            ("prohibited_word", quality.prohibited),
-        ):
-            if scan.occurrences:
-                findings.append(
-                    QualityFinding(
-                        code,
-                        "Grid contains flagged word occurrences; inspect coordinates.",
-                        (definition.id,),
-                        tuple(sorted({o.word for o in scan.occurrences})),
-                    )
-                )
-            if scan.truncated:
-                findings.append(
-                    QualityFinding(
-                        "scan_truncated",
-                        f"{code} scan reached its report limit; screening is incomplete.",
-                        (definition.id,),
-                    )
-                )
+        result, own = generate_puzzle(project, definition)
+        results.append(result)
+        findings += own
+        if result.puzzle is not None:
+            generated[definition.id] = result.puzzle
     analysis = _analyze_content(content, generated)
     return BatchReport(
         build_identity(project),

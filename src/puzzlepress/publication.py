@@ -5,7 +5,7 @@ depends only on validated source; generation supplies puzzle digests and
 completeness. Interval-7 renderers decide physical layout, not page membership.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from .batch import BatchReport, generate_batch, puzzle_digest
@@ -14,7 +14,10 @@ from .composition import (
     MatterItem,
     MatterKind,
     NumberingScheme,
+    PageNumberPolicy,
     PuzzleLayout,
+    RunningHead,
+    RunningHeads,
     SectionStart,
     SolutionPlacement,
 )
@@ -46,6 +49,7 @@ class Section(StrEnum):
 class PageKind(StrEnum):
     TITLE_PAGE = "title_page"
     COPYRIGHT_PAGE = "copyright_page"
+    CONTENTS = "contents"
     INSTRUCTIONS = "instructions"
     ABOUT = "about"
     NOTES = "notes"
@@ -179,6 +183,17 @@ class SolutionRef:
 
 
 @dataclass(frozen=True)
+class ContentsEntry:
+    """One line of a contents page: a part of the book and the page it starts on."""
+
+    title: str
+    page: int  # Logical index; a renderer prints that page's label.
+
+    def to_dict(self) -> dict[str, object]:
+        return {"title": self.title, "page": self.page}
+
+
+@dataclass(frozen=True)
 class PlanPage:
     index: int
     section: Section
@@ -193,6 +208,8 @@ class PlanPage:
     blank_before: Section | None = None
     divider: DividerContent | None = None
     artwork: ArtworkRef | None = None
+    contents: tuple[ContentsEntry, ...] = ()
+    running_head: str | None = None  # The line at the top of the page.
 
     @property
     def side(self) -> Side:
@@ -215,6 +232,10 @@ class PlanPage:
             extra["divider"] = self.divider.to_dict()
         if self.artwork is not None:  # Only coloring pages.
             extra["artwork"] = self.artwork.to_dict()
+        if self.contents:  # Only contents pages.
+            extra["contents"] = [entry.to_dict() for entry in self.contents]
+        if self.running_head is not None:  # Only in books that ask for running heads.
+            extra["running_head"] = self.running_head
         return extra | {
             "index": self.index,
             "side": self.side.value,
@@ -309,6 +330,68 @@ def plan_statistics(pages: tuple[PlanPage, ...]) -> PlanStatistics:
         first_artwork_page=first(PageKind.COLORING),
         reverse_blank_pages=sum(p.blank_reason == REVERSE_BLANK_REASON for p in pages),
     )
+
+
+def with_contents(pages: tuple[PlanPage, ...]) -> tuple[PlanPage, ...]:
+    """The planned pages, with every titled part after the contents page listed on it.
+
+    Those parts are instructions, about and notes pages, dividers (or, in a book
+    without them, each theme's first puzzle page) and the solutions section.
+    """
+    place = next((n for n, page in enumerate(pages) if page.kind is PageKind.CONTENTS), None)
+    if place is None:
+        return pages
+    divided = any(page.kind is PageKind.DIVIDER for page in pages)
+    entries: list[ContentsEntry] = []
+    theme: str | None = None
+    for page in pages[place + 1 :]:
+        title = page.heading
+        if page.matter is not None:
+            title = page.matter.title
+        elif page.divider is not None:
+            title = page.divider.title
+        elif page.puzzle is not None and not divided and page.puzzle.theme != theme:
+            title = theme = page.puzzle.theme
+        if title is not None:
+            entries.append(ContentsEntry(title, page.index))
+    listing = replace(pages[place], contents=tuple(entries))
+    return (*pages[:place], listing, *pages[place + 1 :])
+
+
+def unnumbered_kinds(numbers: PageNumberPolicy) -> frozenset[PageKind]:
+    """The kinds of page that count but never print their number."""
+    kinds = {PageKind.BLANK, PageKind.DIVIDER}
+    if not numbers.show_title_pages:
+        kinds |= {PageKind.TITLE_PAGE, PageKind.COPYRIGHT_PAGE}
+    return frozenset(kinds)
+
+
+def with_running_heads(
+    pages: tuple[PlanPage, ...], heads: RunningHeads | None, title: str
+) -> tuple[PlanPage, ...]:
+    """The planned pages, with the book's title or the current part named on each page.
+
+    Puzzle and solution pages have one, except the page that opens the solutions, which
+    prints its heading. A part is a divider, a theme in a book without dividers, or the
+    solutions.
+    """
+    if heads is None:
+        return pages
+    divided = any(page.kind is PageKind.DIVIDER for page in pages)
+    named: list[PlanPage] = []
+    part = title
+    for page in pages:
+        if page.divider is not None:
+            part = page.divider.title
+        elif page.heading is not None:
+            part = page.heading
+        elif page.solutions or page.puzzle is not None:
+            if page.puzzle is not None and not divided:
+                part = page.puzzle.theme
+            wanted = heads.left if page.side is Side.VERSO else heads.right
+            page = replace(page, running_head=title if wanted is RunningHead.BOOK_TITLE else part)
+        named.append(page)
+    return tuple(named)
 
 
 _PUZZLE_FIELDS = frozenset({"puzzle", "solution_page", "solutions"})
@@ -456,7 +539,12 @@ def plan_publication(project: Project, report: BatchReport) -> PublicationPlan:
                 ValidationIssue(
                     f"word_search.puzzles.{ordinal - 1}",
                     "generation_failed",
-                    f"Puzzle {definition.id} did not generate; its pages have no content.",
+                    " ".join(
+                        (
+                            f"Puzzle {definition.id} did not generate; its pages have no content.",
+                            *(error.message for error in result.errors),
+                        )
+                    ),
                 )
             )
         ref = PuzzleRef(
@@ -528,13 +616,14 @@ def plan_publication(project: Project, report: BatchReport) -> PublicationPlan:
         Section.SOLUTIONS: numbers.show_solutions,
         Section.BACK_MATTER: numbers.show_back_matter,
     }
+    unnumbered = unnumbered_kinds(numbers)
     pages: list[PlanPage] = []
     for index, slot in enumerate(slots, start=1):
         in_front = slot.section is Section.FRONT_MATTER
         number = PageNumber(
             index - front_count if roman_front and not in_front else index,
             NumberStyle.ROMAN if roman_front and in_front else NumberStyle.ARABIC,
-            slot.kind not in (PageKind.BLANK, PageKind.DIVIDER) and shown[slot.section],
+            slot.kind not in unnumbered and shown[slot.section],
         )
         pages.append(
             PlanPage(
@@ -552,7 +641,9 @@ def plan_publication(project: Project, report: BatchReport) -> PublicationPlan:
                 divider=slot.divider,
             )
         )
-    frozen = tuple(pages)
+    frozen = with_running_heads(
+        with_contents(tuple(pages)), composition.running_heads, project.book.title
+    )
     return PublicationPlan(
         identity,
         project.book.id,

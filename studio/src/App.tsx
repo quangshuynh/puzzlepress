@@ -12,7 +12,7 @@ import { Cover } from './Cover';
 import { Publishing } from './Publishing';
 import { Planning } from './Planning';
 import { Interior } from './Interior';
-import { useDraft } from './draft';
+import { useDraft, useShownProblem } from './draft';
 import { ColoringNav, ColoringWorkspace } from './Coloring';
 import { CreateBook } from './CreateBook';
 import { Settings } from './Settings';
@@ -40,7 +40,8 @@ function usePath(allow: (next: string, current: string) => boolean) {
         // A download is a file from the API, never a Studio page: the browser handles it.
         link.hasAttribute('download') ||
         link.origin !== window.location.origin ||
-        link.hash
+        // A place on this page is the browser's to scroll to.
+        (link.hash && link.pathname === window.location.pathname)
       )
         return;
       event.preventDefault();
@@ -48,7 +49,7 @@ function usePath(allow: (next: string, current: string) => boolean) {
         return;
       if (!allow(link.pathname, path)) return;
       // The query (such as Print's ?page=N) travels with the link.
-      history.pushState(null, '', link.pathname + link.search);
+      history.pushState(null, '', link.pathname + link.search + link.hash);
       update();
     };
     window.addEventListener('popstate', update);
@@ -73,6 +74,15 @@ function DraftWorkspace({
   onSaved: (project: Project) => void;
 }) {
   const draft = useDraft(project, onSaved, onDirty);
+  useShownProblem(draft, section);
+  // A link such as /books/<key>/edit?puzzle=ID (from the quality report) opens that puzzle.
+  useEffect(() => {
+    if (section !== 'edit') return;
+    const id = new URLSearchParams(window.location.search).get('puzzle');
+    const at = draft.draft.word_search?.puzzles.findIndex((puzzle) => puzzle.id === id) ?? -1;
+    if (at >= 0) draft.show(`word_search.puzzles.${at}.title`);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [section]);
   return (
     <>
       <div hidden={section !== 'edit'}>
@@ -254,7 +264,7 @@ function ProjectWorkspace({
       ) : loadingGeneration || !generation ? (
         <Loading>Generating and independently verifying the authored puzzles…</Loading>
       ) : section === 'quality' ? (
-        <Quality generation={generation} />
+        <Quality generation={generation} base={base} />
       ) : puzzleId ? (
         result ? (
           <Inspector key={puzzleId} project={project} generation={generation} result={result} />

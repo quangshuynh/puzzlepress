@@ -22,6 +22,7 @@ from ..content import MAX_BANK_ENTRIES, MAX_BANKS, MAX_PROFILES, MAX_PUZZLE_TARG
 from ..interior.engine import SOLUTION_GAP_X, SOLUTION_GAP_Y
 from ..interior.geometry import fit_grid, max_cell_for_letter, page_frame, solution_slots
 from ..interior.spec import DEFAULT_PROFILE, KDP, KDP_COVER, PROFILES, PrintSpecification
+from ..print_config import profile_names
 from ..wordsearch import Target, WordSearchError
 from ..wordsearch.validation import validate_fit
 from .analysis import PlanAnalysis
@@ -265,19 +266,19 @@ class Feasibility:
         chosen = s.print_profile
         if chosen is None:
             self.item("print_profile", "Print profile", "unknown",
-                      "Not chosen. Supported: " + ", ".join(sorted(PROFILES)) + ".")  # fmt: skip
+                      f"Not chosen. Use {profile_names()}")  # fmt: skip
         elif chosen in PROFILES:
             self.item("print_profile", "Print profile", "verified", PROFILES[chosen].description,
                       chosen)  # fmt: skip
         else:
             self.item("print_profile", "Print profile", "unsupported",
-                      "Supported: " + ", ".join(sorted(PROFILES)) + ".", chosen)  # fmt: skip
+                      f"Use {profile_names()}", chosen)  # fmt: skip
             add(
                 "print_profile_unsupported",
                 f"Print profile {chosen!r} is not supported.",
                 path="structure.print_profile",
                 actual=chosen,
-                expected=", ".join(sorted(PROFILES)),
+                expected=profile_names(),
             )
         spec, known = self._spec()
         assumed = "" if known else f" (assuming the {spec.profile_id} page geometry)"
@@ -316,7 +317,8 @@ class Feasibility:
         per_page = s.solutions_per_page
         if s.solutions is not SolutionsPlan.END or per_page is None:
             return
-        slot = solution_slots(per_page, content, SOLUTION_GAP_X, SOLUTION_GAP_Y)[0]
+        landscape = spec.trim.landscape
+        slot = solution_slots(per_page, content, SOLUTION_GAP_X, SOLUTION_GAP_Y, landscape)[0]
         failures = []
         for settings in sized:
             assert settings.config is not None

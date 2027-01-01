@@ -10,17 +10,26 @@ from pathlib import Path
 
 import pytest
 
-from puzzlepress import load_project
+from puzzlepress import load_project, validate_project
 from puzzlepress.audit import OtherBook, Priority, audit_book, audit_bytes, audit_markdown
 from puzzlepress.audit.content import content_recommendations, is_backward, is_diagonal, level_facts
 from puzzlepress.audit.evidence import evidence_recommendations, manual_checks
 from puzzlepress.audit.listing import BookFacts, claims_progression, listing_recommendations
+from puzzlepress.audit.model import Recommendation
 from puzzlepress.audit.pages import page_recommendations
 from puzzlepress.audit.report import puzzle_pages, theme_base
 from puzzlepress.audit.series import series_recommendations
+from puzzlepress.cover_template import apply_template
+from puzzlepress.cover_template_store import find_template
 from puzzlepress.engines.registry import word_search_publication
 from puzzlepress.interior.spec import Paper
-from puzzlepress.inventory import inventory_from_project, inventory_from_report
+from puzzlepress.inventory import (
+    Coverage,
+    Inventory,
+    InventoryPuzzle,
+    inventory_from_project,
+    inventory_from_report,
+)
 from puzzlepress.wordsearch import Direction
 from tests.helpers import demo_variant
 from tests.publishing_helpers import complete_section, publishing_project
@@ -124,6 +133,22 @@ def test_partial_and_singular_counts_are_not_claims(description: str):
 
     project = demo_variant(mutate)
     assert "claim_mismatch" not in codes(listing_recommendations(project, FACTS, None))
+
+
+def test_a_text_with_the_right_total_may_count_its_parts_too():
+    def described(description: str) -> list[str]:
+        def mutate(data: dict) -> None:
+            data["book"]["description"] = description
+            for number, puzzle in enumerate(data["word_search"]["puzzles"]):
+                puzzle["theme"] = "Shore" if number < 6 else "Harbour"
+
+        facts = BookFacts(12, (2,), 2, None, None)
+        found = listing_recommendations(demo_variant(mutate, puzzles=12), facts, None)
+        return [r.evidence for r in found if r.code == "claim_mismatch"]
+
+    assert described("Twelve puzzles, with three gentle puzzles in every part.") == []
+    (evidence,) = described("Three gentle puzzles.")
+    assert "'Three gentle puzzles' but the book has 12 puzzles" in evidence
 
 
 def test_theme_counts_accept_level_suffixed_labels_and_only_question_otherwise():
@@ -231,6 +256,7 @@ def test_unplaced_directions_name_only_puzzles_that_allow_and_lack_them():
     for r in content_recommendations(report, puzzle_pages(plan), False):
         if r.code not in ("no_diagonal_words", "no_backward_words"):
             continue
+        assert "variant" in r.action and "generation_version: 2" in r.action
         test = is_diagonal if r.code == "no_diagonal_words" else is_backward
         for puzzle_id in r.puzzles:
             puzzle = by_id[puzzle_id]
@@ -312,6 +338,44 @@ def test_repeated_puzzles_and_series_differences(tmp_path: Path):
     assert not unassessed
 
 
+def test_a_vocabulary_shared_with_earlier_books_is_named_once_it_is_a_tenth():
+    project = demo_variant()
+
+    def book(label: str, *words: str) -> Inventory:
+        puzzle = InventoryPuzzle(f"{label}-1", words, None, "verified")
+        return Inventory(label, "x", "x", "0" * 64, (puzzle,), Coverage("complete", None, 1))
+
+    def told(*words: str) -> dict[str, Recommendation]:
+        earlier = OtherBook("volume-1", project, book("volume-1", "BOLT", "VALVE"))
+        found, _ = series_recommendations(project, book("new", *words), [earlier], {})
+        return {r.code: r for r in found}
+
+    others = [f"NEW{'ABCDEFGHI'[n]}" for n in range(9)]
+    (shared,) = told("BOLT", *others).values()
+    assert shared.code == "words_used_before" and shared.priority is Priority.LOW
+    assert shared.title == "1 of 10 words is also in an earlier book"
+    assert shared.evidence == "volume-1 (1): BOLT"
+    assert told("BOLT", *others, "TENTH") == {}
+
+
+def test_series_books_are_compared_by_their_margins_and_running_heads():
+    def later(data):
+        data["print"] = {"profile": "paperback-6x9", "margins": {"inside": 0.6}}
+        data["composition"]["running_heads"] = {}
+
+    project, other = demo_variant(later), demo_variant()
+    mine, earlier = (
+        inventory_from_report(p, word_search_publication(p)[0], "b", name)
+        for p, name in ((project, "book"), (other, "earlier"))
+    )
+    found, _ = series_recommendations(project, mine, [OtherBook("earlier", other, earlier)], {})
+    told = {r.code: r.evidence for r in found}
+    assert told["series_page_margins"] == ("This book: inside 0.6 in; earlier: the profile's own.")
+    assert told["series_running_heads"] == (
+        "This book: book title on the left, section on the right; earlier: none."
+    )
+
+
 def test_inventory_from_report_equals_regenerating_the_project(tmp_path: Path):
     from puzzlepress import dump_project
 
@@ -357,6 +421,14 @@ def test_overview_items_become_prioritized_evidence_and_external_steps_stay_manu
     assert checks["print_previewer"] == "not_recorded"
     assert checks["physical_proof"] == "stale"  # A proof of earlier files is not a proof.
     assert "grid_legibility" in checks and "photo_content" not in checks
+
+
+def test_a_cover_without_photographs_has_none_to_look_through():
+    book = demo_variant()
+    cover = apply_template(find_template(None, "classic-puzzle-collection"), book, 6.0).cover
+    project = validate_project({**book.to_dict(), "cover": cover.to_dict()}).require_project()
+    checks = {c.code for c in manual_checks(project, {"items": [], "proofs": None})}
+    assert "cover_thumbnail" in checks and "photo_content" not in checks
 
 
 # ------------------------------------------------------- whole audit and CLI

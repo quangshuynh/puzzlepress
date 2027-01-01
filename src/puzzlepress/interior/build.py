@@ -24,6 +24,7 @@ from ..engines.registry import EngineContent, engine_for
 from ..identity import IDENTITY_VERSION
 from ..models import Project
 from ..publication import PublicationPlan
+from ..renaming import replace_when_free
 from .design import resolve_design, style_images, style_inputs
 from .engine import RENDERER_VERSION, AnswerFit, answer_fits, layout_interior
 from .fonts import font_manifest
@@ -41,6 +42,8 @@ MANIFEST_VERSION = 1
 PDF_NAME = "interior.pdf"
 MANIFEST_NAME = "interior.json"
 PREFLIGHT_NAME = "preflight.json"
+QUALITY_DATA_NAME = "quality-report.json"
+QUALITY_PAGE_NAME = "quality-report.md"
 
 
 @dataclass(frozen=True)
@@ -223,8 +226,8 @@ def interior_manifest(
         **inputs,
         "trim": {
             "name": spec.trim.name,
-            "width_in": to_inches(spec.trim.width),
-            "height_in": to_inches(spec.trim.height),
+            "width_in": spec.trim.inches[0],
+            "height_in": spec.trim.inches[1],
             "bleed": spec.bleed,
         },
         "page_count": len(layout.pages),
@@ -361,8 +364,8 @@ def write_interior(build: InteriorBuild, output: Path, source_directory: Path) -
         staged.append(_stage(directory, build.pdf, ".pdf.tmp"))
         staged.append(_stage(directory, manifest_bytes, ".json.tmp"))
         pdf, manifest = directory / PDF_NAME, directory / MANIFEST_NAME
-        os.replace(staged[0], pdf)
-        os.replace(staged[1], manifest)
+        replace_when_free(staged[0], pdf)
+        replace_when_free(staged[1], manifest)
         staged.clear()
     except OSError as error:
         raise _output_issue("write_failed", f"Cannot write interior: {error}") from error
@@ -381,29 +384,48 @@ def write_interior(build: InteriorBuild, output: Path, source_directory: Path) -
 
 
 def write_preflight_report(data: bytes, book_id: str, output: Path, source_directory: Path) -> Path:
-    """Atomically replace preflight.json beside an interior this book owns.
+    """Atomically replace preflight.json beside an interior this book owns."""
+    files = {PREFLIGHT_NAME: data}
+    return _write_beside(files, "preflight report", book_id, output, source_directory)[0]
 
-    The report is written only next to an existing manifest naming the same
-    book; it never creates an output directory or touches the PDF or manifest.
+
+def write_quality_report(
+    data: bytes, page: bytes, book_id: str, output: Path, source_directory: Path
+) -> Path:
+    """Replace quality-report.json and .md beside an interior; returns the page to read."""
+    files = {QUALITY_DATA_NAME: data, QUALITY_PAGE_NAME: page}
+    return _write_beside(files, "quality report", book_id, output, source_directory)[1]
+
+
+def _write_beside(
+    files: dict[str, bytes], what: str, book_id: str, output: Path, source_directory: Path
+) -> list[Path]:
+    """Replace report files only next to an existing manifest naming the same book.
+
+    This never creates an output directory or touches the PDF or manifest.
     """
     directory = check_output_directory(output, source_directory)
-    manifest, target = directory / MANIFEST_NAME, directory / PREFLIGHT_NAME
+    manifest = directory / MANIFEST_NAME
     if not directory.is_dir() or not manifest.is_file() or manifest.is_symlink():
         raise _output_issue("output_missing", "No interior manifest to report beside.")
     _check_ownership(directory, book_id)
-    if target.is_symlink() or (target.exists() and not target.is_file()):
-        raise _output_issue("output_collision", f"Refusing to replace {PREFLIGHT_NAME}.")
-    staged: Path | None = None
+    targets = [directory / name for name in files]
+    for target in targets:
+        if target.is_symlink() or (target.exists() and not target.is_file()):
+            raise _output_issue("output_collision", f"Refusing to replace {target.name}.")
+    staged: list[Path] = []
     try:
-        staged = _stage(directory, data, ".preflight.tmp")
-        os.replace(staged, target)
-        staged = None
+        for data in files.values():
+            staged.append(_stage(directory, data, ".report.tmp"))
+        for path, target in zip(tuple(staged), targets, strict=True):
+            replace_when_free(path, target)
+            staged.remove(path)
     except OSError as error:
-        raise _output_issue("write_failed", f"Cannot write preflight report: {error}") from error
+        raise _output_issue("write_failed", f"Cannot write {what}: {error}") from error
     finally:
-        if staged is not None:
-            staged.unlink(missing_ok=True)
-    return target
+        for path in staged:
+            path.unlink(missing_ok=True)
+    return targets
 
 
 def style_currency(manifest: dict[str, object], project: Project) -> str | None:
@@ -464,7 +486,7 @@ def sample_roles(layout: InteriorLayout, plan: PublicationPlan) -> dict[int, lis
     `spread_left`/`spread_right`: the first facing pair of puzzle pages (a word
     list and its grid in spread books); `puzzle`: the first grid page; `answers`:
     the first solution page holding the most solutions; `answers_last`: the final
-    solution page when it holds fewer; and the first title, divider and
+    solution page when it holds fewer; and the first title, contents, divider and
     instructions pages.
     """
     from ..publication import REVERSE_BLANK_REASON, PageKind
@@ -491,6 +513,7 @@ def sample_roles(layout: InteriorLayout, plan: PublicationPlan) -> dict[int, lis
     puzzle_kinds = (PageKind.PUZZLE, PageKind.PUZZLE_WORDS)
     for kind, role in (
         (PageKind.TITLE_PAGE, "title"),
+        (PageKind.CONTENTS, "contents"),
         (PageKind.INSTRUCTIONS, "instructions"),
         (PageKind.DIVIDER, "divider"),
         (PageKind.PUZZLE, "puzzle"),

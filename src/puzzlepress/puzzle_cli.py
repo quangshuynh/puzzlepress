@@ -7,6 +7,8 @@ import argparse
 from .batch_cli import run_batch_command
 from .production_cli import add_puzzle_actions, run_compare, run_inventory
 from .wordsearch import (
+    GENERATION_VERSION,
+    GENERATION_VERSIONS,
     Direction,
     GenerationConfig,
     GridSize,
@@ -39,6 +41,20 @@ def add_puzzle_command(commands: argparse._SubParsersAction[argparse.ArgumentPar
         choices=[d.name.lower().replace("_", "-") for d in Direction],
         help="Enabled direction (repeat); defaults to all eight",
     )
+    generate.add_argument(
+        "--generation",
+        type=int,
+        choices=GENERATION_VERSIONS,
+        default=GENERATION_VERSION,
+        help="2: each word in one place only, words spread over the directions (default 1)",
+    )
+    generate.add_argument(
+        "--avoid",
+        action="append",
+        default=[],
+        metavar="WORD",
+        help="Keep a word out of the grid (repeat for each; generation 2)",
+    )
     generate.add_argument("--max-restarts", type=int, default=20)
     generate.add_argument("--max-attempts", type=int, default=100_000)
     generate.add_argument("--solution", action="store_true", help="Show zero-based placements")
@@ -59,7 +75,12 @@ def run_puzzle_command(args: argparse.Namespace) -> int:
     puzzle = generate_word_search(
         tuple(TargetEntry(f"word-{i + 1}", word) for i, word in enumerate(args.word)),
         GenerationConfig(
-            GridSize(args.width, args.height), directions, args.max_restarts, args.max_attempts
+            GridSize(args.width, args.height),
+            directions,
+            args.max_restarts,
+            args.max_attempts,
+            args.generation,
+            tuple(args.avoid),
         ),
         args.seed,
     )
@@ -71,6 +92,8 @@ def run_puzzle_command(args: argparse.Namespace) -> int:
     print("\n".join(" ".join(row) for row in puzzle.grid.rows))
     print("Targets: " + "; ".join(target.display for target in puzzle.targets))
     print("Verified: all targets have valid authoritative placements")
+    if puzzle.generation_version > 1:
+        print("Verified: each target can be found in one place only")
     if args.solution:
         print("Solution (zero-based column, row):")
         for placement in puzzle.solution.placements:

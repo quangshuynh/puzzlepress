@@ -125,7 +125,7 @@ def _import(loaded: LoadedProject, args: argparse.Namespace) -> int:
         f"Pixels: {info.width}x{info.height} upright, {info.format}, orientation {info.orientation}"
     )
     print("Reference it in book.yaml (the original bytes are kept unchanged):")
-    print("cover:\n  image:")
+    print("cover:\n  version: 1\n  image:")
     print(f"    path: {imported.path}\n    sha256: {info.sha256}")
     return 0
 
@@ -167,12 +167,12 @@ def _inspect(loaded: LoadedProject, args: argparse.Namespace) -> int:
     from .cover.build import read_interior_facts
     from .cover.font_assets import load_cover_fonts
     from .cover.geometry import cover_geometry
-    from .cover.issues import cover_error
+    from .cover.issues import NO_COVER, cover_error
     from .cover.layout import CoverCopy, layout_cover
 
     project = loaded.project
     if project.cover is None:
-        raise cover_error("config", "cover_missing", "This project has no cover section.")
+        raise cover_error("config", "cover_missing", NO_COVER)
     directory = _directory(loaded, args.output)
     interior = read_interior_facts(directory, project)
     geometry = cover_geometry(

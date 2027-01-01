@@ -33,6 +33,7 @@ from puzzlepress.interior.spec import (
     validate_print_spec,
 )
 from puzzlepress.interior.text import text_line, wrap_text
+from puzzlepress.print_config import TRIM_NAMES
 
 SPEC = PAPERBACK_LETTER
 TOL = 1e-9
@@ -68,7 +69,7 @@ def test_profiles_state_ink_and_paper_explicitly():
     assert validate_print_spec(cream) == ()
     assert sorted(PROFILES) == sorted(
         f"paperback-{trim}{paper}{bleed}"
-        for trim in ("8.5x11", "6x9", "8x10", "8.5x8.5")
+        for trim in TRIM_NAMES
         for paper in ("", "-cream")
         for bleed in ("", "-bleed")  # Full-bleed profiles (Interval 9).
     )
@@ -107,7 +108,7 @@ def test_gutter_and_page_count_are_checked_against_physical_count():
         ({"margins": Margins(54, 36, 45, 17.9)}, "margin_too_small"),
         ({"margins": Margins(300, 200, 45, 45)}, "invalid_page_geometry"),
         ({"bleed": True, "margins": Margins(54, 26, 45, 45)}, "margin_too_small"),
-        ({"trim": TrimSize("7x10", inches(7), inches(10))}, "unsupported_trim_size"),
+        ({"trim": TrimSize("7x9", inches(7), inches(9))}, "unsupported_trim_size"),
         ({"typography": Typography(body=6.5)}, "font_too_small"),
         ({"typography": Typography(solution_letter_min=6.9)}, "font_too_small"),
         ({"typography": Typography(grid_letter_min=25)}, "invalid_typography"),
@@ -198,10 +199,25 @@ def test_grid_letters_scale_down_and_report_tiny_sizes():
     assert moved.stroke == large.stroke and moved.bounds.y == large.bounds.y - 10
 
 
-@pytest.mark.parametrize(("density", "shape"), [(1, (1, 1)), (2, (1, 2)), (4, (2, 2)), (6, (2, 3))])
-def test_solution_templates_tile_the_region_in_reading_order(density, shape):
-    region = Box(54, 69, 522, 600)
-    slots = solution_slots(density, region, 24, 20)
+@pytest.mark.parametrize(
+    ("density", "landscape", "shape"),
+    [
+        (1, False, (1, 1)),
+        (2, False, (1, 2)),
+        (4, False, (2, 2)),
+        (6, False, (2, 3)),
+        (8, False, (2, 4)),
+        # A page wider than it is tall sets the same answers in more columns.
+        (1, True, (1, 1)),
+        (2, True, (2, 1)),
+        (4, True, (2, 2)),
+        (6, True, (3, 2)),
+        (8, True, (4, 2)),
+    ],
+)
+def test_solution_templates_tile_the_region_in_reading_order(density, landscape, shape):
+    region = Box(54, 69, 600, 522) if landscape else Box(54, 69, 522, 600)
+    slots = solution_slots(density, region, 24, 20, landscape)
     assert len(slots) == density
     columns, rows = shape
     assert len({round(s.x, 6) for s in slots}) == columns

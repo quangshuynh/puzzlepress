@@ -5,10 +5,18 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from ..errors import MAX_SEED, ValidationIssue
-from .models import Direction, GenerationConfig, Target, TargetEntry, WordSearchError
+from .models import (
+    GENERATION_VERSIONS,
+    Direction,
+    GenerationConfig,
+    Target,
+    TargetEntry,
+    WordSearchError,
+)
 
 # Engine input limits (docs/word-search.md).
 MAX_TARGETS = 100
+MAX_AVOIDED = 100
 MAX_SEARCH_LETTERS = 50
 MAX_GRID_SIDE = 50
 
@@ -31,11 +39,17 @@ def normalize_targets(entries: Sequence[TargetEntry]) -> tuple[Target, ...]:
         path = f"targets.{index}"
         if not isinstance(entry.id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", entry.id):
             issues.append(
-                ValidationIssue(f"{path}.id", "id", "Use 1..64 ASCII letters/digits/_/-.")
+                ValidationIssue(
+                    f"{path}.id", "id", "Use 1 to 64 letters, digits, hyphens or underscores (A-Z)."
+                )
             )
         elif entry.id in ids:
             issues.append(
-                ValidationIssue(f"{path}.id", "duplicate_id", "Target IDs must be unique.")
+                ValidationIssue(
+                    f"{path}.id",
+                    "duplicate_id",
+                    f"{entry.id} is already used. Every ID in this list must be different.",
+                )
             )
         else:
             ids.add(entry.id)
@@ -44,28 +58,24 @@ def normalize_targets(entries: Sequence[TargetEntry]) -> tuple[Target, ...]:
             or not 1 <= len(entry.display) <= 200
             or not re.fullmatch(r"[A-Za-z ]+", entry.display)
         ):
-            issues.append(
-                ValidationIssue(
-                    f"{path}.display", "characters", "Use 1..200 ASCII letters and spaces only."
-                )
-            )
+            message = "Use only the letters A to Z and spaces."
+            if isinstance(entry.display, str) and 1 <= len(entry.display) <= 200:
+                message = f"“{entry.display}”: use only the letters A to Z and spaces."
+            if entry.display is None or entry.display == "":
+                message = "Write a word here, using only the letters A to Z and spaces."
+            issues.append(ValidationIssue(f"{path}.display", "characters", message))
             continue
         display = entry.display.strip(" ")
         search = display.replace(" ", "").upper()
         if not search:
-            issues.append(ValidationIssue(f"{path}.display", "empty", "A target needs letters."))
+            message = "Write a word here; spaces alone cannot be hidden."
+            issues.append(ValidationIssue(f"{path}.display", "empty", message))
         elif len(search) > MAX_SEARCH_LETTERS:
-            issues.append(
-                ValidationIssue(
-                    f"{path}.display", "length", f"Use at most {MAX_SEARCH_LETTERS} letters."
-                )
-            )
+            message = f"Use at most {MAX_SEARCH_LETTERS} letters; {display} has {len(search)}."
+            issues.append(ValidationIssue(f"{path}.display", "length", message))
         elif search in forms:
-            issues.append(
-                ValidationIssue(
-                    f"{path}.display", "duplicate_search", "Search forms must be unique."
-                )
-            )
+            message = f"{display.upper()} is already in this list."
+            issues.append(ValidationIssue(f"{path}.display", "duplicate_search", message))
         else:
             forms.add(search)
             targets.append(Target(entry.id, display, search))
@@ -84,7 +94,9 @@ def normalize_config(config: GenerationConfig) -> GenerationConfig:
     ):
         if type(value) is not int or not low <= value <= high:
             issues.append(
-                ValidationIssue(f"config.{name}", "range", f"Use an integer {low}..{high}.")
+                ValidationIssue(
+                    f"config.{name}", "range", f"Use a whole number from {low} to {high}."
+                )
             )
     if (
         not config.directions
@@ -92,12 +104,40 @@ def normalize_config(config: GenerationConfig) -> GenerationConfig:
         or len(set(config.directions)) != len(config.directions)
     ):
         issues.append(
-            ValidationIssue("config.directions", "directions", "Enable distinct Direction values.")
+            ValidationIssue(
+                "config.directions", "directions", "Choose at least one direction, each once."
+            )
         )
+    avoid: tuple[str, ...] = ()
+    if type(config.version) is not int or config.version not in GENERATION_VERSIONS:
+        issues.append(ValidationIssue("config.version", "version", "Use generation 1 or 2."))
+    elif config.avoid and config.version < 2:
+        message = "Keeping words out of a grid needs generation 2."
+        issues.append(ValidationIssue("config.avoid", "version", message))
+    elif config.avoid:
+        avoid, problems = _avoided(config.avoid)
+        issues += problems
     if issues:
         raise WordSearchError(tuple(issues))
     # Caller ordering is not a semantic input. Always use declaration order.
-    return replace(config, directions=tuple(d for d in Direction if d in config.directions))
+    return replace(
+        config, directions=tuple(d for d in Direction if d in config.directions), avoid=avoid
+    )
+
+
+def _avoided(words: Sequence[str]) -> tuple[tuple[str, ...], tuple[ValidationIssue, ...]]:
+    """Search forms of the words to keep out, in alphabetical order."""
+    path = "config.avoid"
+    if isinstance(words, str) or len(words) > MAX_AVOIDED:
+        message = f"List at most {MAX_AVOIDED} words to keep out."
+        return (), (ValidationIssue(path, "count", message),)
+    try:
+        targets = normalize_targets(tuple(TargetEntry(str(i), w) for i, w in enumerate(words)))
+    except WordSearchError as error:
+        return (), tuple(
+            replace(issue, path=f"{path}.{issue.path.split('.')[1]}") for issue in error.issues
+        )
+    return tuple(sorted(target.search for target in targets)), ()
 
 
 def normalize_seed(seed: int | str) -> int:
@@ -106,11 +146,7 @@ def normalize_seed(seed: int | str) -> int:
         seed = int(digits) if len(digits) <= 20 else MAX_SEED + 1
     if type(seed) is not int or not 0 <= seed <= MAX_SEED:
         raise WordSearchError(
-            (
-                ValidationIssue(
-                    "seed", "seed", f"Use an integer or decimal string in 0..{MAX_SEED}."
-                ),
-            )
+            (ValidationIssue("seed", "seed", f"Use a whole number from 0 to {MAX_SEED}."),)
         )
     return seed
 
@@ -118,7 +154,11 @@ def normalize_seed(seed: int | str) -> int:
 def validate_fit(targets: tuple[Target, ...], config: GenerationConfig) -> None:
     issues = tuple(
         ValidationIssue(
-            f"targets.{i}", "cannot_fit", f"{target.id}: target cannot fit any enabled direction."
+            f"targets.{i}",
+            "cannot_fit",
+            f"{target.display} has {len(target.search)} letters, too long for a "
+            f"{config.size.width} x {config.size.height} grid in the directions this level "
+            "allows. Use a larger grid or a shorter word.",
         )
         for i, target in enumerate(targets)
         if not any(
@@ -129,3 +169,34 @@ def validate_fit(targets: tuple[Target, ...], config: GenerationConfig) -> None:
     )
     if issues:
         raise WordSearchError(issues)
+
+
+def validate_separate(targets: tuple[Target, ...], config: GenerationConfig) -> None:
+    """Generation 2 hides each word in one place, so no word may be part of another."""
+    if config.version < 2:
+        return
+    issues: list[ValidationIssue] = []
+    for index, target in enumerate(targets):
+        for position, other in enumerate(targets):
+            backwards = target.search[::-1]
+            if len(target.search) == len(other.search):
+                if index >= position or backwards != other.search:
+                    continue
+                relation = f"is {other.display} read backwards"
+            elif target.search in other.search:
+                relation = f"is part of {other.display}"
+            elif backwards in other.search:
+                relation = f"is part of {other.display} read backwards"
+            else:
+                continue
+            issues.append(
+                ValidationIssue(
+                    f"targets.{index}",
+                    "nested_target",
+                    f"{target.display} {relation}, so it could be found in two places. "
+                    "Replace one of the two words.",
+                )
+            )
+            break
+    if issues:
+        raise WordSearchError(tuple(issues))

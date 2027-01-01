@@ -111,7 +111,7 @@ required values, the action a person must take and the Studio area that fixes it
 | `description_markup` | error | Plain text: no angle brackets or HTML (PuzzlePress rule; KDP accepts a small HTML subset) |
 | `description_prohibited` | error | No URLs, emails, phone numbers, prices, review requests, emoji or invisible characters |
 | `description_review` | warning | Possible reviews or testimonials, promotional or time-sensitive wording, keyword stuffing |
-| `description_claims` | error | Puzzle counts in the description equal the book's puzzles; no mention of solutions the book omits |
+| `description_claims` | error | Puzzle counts in the description equal the book's puzzles; once it gives that total it may also count a level, a theme or a level of a theme. No mention of solutions the book omits |
 | `keywords_count` | error | At most 7 |
 | `keywords_format` | error | No quotation marks, HTML, Amazon program names or exact duplicates |
 | `keywords_review` | warning | Spacing/plural variants, subjective or time-sensitive words, generic words, repeats of title, contributors or categories |
@@ -247,8 +247,9 @@ confirmation covers ever changes: every stored confirmation then goes stale.
 immutable, deterministic `PublishingReadinessReport`. It reads `interior.pdf`,
 `interior.json`, `cover.pdf` and `cover.json` by fixed name from a
 boundary-checked build directory and runs the authoritative interior and cover
-preflight **afresh**; the rules are consumed, never reimplemented. Nothing is
-written, rebuilt or repaired.
+preflight **afresh**; the rules are consumed, never reimplemented. The command then reads
+the printed pages as `publish package` does, so it says READY only when a package would be
+written. Nothing is written, rebuilt or repaired.
 
 | Verdict | Values |
 | --- | --- |
@@ -293,7 +294,10 @@ says approved, accepted, guaranteed or verified.
 ## Package
 
 `publish package` assembles only from a ready report, using the exact bytes
-readiness inspected, and writes `<output>/publishing/`:
+readiness inspected. It then judges the printed pages in those bytes with the
+[quality report's checks](quality-report.md), except the second build, and refuses with
+`page_errors` when a page has an error; a saved report is never trusted. It writes
+`<output>/publishing/`:
 
 | File | Why |
 | --- | --- |
@@ -361,7 +365,8 @@ All commands read the project's output directory or `--output DIR`.
   configuration and the exported package's state. `--json` prints exactly the
   readiness report. Exit 0 when the package is ready. Read-only.
 - `publish package PROJECT [--output DIR] [--zip] [--json]`: write the package when
-  ready; otherwise list blocking findings and write nothing. Exit 0 written.
+  ready and no printed page has an error; otherwise list what blocks it and write
+  nothing. Exit 0 written.
 
 Exit **1** for expected validation or readiness failures, **2** for usage. No
 command opens a network connection (tested with sockets disabled).
@@ -490,7 +495,7 @@ metadata, 11 pages, no cover).
 
 ## Limitations
 
-Paperback only, one trim, black ink, white or cream paper. Plain-text
+Paperback only, black ink, white or cream paper. Plain-text
 descriptions (no KDP HTML subset). No category taxonomy, keyword research,
 ISBN purchase or assignment, barcode, pricing, royalties or marketing. No KDP
 login, browser automation, upload or submission, and no ebook or hardcover.

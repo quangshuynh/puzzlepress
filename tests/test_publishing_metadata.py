@@ -223,6 +223,26 @@ def test_matching_or_unrelated_numbers_are_not_claims(text):
     assert "description_claims" not in codes(report(description=text))
 
 
+def two_parts(data):
+    for number, puzzle in enumerate(data["word_search"]["puzzles"]):
+        puzzle["theme"] = "Shore" if number < 6 else "Harbour"
+
+
+@pytest.mark.parametrize(
+    ("text", "claimed"),
+    [
+        ("12 puzzles in two parts, each with three gentle puzzles and three harder puzzles.", []),
+        ("12 puzzles: six gentle puzzles and six harder puzzles, one puzzle at a time.", []),
+        ("12 puzzles, with five gentle puzzles in every part.", [5]),
+        # Nothing says what the three are a part of.
+        ("Three gentle puzzles.", [3]),
+    ],
+)
+def test_a_description_with_the_right_total_may_count_its_parts_too(text, claimed):
+    findings = report(description=text, puzzles=12, mutate=two_parts).findings
+    assert [f.actual for f in findings if f.rule.code == "description_claims"] == claimed
+
+
 def test_solutions_mentioned_but_omitted():
     def omit(data):
         data["composition"]["solutions"] = {"placement": "omit"}

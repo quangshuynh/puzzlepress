@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, request } from './api';
+import { BuildHistorySection, Changes, changedSince, useBuilds, when } from './build-history';
 import {
   duration,
   isActive,
@@ -70,6 +71,8 @@ export interface ProduceStatus {
     /** The print profile the release was built with (production.json). */
     profile?: string | null;
     stale?: boolean;
+    /** The parts of the saved book that changed since (Python compares them). */
+    changed?: ('book' | 'interior' | 'cover' | 'publishing')[];
     manifest_sha256?: string | null;
     result?: Record<string, unknown>;
     files: { name: string; bytes: number; sha256: string }[];
@@ -109,10 +112,18 @@ function size(bytes: number) {
   return bytes > 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`;
 }
 
-function when(stamp: string | null | undefined) {
-  if (!stamp) return '';
-  const date = new Date(stamp);
-  return Number.isNaN(date.getTime()) ? stamp : date.toLocaleString();
+const PARTS = {
+  book: 'the content or print settings',
+  interior: 'the interior design',
+  cover: 'the cover',
+  publishing: 'the publishing details',
+};
+
+function changedParts(changed: (keyof typeof PARTS)[] = []) {
+  const names = changed.map((part) => PARTS[part] ?? part);
+  if (!names.length) return 'the saved book changed';
+  const last = names.pop();
+  return `${names.length ? `${names.join(', ')} and ` : ''}${last} changed`;
 }
 
 export function Produce({ project, dirty }: { project: Project; dirty: boolean }) {
@@ -158,6 +169,8 @@ export function Produce({ project, dirty }: { project: Project; dirty: boolean }
     return () => controller.abort();
   }, [load, attempt]);
   const active = isActive(status?.run?.state);
+  // A job that ended may have added a release, even one with the same files.
+  const history = useBuilds(project.key, status && `${active} ${status.release?.manifest_sha256}`);
   // While a job is queued or running, follow its record once a second through the
   // cheap poll (no file is read back there). The verified status, the only source
   // of release files and downloads, is fetched again once the job ends or
@@ -194,13 +207,16 @@ export function Produce({ project, dirty }: { project: Project; dirty: boolean }
       controller.abort();
     };
   }, [active, poll]);
-  const finished = status?.run && !active;
+  // Only a job that ends while the page is open moves the focus to its result.
+  const followed = useRef(false);
   useEffect(() => {
-    if (finished) {
+    if (active) followed.current = true;
+    else if (followed.current) {
+      followed.current = false;
       setConfirming(false);
       heading.current?.focus();
     }
-  }, [finished]);
+  }, [active]);
   useEffect(() => {
     if (confirming) confirmButton.current?.focus();
   }, [confirming]);
@@ -246,9 +262,12 @@ export function Produce({ project, dirty }: { project: Project; dirty: boolean }
           </h2>
           <p className="muted">
             One verified run of <code>book produce</code> for the saved source, in its own worker
-            process: the interior and its checks, the cover, readiness and the upload package when
-            nothing blocks. Files go to <code>{status.directory}</code> beside the build folder.
-            Nothing is sent to Amazon.
+            process: the interior and its checks,{' '}
+            {project.engine?.kind === 'coloring'
+              ? 'the cover, readiness and the upload package when nothing blocks.'
+              : 'an answer key check, a quality report, the cover if there is one, and a validation page that sums them up.'}{' '}
+            Files go to <code>{status.directory}</code> beside the build folder. Nothing is sent to
+            Amazon.
           </p>
         </div>
         <div className="editor-actions">
@@ -424,10 +443,13 @@ export function Produce({ project, dirty }: { project: Project; dirty: boolean }
             <p>
               <Status tone="pass">Every file verified</Status>{' '}
               {release.stale && (
-                <Status tone="review">Out of date: the saved book changed since this run</Status>
+                <Status tone="review">
+                  Out of date: {changedParts(release.changed)} since this run
+                </Status>
               )}{' '}
               {active && <Status tone="neutral">Kept until the new job verifies</Status>}
             </p>
+            {release.stale && <Changes list={changedSince(history, 'release')} />}
             {release.profile && (
               <p className="small">
                 Print profile <code>{release.profile}</code>
@@ -491,6 +513,8 @@ export function Produce({ project, dirty }: { project: Project; dirty: boolean }
           </>
         )}
       </section>
+
+      <BuildHistorySection history={history} only="release" />
 
       {(status.history?.length ?? 0) > 1 && (
         <details className="produce-history">

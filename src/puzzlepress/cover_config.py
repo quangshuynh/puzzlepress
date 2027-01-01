@@ -139,20 +139,28 @@ class Crop:
         return {"x": self.x, "y": self.y, "zoom": self.zoom}
 
 
+# Type set smaller to suit a smaller page stops here (points): KDP's 7 pt is hard to read.
+SMALLEST_SCALED = 9.0
+
+
 @dataclass(frozen=True)
 class CoverType:
     style: CoverStyle = CoverStyle.EDITORIAL
     position: TitlePosition = TitlePosition.TOP
     align: TextAlign = TextAlign.CENTER
     tone: TextTone = TextTone.LIGHT
+    scale: float = 1.0  # Multiplies the preset's front and back type sizes.
 
     def to_dict(self) -> dict[str, object]:
-        return {
+        data: dict[str, object] = {
             "style": self.style.value,
             "position": self.position.value,
             "align": self.align.value,
             "tone": self.tone.value,
         }
+        if self.scale != 1.0:
+            data["scale"] = self.scale
+        return data
 
 
 @dataclass(frozen=True)

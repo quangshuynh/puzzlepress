@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from puzzlepress import build_identity, dump_project, load_project
+from puzzlepress.composition import MAX_MATTER_PAGES
 from puzzlepress.publication import build_publication
 from puzzlepress.studio.server import create_app
 from puzzlepress.studio.service import ProjectStore, StudioError, StudioService
@@ -104,7 +105,7 @@ def test_invalid_composition_rejected_with_field_paths_and_no_write(setup, opera
     data = detail(client)
     source = data["source"]
     source["composition"]["solutions"]["per_page"] = 3
-    source["composition"]["front_matter"].append({"kind": "title_page"})
+    source["composition"]["front_matter"] += [{"kind": "title_page"}] * MAX_MATTER_PAGES
     revision = data["revision"] if operation == "save" else None
     response = post(client, operation, source, revision=revision)
     assert response.status_code == 422

@@ -2,6 +2,7 @@
 
     book.yaml + coloring-assets ──> interior.pdf/.json ──> preflight.json
                                 ──> cover.pdf/.json ──> cover-preflight.json
+    interior.pdf + source, read independently ──> quality-report.json/.md
     interior manifest + preflight ──> artwork-integrity.json
     artwork library ──> artwork-duplicates.json/.md
     publishing section ──> publishing-readiness.json, kdp-metadata.json
@@ -43,6 +44,7 @@ from .lock import production_lock
 
 if TYPE_CHECKING:
     from ..preflight.engine import PreflightResult
+    from ..qa.report import QualityReport
 
 from .produce import (
     KIND,
@@ -55,6 +57,7 @@ from .produce import (
     _json_bytes,
     _owned,
     check_disjoint,
+    quality_items,
     validation_markdown,
     write_file,
 )
@@ -112,6 +115,7 @@ class ColoringRun:
     validation: Validation
     readiness_ready: bool
     packaged: bool
+    built: dict[str, object]  # For a build history (`history.facts`).
 
 
 def environment() -> dict[str, object]:
@@ -188,7 +192,7 @@ def produce_coloring(
         try:
             staging = Path(tempfile.mkdtemp(prefix=_prefixes(directory)[0], dir=parent))
             previous_environment = _previous_environment(directory) if directory.exists() else None
-            run = _run(project, source, staging, profile, previous_environment, step)
+            run = _run(loaded, staging, profile, previous_environment, step)
             step("manifest")
             files = _manifest(project, staging, run)
             step("verify")
@@ -197,15 +201,14 @@ def produce_coloring(
                 progress("swap")
             _swap(staging, directory)
             staging = None
-            return ProductionResult(directory, run.validation, files, notes)
+            return ProductionResult(directory, run.validation, files, notes, run.built)
         finally:
             if staging is not None:
                 shutil.rmtree(staging, ignore_errors=True)
 
 
 def _run(
-    project: Project,
-    source: Path,
+    loaded: LoadedProject,
     staging: Path,
     profile: str | None,
     previous_environment: dict[str, object] | None,
@@ -215,28 +218,15 @@ def _run(
     from ..cover.issues import CoverError
     from ..cover.preflight import preflight_cover
     from ..cover.preflight import report_bytes as cover_report_bytes
-    from ..interior import (
-        DEFAULT_PROFILE,
-        InteriorError,
-        LayoutIssue,
-        build_interior,
-        print_profile,
-        write_interior,
-    )
+    from ..interior import build_interior, write_interior
     from ..interior.build import write_preflight_report
+    from ..interior.spec import requested_spec
     from ..preflight import preflight_interior, read_interior_artifacts, report_bytes
-    from ..print_config import ProfileConflict, chosen_profile
+    from . import history
+    from .quality import check_interior, write_report
 
-    try:
-        chosen = chosen_profile(project.printing, profile)
-    except ProfileConflict as conflict:
-        raise InteriorError(
-            "print_spec",
-            (LayoutIssue("profile_conflict", str(conflict), region="print.profile"),),
-        ) from conflict
-    spec = print_profile(chosen or DEFAULT_PROFILE)
-    if isinstance(spec, LayoutIssue):
-        raise InteriorError("print_spec", (spec,))
+    project, source = loaded.project, loaded.source_path.parent
+    spec = requested_spec(project.printing, profile)
     step("interior")
     build = build_interior(project, spec, source)
     write_interior(build, staging, source)
@@ -246,6 +236,11 @@ def _run(
     )
     write_preflight_report(report_bytes(interior.report), project.book.id, staging, source)
     write_file(staging, INTEGRITY_NAME, _json_bytes(artwork_integrity(project, staging, interior)))
+
+    step("quality")
+    identity = str(build.manifest["interior_identity"])
+    quality = check_interior(project, loaded.source_path, build.pdf, spec, identity, True)
+    write_report(quality, staging, source)
 
     step("duplicates")
     duplicates = _duplicates(project, source)
@@ -268,20 +263,14 @@ def _run(
             )
 
     readiness = None
-    packaged = False
     if project.publishing is not None:
         step("readiness")
         from ..publishing import evaluate_readiness, readiness_bytes
-        from ..publishing.package import assemble_package, write_package
         from ..publishing.submission import kdp_metadata
 
         readiness = evaluate_readiness(project, source, staging)
         write_file(staging, READINESS_NAME, readiness_bytes(readiness))
         write_file(staging, METADATA_NAME, _json_bytes(kdp_metadata(readiness)))
-        if readiness.package_ready:
-            step("package")
-            write_package(assemble_package(readiness), staging, source)
-            packaged = True
 
     validation = classify_coloring(
         project,
@@ -291,10 +280,18 @@ def _run(
         duplicates,
         readiness,
         previous_environment,
+        quality,
     )
+    packaged = bool(readiness and readiness.package_ready and not validation.blocking)
+    if readiness is not None and packaged:
+        from ..publishing.package import assemble_package, write_package
+
+        step("package")
+        write_package(assemble_package(readiness), staging, source)
     write_file(staging, "publishing-validation.json", _json_bytes(validation.to_dict()))
     write_file(staging, "publishing-validation.md", validation_markdown(validation).encode())
-    return ColoringRun(validation, bool(readiness and readiness.package_ready), packaged)
+    built = history.facts(project, spec, build, quality)
+    return ColoringRun(validation, bool(readiness and readiness.package_ready), packaged, built)
 
 
 # ---------------------------------------------------------------- reports
@@ -438,6 +435,7 @@ def classify_coloring(
     duplicates: dict[str, object],
     readiness: object | None,
     previous_environment: dict[str, object] | None,
+    quality: QualityReport | None = None,
 ) -> Validation:
     """Sort every outcome: blocking, warnings, manual review (preflight `info` prompts
     included) and what was verified. Unevaluated required rules block."""
@@ -477,9 +475,19 @@ def classify_coloring(
             "blank backs, lossless artwork matching its prepared pixels, 300 DPI art under the "
             "modeled KDP rules and PuzzlePress line-art conventions."
         )
+    if quality is not None:
+        found = quality_items(quality)
+        blocking += found[0]
+        warnings += found[1]
+        verified += found[2]
     if project.cover is None:
         blocking.append(
-            Item("cover", "cover_not_configured", "No cover is configured; KDP needs one.")
+            Item(
+                "cover",
+                "cover_not_configured",
+                "The book has no cover yet, and KDP needs one. Design it on Studio's Cover page, "
+                "or add `cover` to book.yaml.",
+            )
         )
     else:
         if cover_error:
@@ -588,7 +596,6 @@ def _listing(staging: Path) -> list[str]:
 def _manifest(
     project: Project, staging: Path, run: ColoringRun
 ) -> tuple[tuple[str, str, int], ...]:
-    from ..identity import build_identity
     from ..interior.build import toolchain
 
     files = tuple(
@@ -605,7 +612,7 @@ def _manifest(
         "engine": "coloring",
         "book_id": project.book.id,
         "engine_version": __version__,
-        "build_identity": build_identity(project),
+        **release.made_from(project),
         "seed": str(project.build.seed),
         "profile": profile.get("profile_id") if isinstance(profile, dict) else None,
         "toolchain": toolchain(),

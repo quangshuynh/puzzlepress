@@ -48,6 +48,7 @@ from ..coloring_config import CENTRED, Border, Fit, Placement
 from ..publication import PageKind, PublicationPlan
 from .design import CLASSIC
 from .engine import (
+    _contents_page,
     _copyright_page,
     _divider_page,
     _folio,
@@ -55,15 +56,25 @@ from .engine import (
     _Page,
     _text_page,
     _title_page,
+    once_each,
     page_count_checks,
     plan_digest,
 )
 from .geometry import page_frame
 from .issues import InteriorError, LayoutIssue
-from .model import Box, ImageBlock, ImageEncoding, InteriorLayout, PageFrame, Panel, PhysicalPage
+from .model import (
+    EPSILON,
+    Box,
+    ImageBlock,
+    ImageEncoding,
+    InteriorLayout,
+    PageFrame,
+    Panel,
+    PhysicalPage,
+)
 from .render import LosslessImage
 from .spec import PrintSpecification, validate_print_spec
-from .validation import EPSILON, validate_layout
+from .validation import validate_layout
 
 # 1: contain-fit, centred art in the body above the folio band; thin (1 pt) and
 # double (1.5 + 0.75 pt) borders; deflate level coloring.content.DEFLATE_LEVEL.
@@ -383,6 +394,7 @@ def layout_coloring(
     renderers: dict[PageKind, Callable[[_Page], None]] = {
         PageKind.TITLE_PAGE: _title_page,
         PageKind.COPYRIGHT_PAGE: _copyright_page,
+        PageKind.CONTENTS: lambda page: _contents_page(page, plan),
         PageKind.INSTRUCTIONS: _text_page,
         PageKind.ABOUT: _text_page,
         PageKind.NOTES: _notes_page,
@@ -407,7 +419,7 @@ def layout_coloring(
         issues.extend(page.issues)
         pages.append(page.freeze())
     if issues:
-        raise InteriorError("layout", tuple(issues))
+        raise InteriorError("layout", once_each(issues))
     return InteriorLayout(
         spec=spec,
         book_id=plan.book_id,

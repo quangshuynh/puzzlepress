@@ -75,6 +75,22 @@ def test_production_book_matches_its_plan_without_claiming_approval(synthetic) -
     assert any("split across banks" in note for note in doc["notes"])
 
 
+def test_a_book_that_names_its_print_profile_is_compared_with_the_plan(synthetic) -> None:  # type: ignore[no-untyped-def]
+    def size(doc):  # type: ignore[no-untyped-def]
+        return [n for n in doc["notes"] if "print profile" in n]
+
+    planned = synthetic[2].structure.print_profile
+    assert planned and size(compare(synthetic))  # The book names none: chosen when it is built.
+    same = compare(synthetic, variant(synthetic, lambda d: d.update(print={"profile": planned})))
+    assert same["matches_plan"] is True and not size(same)
+    other = compare(
+        synthetic, variant(synthetic, lambda d: d.update(print={"profile": "paperback-6x9"}))
+    )
+    assert not size(other)
+    (deviation,) = other["deviations"]
+    assert deviation["message"] == (f"print_profile: planned {planned}, produced paperback-6x9.")
+
+
 @pytest.mark.parametrize(
     ("mutate", "expected"),
     [
@@ -91,6 +107,7 @@ def test_production_book_matches_its_plan_without_claiming_approval(synthetic) -
         ),
         (lambda d: d["word_search"]["profiles"][0].update(width=14), ["profile_differs"]),
         (lambda d: d["composition"]["solutions"].update(per_page=4), ["structure_differs"]),
+        (lambda d: d.update(print={"profile": "paperback-6x9"}), ["structure_differs"]),
     ],
 )
 def test_each_deviation_is_reported(synthetic, mutate, expected) -> None:  # type: ignore[no-untyped-def]

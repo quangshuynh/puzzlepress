@@ -7,11 +7,11 @@ from typing import cast
 
 from .catalog_config import validate_catalog
 from .coloring_validation import validate_coloring
-from .composition_validation import divider_issues, validate_composition
+from .composition_validation import section_issues, theme_issues, validate_composition
 from .content_validation import validate_word_search_content
 from .cover_validation import validate_cover
 from .engines.kind import EngineKind, detect_engine
-from .errors import MAX_SEED
+from .errors import MAX_SEED, NOT_TEXT
 from .errors import ProjectError as ProjectError
 from .errors import ValidationIssue as ValidationIssue
 from .models import Book, Build, Content, Output, Project
@@ -69,7 +69,8 @@ def validate_project(data: object) -> ValidationResult:
         if optional and value is None:
             return None
         if not isinstance(value, str) or not value.strip():
-            issue(path, "type", "Expected a nonempty string.")
+            text = value is None or isinstance(value, str)
+            issue(path, "type", "This cannot be empty." if text else NOT_TEXT)
             return None
         if any(0xD800 <= ord(char) <= 0xDFFF for char in value):
             issue(path, "unicode", "Text must contain valid Unicode scalar values.")
@@ -136,7 +137,7 @@ def validate_project(data: object) -> ValidationResult:
         seed = int(digits) if len(digits) <= 20 else MAX_SEED + 1
     if type(seed) is not int or not 0 <= seed <= MAX_SEED:
         if "seed" in build:
-            issue("build.seed", "seed", f"Expected an integer or decimal string in 0..{MAX_SEED}.")
+            issue("build.seed", "seed", f"Use a whole number from 0 to {MAX_SEED}.")
 
     content = mapping(root.get("content", {}), "content", {"items"})
     raw_items = content.get("items", [])
@@ -205,8 +206,10 @@ def validate_project(data: object) -> ValidationResult:
             root["publishing"], "composition" in root, coloring=engine is EngineKind.COLORING
         )
         issues.extend(publishing_issues)
-    if composition is not None and composition.dividers is not None and word_search is not None:
-        issues.extend(divider_issues(composition, word_search.puzzles))
+    if composition is not None and word_search is not None:
+        issues.extend(theme_issues(composition, word_search.puzzles))
+    if composition is not None and coloring is not None:
+        issues.extend(section_issues(composition, coloring))
     interior = None
     if "interior" in root and engine is not EngineKind.COLORING:
         from .interior_style_validation import validate_interior_style

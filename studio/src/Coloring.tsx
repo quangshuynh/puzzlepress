@@ -3,7 +3,7 @@ import { AdjustPanel } from './AdjustPanel';
 import { ApiError, request, upload } from './api';
 import { ColoringPages } from './ColoringPages';
 import { Cover } from './Cover';
-import { useDraft } from './draft';
+import { useDraft, useShownProblem } from './draft';
 import { Print } from './Print';
 import { Publishing } from './Publishing';
 import { Produce } from './Produce';
@@ -69,6 +69,7 @@ export function ColoringWorkspace({
   // One draft for Settings, Pages, Cover and Publishing, saved atomically with a
   // revision check.
   const draft = useDraft(project, onSaved, onDirty);
+  useShownProblem(draft, section);
   // The artwork panel saves imports, removals and settings directly. Coming back to the
   // draft sections, a clean draft reloads the saved source so it sees them; a draft
   // with unsaved edits is kept, and saving it then reports the changed source.

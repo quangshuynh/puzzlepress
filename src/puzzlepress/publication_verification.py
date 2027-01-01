@@ -8,7 +8,14 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 
 from .batch import BatchReport, derive_puzzle_seed, puzzle_digest
-from .composition import NumberingScheme, PuzzleLayout, SectionStart, SolutionPlacement
+from .composition import (
+    Composition,
+    NumberingScheme,
+    PuzzleLayout,
+    RunningHead,
+    SectionStart,
+    SolutionPlacement,
+)
 from .errors import ValidationIssue
 from .identity import build_identity
 from .models import Project
@@ -32,6 +39,7 @@ _PUZZLE_KINDS = {PageKind.PUZZLE, PageKind.PUZZLE_WORDS}
 _MATTER = {
     PageKind.TITLE_PAGE,
     PageKind.COPYRIGHT_PAGE,
+    PageKind.CONTENTS,
     PageKind.INSTRUCTIONS,
     PageKind.ABOUT,
     PageKind.NOTES,
@@ -134,7 +142,8 @@ def verify_publication_plan(
             path = f"pages.{page.index - 1}.puzzle"
             if (ref.ordinal, ref.title, ref.theme) != (ordinal, definition.title, definition.theme):
                 fail(path, "puzzle", "Puzzle ordinal or text differs from source.")
-            if ref.seed != derive_puzzle_seed(project.build.seed, definition.id):
+            seed = derive_puzzle_seed(project.build.seed, definition.id, definition.variant)
+            if ref.seed != seed:
                 fail(f"{path}.seed", "seed", "Puzzle seed is not derived from source.")
             result = results.get(definition.id)
             generated = result is not None and result.puzzle is not None and not result.errors
@@ -156,6 +165,11 @@ def verify_publication_plan(
     _check_dividers(pages, project, fail)
     _check_spreads(pages, project, fail)
 
+    themes = list(dict.fromkeys(definition.theme for definition in content.puzzles))
+    if composition.dividers is not None:
+        themes = [composition.dividers.entry(theme).title or theme for theme in themes]
+    check_contents(pages, composition, themes, fail)
+    _check_running_heads(pages, project, fail)
     _check_solutions(pages, refs, project, fail)
     _check_numbers(pages, project, fail)
 
@@ -236,6 +250,52 @@ def _check_blank(
         fail(path, "blank", "Blank page is not justified by a recto section start.")
 
 
+def check_contents(
+    pages: tuple[PlanPage, ...], composition: Composition, sections: list[str], fail: _Fail
+) -> None:
+    """A contents page names the parts the source puts after it, each where it starts.
+
+    `sections` are the titles of the book's puzzle themes or drawing sections, in order.
+    """
+    place = composition.contents
+    for page in pages:
+        if page.contents and page.kind is not PageKind.CONTENTS:
+            path = f"pages.{page.index - 1}.contents"
+            fail(path, "contents", "Only a contents page lists the parts of the book.")
+    listing = next((page for page in pages if page.kind is PageKind.CONTENTS), None)
+    if place is None or listing is None:
+        return  # A missing or uncalled-for page is a matter finding.
+    after = [item.title for item in composition.front_matter[place + 1 :] if item.title]
+    after += sections
+    if composition.solutions.title is not None:
+        after.append(composition.solutions.title)
+    after += [item.title for item in composition.back_matter if item.title]
+    path = f"pages.{listing.index - 1}.contents"
+    if [entry.title for entry in listing.contents] != after:
+        fail(path, "contents", "The contents page must list every titled part that follows it.")
+        return
+    previous = listing.index
+    for entry in listing.contents:
+        if not previous < entry.page <= len(pages) or not _starts(pages, entry.page, entry.title):
+            fail(path, "contents", f"{entry.title!r} does not start on page {entry.page}.")
+            return
+        previous = entry.page
+
+
+def _starts(pages: tuple[PlanPage, ...], index: int, title: str) -> bool:
+    """Whether the part called `title` begins on this page, by what the page holds."""
+    page, before = pages[index - 1], pages[index - 2]
+    if page.puzzle is not None:
+        led_in = before.puzzle is not None and before.puzzle.theme == title
+        divided = any(p.kind is PageKind.DIVIDER for p in pages)
+        return page.puzzle.theme == title and not led_in and not divided
+    if page.divider is not None:
+        return page.divider.title == title
+    if page.matter is not None:
+        return page.matter.title == title
+    return page.heading == title
+
+
 def _check_solutions(
     pages: tuple[PlanPage, ...],
     refs: list[PuzzleRef],
@@ -299,9 +359,33 @@ def _check_numbers(pages: tuple[PlanPage, ...], project: Project, fail: _Fail) -
         if number.style is not style or number.value != expected_value:
             fail(path, "numbering", "Page number breaks the numbering scheme.")
         printed = page.kind not in (PageKind.BLANK, PageKind.DIVIDER) and shown[page.section]
+        if page.kind in (PageKind.TITLE_PAGE, PageKind.COPYRIGHT_PAGE):
+            printed = printed and numbers.show_title_pages
         if number.displayed != printed:
             fail(path, "display", "Page number visibility differs from policy.")
         previous = page
+
+
+def _check_running_heads(pages: tuple[PlanPage, ...], project: Project, fail: _Fail) -> None:
+    """Puzzle and solution pages without a heading of their own say where the reader is."""
+    composition = project.composition
+    assert composition is not None
+    heads, dividers = composition.running_heads, composition.dividers
+    for page in pages:
+        expected = None
+        if heads is not None and page.kind in {*_PUZZLE_KINDS, PageKind.SOLUTIONS}:
+            if page.puzzle is None:
+                part = composition.solutions.title
+            elif dividers is None:
+                part = page.puzzle.theme
+            else:
+                part = dividers.entry(page.puzzle.theme).title or page.puzzle.theme
+            wanted = heads.right if page.side is Side.RECTO else heads.left
+            if page.heading is None:
+                expected = part if wanted is RunningHead.SECTION else project.book.title
+        if page.running_head != expected:
+            path = f"pages.{page.index - 1}.running_head"
+            fail(path, "running_head", "The running head differs from the composition.")
 
 
 def _check_dividers(pages: tuple[PlanPage, ...], project: Project, fail: _Fail) -> None:
@@ -334,12 +418,10 @@ def _check_dividers(pages: tuple[PlanPage, ...], project: Project, fail: _Fail) 
         )
         if actual != expected:
             fail(path, "divider", "Divider text differs from the composition.")
-        following = pages[page.index] if page.index < len(pages) else None
-        if (
-            following is None
-            or following.puzzle is None
-            or following.puzzle.theme != page.divider.theme
-        ):
+        after = pages[page.index : page.index + 2]
+        if len(after) == 2 and after[0].blank_reason == SPREAD_BLANK_REASON:
+            after = after[1:]  # The blank that puts a spread's word list on a left page.
+        if not after or after[0].puzzle is None or after[0].puzzle.theme != page.divider.theme:
             fail(path, "divider", "A divider must directly precede its theme's first puzzle.")
         if dividers.start is SectionStart.RECTO and page.side is not Side.RECTO:
             fail(path, "recto", "Dividers must start on a recto page.")

@@ -14,6 +14,11 @@ ordered words (ID and display text). Editing any of those makes the judgment
 stale; restoring exactly the same content restores it. The identity excludes
 seeds, publication order, formatting and every other puzzle.
 
+Beside it a judgment stores `grid`, the SHA-256 of the grid's rows, one per line:
+the letters the reviewer saw. Another seed, variant or generation version that draws
+a different grid makes the judgment stale too. Records from before this was stored
+have no `grid` and cover the content only.
+
 A reviewer name and date are optional words the author types; PuzzlePress never
 fills them in and records no clock time.
 """
@@ -23,15 +28,25 @@ import json
 import re
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from functools import lru_cache
 from pathlib import Path
 
 import yaml
 
+from .batch import derive_puzzle_seed
+from .content import PuzzleDefinition
 from .content_validation import _Reader
 from .errors import ProjectError, ValidationIssue
 from .identity import IDENTITY_VERSION
 from .models import Project
 from .sidecar import LoadedSidecar, read_sidecar, write_sidecar
+from .wordsearch import (
+    GENERATION_VERSION,
+    GenerationConfig,
+    TargetEntry,
+    WordSearchError,
+    generate_word_search,
+)
 
 REVIEW_FILE = "reviews.yaml"
 REVIEW_VERSION = 1
@@ -41,6 +56,7 @@ MAX_NOTE = 2000
 MAX_REVIEWER = 120
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 IDENTITY = re.compile(r"pp1-puzzle-review-sha256-[0-9a-f]{64}")
+GRID = re.compile(r"sha256-[0-9a-f]{64}")
 
 
 class ReviewStatus(StrEnum):
@@ -57,10 +73,11 @@ class PuzzleReview:
     note: str | None = None
     reviewer: str | None = None  # Typed by the author; never inferred.
     reviewed_on: str | None = None  # YYYY-MM-DD typed by the author; never a clock.
+    grid: str | None = None  # The grid judged; None in records that cover content only.
 
     def to_dict(self) -> dict[str, object]:
         data: dict[str, object] = {"puzzle": self.puzzle, "status": self.status.value}
-        for key in ("content", "note", "reviewer", "reviewed_on"):
+        for key in ("content", "grid", "note", "reviewer", "reviewed_on"):
             value = getattr(self, key)
             if value is not None:
                 data[key] = value
@@ -141,6 +158,25 @@ def review_identity(project: Project, puzzle_id: str) -> str | None:
     return f"pp{IDENTITY_VERSION}-puzzle-review-sha256-{digest}"
 
 
+def puzzle_grid(project: Project, puzzle_id: str) -> str | None:
+    """Digest of the letters the puzzle has now; None when no grid can be generated."""
+    content = project.word_search
+    definition = next((p for p in content.puzzles if p.id == puzzle_id), None) if content else None
+    if content is None or definition is None:
+        return None
+    seed = derive_puzzle_seed(project.build.seed, definition.id, definition.variant)
+    return _grid(content.entries_for(definition), content.config_for(definition), seed)
+
+
+@lru_cache(maxsize=1024)
+def _grid(entries: tuple[TargetEntry, ...], config: GenerationConfig, seed: int) -> str | None:
+    try:
+        rows = generate_word_search(entries, config, seed).grid.rows
+    except WordSearchError:
+        return None
+    return "sha256-" + hashlib.sha256("\n".join(rows).encode("ascii")).hexdigest()
+
+
 # ------------------------------------------------------------------ schema
 
 
@@ -168,7 +204,9 @@ def validate_reviews(value: object) -> tuple[ReviewDocument | None, tuple[Valida
     ):
         path = f"reviews.puzzles.{index}"
         item = reader.mapping(
-            entry, path, {"puzzle", "status", "content", "note", "reviewer", "reviewed_on"}
+            entry,
+            path,
+            {"puzzle", "status", "content", "grid", "note", "reviewer", "reviewed_on"},
         )
         puzzle = reader.text(item.get("puzzle"), f"{path}.puzzle", identifier=True)
         if puzzle in seen:
@@ -191,6 +229,11 @@ def validate_reviews(value: object) -> tuple[ReviewDocument | None, tuple[Valida
                 "identity",
                 "A judgment records the review identity of the content it covers.",
             )
+        grid = item.get("grid")
+        if grid is not None and status is ReviewStatus.NOT_REVIEWED:
+            reader.issue(f"{path}.grid", "not_applicable", "Only a judgment covers a grid.")
+        elif grid is not None and not (isinstance(grid, str) and GRID.fullmatch(grid)):
+            reader.issue(f"{path}.grid", "identity", "Expected sha256- and 64 hex digits.")
         note = _optional(reader, item.get("note"), f"{path}.note", MAX_NOTE, multiline=True)
         reviewer = _optional(reader, item.get("reviewer"), f"{path}.reviewer", MAX_REVIEWER)
         reviewed_on = item.get("reviewed_on")
@@ -207,6 +250,7 @@ def validate_reviews(value: object) -> tuple[ReviewDocument | None, tuple[Valida
                 note,
                 reviewer,
                 reviewed_on if isinstance(reviewed_on, str) else None,
+                grid if isinstance(grid, str) else None,
             )
         )
     if reader.issues:
@@ -284,7 +328,8 @@ def record_review(
 
     A judgment must name the review identity Python reports for the saved
     content now (`content_changed` otherwise), so a person always judges what
-    is actually in the book. Resetting to not_reviewed keeps any note.
+    is actually in the book. It also covers the grid the saved content has now.
+    Resetting to not_reviewed keeps any note.
     """
     current = review_identity(project, puzzle_id)
     if current is None:
@@ -294,6 +339,13 @@ def record_review(
             "content_changed",
             "This puzzle changed since you opened it. Reload and review the saved content.",
         )
+    grid = None if status is ReviewStatus.NOT_REVIEWED else puzzle_grid(project, puzzle_id)
+    if status is ReviewStatus.REVIEWED and grid is None:
+        raise ReviewError(
+            "no_grid",
+            "This puzzle has no grid yet, so there is nothing to approve. Redraw it, or change "
+            "its words or level.",
+        )
     review = PuzzleReview(
         puzzle_id,
         status,
@@ -301,6 +353,7 @@ def record_review(
         note,
         reviewer,
         reviewed_on,
+        grid,
     )
     _require(ReviewDocument(document.version, document.policy, (review,)).to_dict())
     order = [p.id for p in project.word_search.puzzles] if project.word_search else []
@@ -325,6 +378,7 @@ class PuzzleReviewState:
     identity: str
     state: str  # not_reviewed, needs_changes, reviewed, stale
     recorded: PuzzleReview | None
+    changed: tuple[str, ...] = ()  # What made it stale: "content", "grid" or both.
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -334,6 +388,7 @@ class PuzzleReviewState:
             "identity": self.identity,
             "state": self.state,
             "recorded": None if self.recorded is None else self.recorded.to_dict(),
+            "changed": list(self.changed),
         }
 
 
@@ -369,8 +424,20 @@ class ReviewReport:
         }
 
 
+def _redrawn(project: Project, definition: PuzzleDefinition, recorded: PuzzleReview) -> bool:
+    """Whether the puzzle has another grid than the one that was judged."""
+    if recorded.grid is not None:
+        return recorded.grid != puzzle_grid(project, definition.id)
+    # Recorded before grids were covered, or without one. There was only the first variant
+    # of the first generation then, so anything else is another grid.
+    content = project.word_search
+    return definition.variant != 0 or (
+        content is not None and content.generation_version != GENERATION_VERSION
+    )
+
+
 def evaluate_reviews(project: Project, document: ReviewDocument) -> ReviewReport:
-    """Each puzzle's review state against the content as it is now."""
+    """Each puzzle's review state against its content and grid as they are now."""
     states: list[PuzzleReviewState] = []
     known: set[str] = set()
     for definition in project.word_search.puzzles if project.word_search else ():
@@ -378,15 +445,24 @@ def evaluate_reviews(project: Project, document: ReviewDocument) -> ReviewReport
         identity = review_identity(project, definition.id)
         assert identity is not None
         recorded = document.get(definition.id)
+        changed: list[str] = []
         if recorded is None or recorded.status is ReviewStatus.NOT_REVIEWED:
             state = "not_reviewed"
-        elif recorded.content != identity:
-            state = "stale"
         else:
-            state = recorded.status.value
+            if recorded.content != identity:
+                changed.append("content")
+            if _redrawn(project, definition, recorded):
+                changed.append("grid")
+            state = "stale" if changed else recorded.status.value
         states.append(
             PuzzleReviewState(
-                definition.id, definition.title, definition.theme, identity, state, recorded
+                definition.id,
+                definition.title,
+                definition.theme,
+                identity,
+                state,
+                recorded,
+                tuple(changed),
             )
         )
     orphaned = tuple(r for r in document.puzzles if r.puzzle not in known)

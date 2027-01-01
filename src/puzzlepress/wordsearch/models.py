@@ -6,7 +6,9 @@ from enum import Enum
 from ..errors import ValidationIssue
 
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-GENERATION_VERSION = 1
+# How grids are made. A version never changes once books use it (docs/word-search.md).
+GENERATION_VERSION = 1  # The default, so that existing books keep their grids.
+GENERATION_VERSIONS = (1, 2)
 
 
 class Direction(Enum):
@@ -59,6 +61,8 @@ class GenerationConfig:
     directions: tuple[Direction, ...] = tuple(Direction)
     max_restarts: int = 20
     max_attempts: int = 100_000
+    version: int = GENERATION_VERSION
+    avoid: tuple[str, ...] = ()  # Words the grid may not spell; generation 2 only.
 
 
 @dataclass(frozen=True)

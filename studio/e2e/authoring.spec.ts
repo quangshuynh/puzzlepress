@@ -79,7 +79,8 @@ test('a coloring book from New book to a built, zoomable proof, without YAML', a
   await page.getByRole('textbox', { name: 'Book title' }).fill('Meadow Coloring');
   await page.getByRole('textbox', { name: 'Author or pen name (optional)' }).fill('A. Artist');
   await page.getByRole('textbox', { name: 'Subject (optional)' }).fill('Nature');
-  await page.getByRole('radio', { name: '8.5 × 11 in, cream paper', exact: true }).check();
+  await page.getByRole('combobox', { name: 'Page size' }).selectOption('8.5 × 11 in');
+  await page.getByRole('radio', { name: 'Cream' }).check();
   await check(page, 'create');
   mark('created');
   await page.getByRole('button', { name: 'Create book' }).click();
@@ -147,9 +148,10 @@ test('a coloring book from New book to a built, zoomable proof, without YAML', a
 
   mark('settings');
   await page.goto('/books/meadow-coloring/settings');
-  await expect(
-    page.getByRole('radio', { name: '8.5 × 11 in, cream paper', exact: true }),
-  ).toBeChecked();
+  await expect(page.getByRole('combobox', { name: 'Page size' })).toHaveValue('612x792');
+  await expect(page.getByRole('radio', { name: 'Cream' })).toBeChecked();
+  await page.getByRole('spinbutton', { name: 'Inside' }).fill('0.8');
+  await expect(page.getByRole('img', { name: /7\.2 × 9\.75 in for content/ })).toBeVisible();
   await page.getByRole('textbox', { name: 'Collection (optional)' }).fill('Meadow series');
   await check(page, 'settings');
   await page.getByRole('button', { name: 'Save changes' }).click();
@@ -157,7 +159,9 @@ test('a coloring book from New book to a built, zoomable proof, without YAML', a
 
   mark('print');
   await page.goto('/books/meadow-coloring/print');
-  await expect(page.getByText(/from this book.s/)).toBeVisible({ timeout: 60000 });
+  await expect(page.getByText(/with its own margins, from this book.s/)).toBeVisible({
+    timeout: 60000,
+  });
   mark('build');
   await page.getByRole('button', { name: 'Build interior' }).click();
   const zoom = page.getByRole('combobox', { name: 'Zoom level' });

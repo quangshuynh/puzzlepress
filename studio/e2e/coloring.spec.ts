@@ -184,7 +184,7 @@ test('coloring print proof: build, every page, blank backs, findings, export', a
   await expect(thumbs).toHaveCount(8);
   await expect(thumbs.nth(2)).toHaveAccessibleName(/^Page 3 · Recto \(right\) · Coloring page/);
   await expect(thumbs.nth(3)).toHaveAccessibleName('Page 4 · Verso (left) · Intentional blank');
-  await expect(thumbs.nth(4)).toHaveAccessibleName(/^Page 5 · Recto \(right\) · divider/);
+  await expect(thumbs.nth(4)).toHaveAccessibleName(/^Page 5 · Recto \(right\) · Divider/);
   await thumbs.nth(3).click();
   await expect(page.getByText('Blank: back of the coloring page').first()).toBeVisible();
   await thumbs.nth(4).click();

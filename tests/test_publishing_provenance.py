@@ -3,6 +3,7 @@
 import json
 
 import pytest
+import yaml
 
 from puzzlepress import load_project
 from puzzlepress.publishing.provenance import provenance_record
@@ -53,6 +54,24 @@ def test_machine_facts_and_author_declarations_are_separate(ready):
     assert [c["name"] for c in declared["confirmations"]] == ["rights", "ai_disclosure", "metadata"]
     assert all(c["confirmed"] for c in declared["confirmations"])
     assert any("do not prove authorship, copyright" in limit for limit in record["limits"])
+
+
+def test_the_record_says_which_generation_and_variants_made_the_grids(ready):
+    source, output, report = ready
+    plain = provenance_record(report)["machine_facts"]["puzzles"]
+    assert "generation_version" not in plain and "variant" not in plain["seeds"]
+    path = source / "book.yaml"
+    before = path.read_text(encoding="utf-8")
+    try:
+        data = yaml.safe_load(before)
+        data["word_search"]["generation_version"] = 2
+        data["word_search"]["puzzles"][3]["variant"] = 5
+        path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+        facts = provenance_record(evaluate(source, output))["machine_facts"]["puzzles"]
+    finally:
+        path.write_text(before, encoding="utf-8")
+    assert facts["generation_version"] == 2
+    assert facts["seeds"].endswith("the puzzle ID and its variant")
 
 
 def test_no_paths_or_camera_metadata_reach_the_records(ready):

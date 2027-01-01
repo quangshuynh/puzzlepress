@@ -1,6 +1,7 @@
 // How Studio names a print profile: Python's trim (PDF points) and paper, as text.
 
-const inches = (points: number) => String(Number((points / 72).toFixed(2)));
+/** Points as inches, or in another unit given its size per inch. */
+export const inches = (points: number, per = 1) => String(Number(((points / 72) * per).toFixed(2)));
 
 export function trimLabel(trim: { width: number; height: number }): string {
   return `${inches(trim.width)} × ${inches(trim.height)} in`;

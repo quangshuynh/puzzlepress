@@ -2,105 +2,280 @@
   "key": "coloring-print",
   "revision": "sha256-673417835b37aaaba54cdcf9f0fde3b4a5def9af93a0e61e954b8d9e886f5728",
   "ruleset": 5,
-  "profiles": [
-    {
-      "id": "paperback-8.5x11",
-      "description": "8.5 x 11 in paperback interior, black ink on white paper, no bleed",
-      "paper": "white",
-      "bleed": false
-    },
-    {
-      "id": "paperback-8.5x11-cream",
-      "description": "8.5 x 11 in paperback interior, black ink on cream paper, no bleed",
-      "paper": "cream",
-      "bleed": false
-    },
-    {
-      "id": "paperback-6x9",
-      "description": "6 x 9 in paperback interior, black ink on white paper, no bleed",
-      "paper": "white",
-      "bleed": false
-    },
-    {
-      "id": "paperback-6x9-cream",
-      "description": "6 x 9 in paperback interior, black ink on cream paper, no bleed",
-      "paper": "cream",
-      "bleed": false
-    },
-    {
-      "id": "paperback-8x10",
-      "description": "8 x 10 in paperback interior, black ink on white paper, no bleed",
-      "paper": "white",
-      "bleed": false
-    },
-    {
-      "id": "paperback-8x10-cream",
-      "description": "8 x 10 in paperback interior, black ink on cream paper, no bleed",
-      "paper": "cream",
-      "bleed": false
-    },
-    {
-      "id": "paperback-8.5x8.5",
-      "description": "8.5 x 8.5 in paperback interior, black ink on white paper, no bleed",
-      "paper": "white",
-      "bleed": false
-    },
-    {
-      "id": "paperback-8.5x8.5-cream",
-      "description": "8.5 x 8.5 in paperback interior, black ink on cream paper, no bleed",
-      "paper": "cream",
-      "bleed": false
-    },
-    {
-      "id": "paperback-8.5x11-bleed",
-      "description": "8.5 x 11 in paperback interior, black ink on white paper, full bleed",
-      "paper": "white",
-      "bleed": true
-    },
-    {
-      "id": "paperback-8.5x11-cream-bleed",
-      "description": "8.5 x 11 in paperback interior, black ink on cream paper, full bleed",
-      "paper": "cream",
-      "bleed": true
-    },
-    {
-      "id": "paperback-6x9-bleed",
-      "description": "6 x 9 in paperback interior, black ink on white paper, full bleed",
-      "paper": "white",
-      "bleed": true
-    },
-    {
-      "id": "paperback-6x9-cream-bleed",
-      "description": "6 x 9 in paperback interior, black ink on cream paper, full bleed",
-      "paper": "cream",
-      "bleed": true
-    },
-    {
-      "id": "paperback-8x10-bleed",
-      "description": "8 x 10 in paperback interior, black ink on white paper, full bleed",
-      "paper": "white",
-      "bleed": true
-    },
-    {
-      "id": "paperback-8x10-cream-bleed",
-      "description": "8 x 10 in paperback interior, black ink on cream paper, full bleed",
-      "paper": "cream",
-      "bleed": true
-    },
-    {
-      "id": "paperback-8.5x8.5-bleed",
-      "description": "8.5 x 8.5 in paperback interior, black ink on white paper, full bleed",
-      "paper": "white",
-      "bleed": true
-    },
-    {
-      "id": "paperback-8.5x8.5-cream-bleed",
-      "description": "8.5 x 8.5 in paperback interior, black ink on cream paper, full bleed",
-      "paper": "cream",
-      "bleed": true
-    }
-  ],
+  "profiles": [],
   "profile": "paperback-8.5x11",
+  "quality": {
+    "state": "current",
+    "report": {
+      "checks": [
+        {
+          "area": "file",
+          "id": "print_file",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "A second PDF reader opens the file. It has no lock, bookmarks, links, comments or transparency.",
+          "title": "Printable file"
+        },
+        {
+          "area": "file",
+          "id": "page_size",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "All 6 pages are 8.5 x 11 in.",
+          "title": "Page size"
+        },
+        {
+          "area": "file",
+          "id": "page_count",
+          "omitted": 0,
+          "outcome": "warning",
+          "problems": [
+            {
+              "message": "6 pages: KDP prints paperbacks from 24 pages.",
+              "page": null,
+              "puzzle": null,
+              "remedy": "Add drawings or pages, or treat this build as a sample.",
+              "severity": "warning"
+            }
+          ],
+          "summary": "1 warning.",
+          "title": "Page count"
+        },
+        {
+          "area": "file",
+          "id": "fonts",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "2 fonts embedded, with licence flags that allow it: BitstreamVeraSans-Bold, BitstreamVeraSans-Roman.",
+          "title": "Fonts"
+        },
+        {
+          "area": "file",
+          "id": "black_ink",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "Every page prints in black and shades of gray.",
+          "title": "Black ink only"
+        },
+        {
+          "area": "file",
+          "id": "reproducible",
+          "omitted": 0,
+          "outcome": "not_evaluated",
+          "problems": [],
+          "summary": "Not checked here. `puzzlepress book produce` always builds the book twice and compares the files; `book build` and `book quality` do it with --reproduce.",
+          "title": "Same source, same file"
+        },
+        {
+          "area": "pages",
+          "id": "page_order",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "All 6 pages are there, in the order the source gives. Which drawing prints on which page is compared by the interior preflight.",
+          "title": "Page order"
+        },
+        {
+          "area": "pages",
+          "id": "blank_pages",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "2 blank pages are there as the back of a single-sided page.",
+          "title": "Blank pages"
+        },
+        {
+          "area": "pages",
+          "id": "page_numbers",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "2 printed page numbers match the page order.",
+          "title": "Page numbers"
+        },
+        {
+          "area": "pages",
+          "id": "references",
+          "omitted": 0,
+          "outcome": "not_applicable",
+          "problems": [],
+          "summary": "The book prints no references between pages.",
+          "title": "Page references"
+        },
+        {
+          "area": "pages",
+          "id": "printed_text",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "2 authored texts (titles, lines and paragraphs) are printed, and nothing else is.",
+          "title": "Printed text"
+        },
+        {
+          "area": "pages",
+          "id": "unfinished_text",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "No starter or placeholder text is left.",
+          "title": "Finished text"
+        },
+        {
+          "area": "pages",
+          "id": "promises",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "The counts and pages named in the text match the book.",
+          "title": "Promises in the text"
+        },
+        {
+          "area": "print",
+          "id": "margins",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "Everything prints inside the margins. Closest: 0.75 in binding, 0.5 in outside, 0.62 in top, 0.65 in bottom.",
+          "title": "Margins"
+        },
+        {
+          "area": "print",
+          "id": "everything_shows",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "Every letter and line shows in full on the rendered pages.",
+          "title": "Everything shows"
+        },
+        {
+          "area": "print",
+          "id": "overlaps",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "Nothing prints over anything else.",
+          "title": "Overlaps"
+        },
+        {
+          "area": "print",
+          "id": "text_size",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "The smallest type is 9.5 pt.",
+          "title": "Type size"
+        },
+        {
+          "area": "print",
+          "id": "line_weight",
+          "omitted": 0,
+          "outcome": "passed",
+          "problems": [],
+          "summary": "The thinnest line is 0.75 pt.",
+          "title": "Line weight"
+        },
+        {
+          "area": "print",
+          "id": "shading",
+          "omitted": 0,
+          "outcome": "not_applicable",
+          "problems": [],
+          "summary": "The book prints no gray areas.",
+          "title": "Shading"
+        },
+        {
+          "area": "print",
+          "id": "pictures",
+          "omitted": 0,
+          "outcome": "warning",
+          "problems": [
+            {
+              "message": "A picture prints at 162 dots per inch. KDP asks for at least 300.",
+              "page": 3,
+              "puzzle": null,
+              "remedy": "Use a larger original, or print the picture smaller.",
+              "severity": "warning"
+            },
+            {
+              "message": "A picture prints at 162 dots per inch. KDP asks for at least 300.",
+              "page": 5,
+              "puzzle": null,
+              "remedy": "Use a larger original, or print the picture smaller.",
+              "severity": "warning"
+            }
+          ],
+          "summary": "2 warnings.",
+          "title": "Picture resolution"
+        }
+      ],
+      "complete": false,
+      "counts": {
+        "failed": 0,
+        "not_applicable": 2,
+        "not_evaluated": 1,
+        "passed": 15,
+        "warning": 2
+      },
+      "errors": 0,
+      "kind": "puzzlepress-quality-report",
+      "pages": [
+        {
+          "holds": "The title page",
+          "label": "",
+          "page": 1,
+          "side": "right"
+        },
+        {
+          "holds": "The copyright page",
+          "label": "",
+          "page": 2,
+          "side": "left"
+        },
+        {
+          "holds": "Drawing 1, “drawing 1”",
+          "label": "3",
+          "page": 3,
+          "side": "right"
+        },
+        {
+          "holds": "A blank page, as the back of a single-sided page",
+          "label": "",
+          "page": 4,
+          "side": "left"
+        },
+        {
+          "holds": "Drawing 2, “drawing 2”",
+          "label": "5",
+          "page": 5,
+          "side": "right"
+        },
+        {
+          "holds": "A blank page, as the back of a single-sided page",
+          "label": "",
+          "page": 6,
+          "side": "left"
+        }
+      ],
+      "pdf": {
+        "pages": 6,
+        "sha256": "b2a6a9dc78cbb0a6b223294f91c5ba5a4faa14d82ccbbf0e31f6d8e6c461048a",
+        "trim": "8.5x11"
+      },
+      "puzzles": [],
+      "source": {
+        "book_id": "synthetic-coloring-book",
+        "build_identity": "pp1-sha256-f229dfb2559e19d094664cc576abe5d646d9b1b4f108cefbc9af764777fdf032",
+        "profile": "paperback-8.5x11"
+      },
+      "verdict": "passed_with_warnings",
+      "version": 1,
+      "warnings": 3
+    }
+  },
   "state": "current",
   "report": {
     "report_version": 1,
@@ -164,7 +339,7 @@
       "outcome": {
         "passed": 51,
         "failed": 4,
-        "not_applicable": 0,
+        "not_applicable": 1,
         "not_evaluated": 0
       }
     },
@@ -722,7 +897,7 @@
         "category": "page",
         "severity": "error",
         "title": "Maximum page count",
-        "description": "Page count is within KDP's black-ink maximum for the trim on the profile's paper (8.5 x 11 and 8.5 x 8.5 in: 590 white, 550 cream; 6 x 9 and 8 x 10 in: 828 white, 776 cream).",
+        "description": "Page count is within KDP's black-ink maximum for the trim on the profile's paper.",
         "basis": "kdp_requirement",
         "source": "KDP help: Set Trim Size, Bleed, and Margins",
         "help": "docs/preflight.md#rule-catalogue",
@@ -1117,7 +1292,7 @@
         "category": "content",
         "severity": "warning",
         "title": "Line quality",
-        "description": "Measured damage from preparation: fine lines thinned (under 90% kept), detail lost (under 60%), light strokes of the original erased (under 50% of gray 129-200 strokes still printed), strokes broken apart, isolated specks left (over 5 per megapixel) or ink pushed to an image edge.",
+        "description": "Measured damage from preparation: fine lines thinned (under 90% kept), detail lost (under 60%), light strokes of the original erased (under 50% of gray 129-200 strokes still printed), strokes broken apart, isolated specks left (over 5 per megapixel) or ink pushed to an image edge, and dark bands along an edge (a scan frame: over 50% ink in the outermost 1%).",
         "basis": "puzzlepress_contract",
         "source": "PuzzlePress line-art conventions (docs/coloring.md#calibration)",
         "help": "docs/preflight.md#rule-catalogue",
@@ -1338,6 +1513,12 @@
     "geometry": [
       {
         "physical_page": 1,
+        "media": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 612.0,
+          "height": 792
+        },
         "trim": {
           "x": 0.0,
           "y": 0.0,
@@ -1379,6 +1560,12 @@
       },
       {
         "physical_page": 2,
+        "media": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 612.0,
+          "height": 792
+        },
         "trim": {
           "x": 0.0,
           "y": 0.0,
@@ -1411,6 +1598,12 @@
       },
       {
         "physical_page": 3,
+        "media": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 612.0,
+          "height": 792
+        },
         "trim": {
           "x": 0.0,
           "y": 0.0,
@@ -1461,6 +1654,12 @@
       },
       {
         "physical_page": 4,
+        "media": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 612.0,
+          "height": 792
+        },
         "trim": {
           "x": 0.0,
           "y": 0.0,
@@ -1483,6 +1682,12 @@
       },
       {
         "physical_page": 5,
+        "media": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 612.0,
+          "height": 792
+        },
         "trim": {
           "x": 0.0,
           "y": 0.0,
@@ -1533,6 +1738,12 @@
       },
       {
         "physical_page": 6,
+        "media": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 612.0,
+          "height": 792
+        },
         "trim": {
           "x": 0.0,
           "y": 0.0,

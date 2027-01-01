@@ -116,12 +116,15 @@ def manual_checks(project: Project, overview: Mapping[str, object]) -> tuple[Man
                 "KDP allows the fold to vary; a sliver of the next panel may show.",
                 "manual",
             ),
-            ManualCheck(
-                "photo_content",
-                "Check the cover photographs for people, licence plates, logos and trademarks",
-                "Rights and releases are yours to decide; PuzzlePress cannot see what a "
-                "photograph shows.",
-                "manual",
-            ),
         ]
+        if project.cover.images():
+            checks.append(
+                ManualCheck(
+                    "photo_content",
+                    "Check the cover photographs for people, licence plates, logos and trademarks",
+                    "Rights and releases are yours to decide; PuzzlePress cannot see what a "
+                    "photograph shows.",
+                    "manual",
+                )
+            )
     return tuple(checks)

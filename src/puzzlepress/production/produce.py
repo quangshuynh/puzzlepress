@@ -2,6 +2,8 @@
 
     book.yaml ──> interior.pdf/.json (puzzles + solutions) ──> preflight.json
               ──> cover.pdf/.json (when a cover is configured) ──> cover-preflight.json
+    interior.pdf + source, read independently ──> quality-report.json/.md
+    the puzzles' own placements ──> answer-key.md
     previous book(s) ──> duplicate-report.json/.md
     photo manifest (optional) ──> photo-check.json
     all of the above + an independent answer-key read-back ──> publishing-validation.json/.md
@@ -13,7 +15,9 @@ need a person; nothing is called KDP compliant here, and unevaluated rules block
 The output directory must be disjoint from the project, every previous book
 source and the photo archive (the manifest's base folder, else its own folder),
 and is reused only for the same book. No times are recorded, so the same source,
-seed and toolchain give byte-identical files.
+seed and toolchain give byte-identical files. Everything is made in a staging folder
+inside the output and moved into place at the end, so a run that fails or finds one of
+the files in use leaves the earlier release as it was.
 """
 
 from __future__ import annotations
@@ -25,9 +29,13 @@ import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .. import __version__
 from ..errors import ProjectError, ValidationIssue
+
+if TYPE_CHECKING:
+    from ..qa.report import QualityReport
 
 MANIFEST_NAME = "production.json"
 KIND = "puzzlepress-production-run"
@@ -56,6 +64,12 @@ MANUAL_REVIEW = (
         "inspect`; PuzzlePress never decides these for the author.",
     ),
 )
+# The same reviews for a book that prints no photograph.
+WITHOUT_PHOTOS = {
+    "cover_appearance": "Check text legibility and RGB-to-CMYK color in the proof.",
+    "rights_and_metadata": "Confirm your rights to the content, AI disclosure, ISBN and metadata "
+    "with `puzzlepress publish inspect`; PuzzlePress never decides these for the author.",
+}
 
 
 class ProductionError(ProjectError):
@@ -68,7 +82,8 @@ def _fail(code: str, message: str) -> ProductionError:
 
 @dataclass(frozen=True)
 class Item:
-    source: str  # interior_preflight, cover_preflight, duplicates, photos, answer_key, run
+    # interior_preflight, cover_preflight, quality, duplicates, photos, answer_key, run
+    source: str
     code: str
     message: str
 
@@ -116,6 +131,8 @@ class ProductionResult:
     validation: Validation
     files: tuple[tuple[str, str, int], ...] = field(default=())  # (name, sha256, bytes)
     notes: tuple[str, ...] = ()  # What this run recovered from an interrupted earlier one.
+    # What was built, for a build history (`history.facts`); no file of the run holds it.
+    built: dict[str, object] = field(default_factory=dict)
 
     @property
     def ready(self) -> bool:
@@ -127,7 +144,10 @@ def check_disjoint(output: Path, protected: Sequence[Path]) -> Path:
     resolved = output.expanduser().resolve()
     for path in protected:
         guard = path.expanduser().resolve()
-        guard = guard if guard.is_dir() or not guard.exists() else guard.parent
+        # A saved inventory or manifest may lie anywhere, beside the book as well; of a
+        # book, a PDF or a photograph, the whole folder is kept out of reach.
+        if guard.is_file() and guard.suffix != ".json":
+            guard = guard.parent
         if resolved.is_relative_to(guard) or guard.is_relative_to(resolved):
             raise _fail(
                 "protected_overlap",
@@ -188,6 +208,17 @@ def _preflight_items(source: str, report: object) -> tuple[list[Item], list[Item
     return blocking, warnings, manual
 
 
+def quality_items(report: QualityReport) -> tuple[list[Item], list[Item], list[str]]:
+    """(blocking, warnings, verified) from the independent checks of the printed pages."""
+    from ..qa.model import Severity
+    from .quality import findings
+    from .quality import verified as established
+
+    blocking = [Item("quality", code, text) for code, text in findings(report, Severity.ERROR)]
+    warnings = [Item("quality", code, text) for code, text in findings(report, Severity.WARNING)]
+    return blocking, warnings, [] if blocking else [established(report)]
+
+
 def classify(
     interior_report: object | None,
     cover_report: object | None,
@@ -195,8 +226,14 @@ def classify(
     duplicates: object | None,
     photos: object | None,
     answer_key: object | None,
+    quality: QualityReport | None = None,
+    photographs: bool = True,
+    solutions: bool = True,
 ) -> Validation:
-    """Sort every check's outcome; `verified` names only properties that passed."""
+    """Sort every check's outcome; `verified` names only properties that passed.
+
+    `photographs`: whether the cover prints any, or there is no cover to tell by.
+    `solutions`: whether the book prints them; `answer_key` is their check."""
     blocking: list[Item] = []
     warnings: list[Item] = []
     manual: list[Item] = []
@@ -213,7 +250,12 @@ def classify(
             )
     if not cover_configured:
         blocking.append(
-            Item("cover", "cover_not_configured", "No cover is configured; KDP needs one.")
+            Item(
+                "cover",
+                "cover_not_configured",
+                "The book has no cover yet, and KDP needs one. Design it on Studio's Cover page, "
+                "or add `cover` to book.yaml.",
+            )
         )
     elif cover_report is not None:
         b, w, m = _preflight_items("cover_preflight", cover_report)
@@ -223,7 +265,8 @@ def classify(
         if getattr(cover_report, "kdp_ready", False):
             verified.append(
                 "Cover: wrap dimensions, spine width from the built page count, safe areas, "
-                "barcode area, photo resolution, PDF structure under the modeled KDP rules."
+                f"barcode area, {'photo resolution, ' if photographs else ''}PDF structure under "
+                "the modeled KDP rules."
             )
     if answer_key is not None:
         if answer_key.complete:  # type: ignore[attr-defined]
@@ -234,6 +277,20 @@ def classify(
         else:
             for issue in answer_key.issues[:50] or ("incomplete answer key",):  # type: ignore[attr-defined]
                 blocking.append(Item("answer_key", "answer_key_mismatch", issue))
+    if not solutions:
+        manual.append(
+            Item(
+                "answer_key",
+                "solutions_not_printed",
+                "The book prints no solutions, as you chose. Decide how readers get them; "
+                "answer-key.md lists where every word is.",
+            )
+        )
+    if quality is not None:
+        b, w, v = quality_items(quality)
+        blocking += b
+        warnings += w
+        verified += v
     if duplicates is None:
         warnings.append(
             Item(
@@ -263,6 +320,17 @@ def classify(
                         + " ".join(inventory.coverage.notes),
                     )
                 )
+        reused, words = duplicates.repeated_words, len(duplicates.words)  # type: ignore[attr-defined]
+        if reused:
+            be, them = ("is", "it") if reused == 1 else ("are", "them")
+            manual.append(
+                Item(
+                    "duplicates",
+                    "words_used_before",
+                    f"{reused} of this book's {words} words {be} also in an earlier book. "
+                    f"duplicate-report.md lists {them}; judge whether a reader of both will mind.",
+                )
+            )
         if verdict == "clean":
             verified.append(
                 "Duplicates: no exact or near-duplicate puzzles against the previous book(s) "
@@ -273,7 +341,9 @@ def classify(
             for code, message in check.issues:
                 target = blocking if check.status == "error" else warnings
                 target.append(Item("photos", code, f"{check.entry.path}: {message}"))
-    manual += [Item("manual", code, message) for code, message in MANUAL_REVIEW]
+    for code, message in MANUAL_REVIEW:
+        without = None if photographs else WITHOUT_PHOTOS.get(code)
+        manual.append(Item("manual", code, without or message))
     return Validation(tuple(blocking), tuple(warnings), tuple(manual), tuple(verified))
 
 
@@ -313,33 +383,31 @@ def produce(
     """Build everything into `output`; raises only for unusable inputs or outputs.
 
     `progress` hears each step as it starts. `cancelled` applies to coloring books only
-    (staged, so stopping leaves the previous output); word-search production writes
-    in place and runs to the end."""
+    (stopping leaves the previous output); word-search production runs to the end."""
 
     def step(name: str) -> None:
         if progress is not None:
             progress(name)
 
     from ..answer_key import check_answer_key
+    from ..answers import answers_markdown
+    from ..batch import BatchReport
+    from ..composition import SolutionPlacement
     from ..cover.build import build_cover, write_cover, write_cover_preflight
     from ..cover.issues import CoverError
     from ..cover.preflight import preflight_cover
     from ..cover.preflight import report_bytes as cover_report_bytes
     from ..duplicates import Thresholds, compare_inventories, report_json, report_markdown
-    from ..interior import (
-        DEFAULT_PROFILE,
-        InteriorError,
-        LayoutIssue,
-        build_interior,
-        print_profile,
-        write_interior,
-    )
+    from ..interior import build_interior, write_interior
     from ..interior.build import write_preflight_report
+    from ..interior.spec import requested_spec
     from ..inventory import inventory_from_project, load_inventory
     from ..photo_manifest import check_photos, load_manifest
     from ..preflight import preflight_interior, read_interior_artifacts, report_bytes
     from ..project import load_project
+    from . import history
     from .candidates import replacement_candidates
+    from .quality import check_interior, write_report
 
     loaded = load_project(project_path)
     project = loaded.project
@@ -376,32 +444,22 @@ def produce(
         manifest, folder = load_manifest(photo_manifest)
         # The photo archive is protected; the manifest file itself is only read.
         protected.append(Path(manifest.base_directory) if manifest.base_directory else folder)
-    directory = check_disjoint(Path(output), protected)
-    directory.parent.mkdir(parents=True, exist_ok=True)
+    target = check_disjoint(Path(output), protected)
+    target.parent.mkdir(parents=True, exist_ok=True)
     from .lock import production_lock
+    from .release import made_from, move_in, staging
 
     # One writer per output: a second run is refused while this one is active.
-    with production_lock(directory.parent / f".{directory.name}.produce.lock") as lock:
+    with (
+        production_lock(target.parent / f".{target.name}.produce.lock") as lock,
+        staging(target, project.book.id) as directory,
+    ):
         notes = (
             (f"Reclaimed an abandoned production lock ({lock.recovered.describe()}).",)
             if lock.recovered
             else ()
         )
-        directory.mkdir(exist_ok=True)
-        _owned(directory, project.book.id)
-
-        from ..print_config import ProfileConflict, chosen_profile
-
-        try:
-            chosen = chosen_profile(project.printing, profile)
-        except ProfileConflict as conflict:
-            raise InteriorError(
-                "print_spec",
-                (LayoutIssue("profile_conflict", str(conflict), region="print.profile"),),
-            ) from conflict
-        spec = print_profile(chosen or DEFAULT_PROFILE)
-        if isinstance(spec, LayoutIssue):
-            raise InteriorError("print_spec", (spec,))
+        spec = requested_spec(project.printing, profile)
         step("interior")
         build = build_interior(project, spec, source)
         written = write_interior(build, directory, source)
@@ -411,7 +469,16 @@ def produce(
         )
         write_preflight_report(report_bytes(interior.report), project.book.id, directory, source)
         step("answer_key")
-        answer_key = check_answer_key(written.pdf)
+        policy = project.composition.solutions if project.composition else None
+        solutions = policy is None or policy.placement is not SolutionPlacement.OMIT
+        answer_key = check_answer_key(written.pdf, project) if solutions else None
+        assert isinstance(build.report, BatchReport)  # Coloring books returned above.
+        answers = answers_markdown(project, build.report, build.plan)
+        write_file(directory, "answer-key.md", answers.encode())
+        step("quality")
+        identity = str(build.manifest["interior_identity"])
+        quality = check_interior(project, loaded.source_path, build.pdf, spec, identity, True)
+        write_report(quality, directory, source)
 
         cover_report = None
         cover_error: str | None = None
@@ -444,12 +511,20 @@ def produce(
 
         photos = None
         if manifest is not None:
-            photos = check_photos(manifest, folder)
+            photos = check_photos(manifest, folder, spec)
             write_file(directory, "photo-check.json", _json_bytes(photos.to_dict()))
 
         step("validation")
         validation = classify(
-            interior.report, cover_report, project.cover is not None, duplicates, photos, answer_key
+            interior.report,
+            cover_report,
+            project.cover is not None,
+            duplicates,
+            photos,
+            answer_key,
+            quality,
+            project.cover is None or bool(project.cover.images()),
+            solutions,
         )
         if cover_error:
             validation = Validation(
@@ -462,17 +537,12 @@ def produce(
         write_file(directory, "publishing-validation.md", validation_markdown(validation).encode())
 
         step("manifest")
-        names = sorted(
-            p.name
-            for p in directory.iterdir()
-            if p.is_file() and not p.name.startswith(".") and p.name != MANIFEST_NAME
-        )
+        made = {p.name: p for p in directory.iterdir() if p.is_file()}
         files = tuple(
             (name, hashlib.sha256(data).hexdigest(), len(data))
-            for name in names
-            for data in ((directory / name).read_bytes(),)
+            for name, path in sorted(made.items())
+            for data in (path.read_bytes(),)
         )
-        from ..identity import build_identity
         from ..interior.build import toolchain
 
         manifest_data = {
@@ -480,7 +550,7 @@ def produce(
             "version": VERSION,
             "book_id": project.book.id,
             "engine_version": __version__,
-            "build_identity": build_identity(project),
+            **made_from(project),
             "seed": str(project.build.seed),
             "profile": spec.profile_id,
             "toolchain": toolchain(),
@@ -501,4 +571,6 @@ def produce(
             "files": [{"name": n, "sha256": h, "bytes": b} for n, h, b in files],
         }
         write_file(directory, MANIFEST_NAME, _json_bytes(manifest_data))
-        return ProductionResult(directory, validation, files, notes)
+        move_in(directory, target)
+        built = history.facts(project, spec, build, quality)
+        return ProductionResult(target, validation, files, notes, built)

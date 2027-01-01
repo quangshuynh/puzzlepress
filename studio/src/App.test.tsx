@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { vi, test, expect } from 'vitest';
 import { App } from './App';
+import { Overview } from './Overview';
 import { Inspector, Quality } from './Puzzles';
 import type { Generation, Project } from './types';
 import projectData from './fixtures/project.json';
@@ -40,6 +41,18 @@ test('library exposes real project content, accessible shell and search', async 
   expect(screen.getByRole('heading', { name: 'No matching books' })).toBeInTheDocument();
 });
 
+test('the overview of a new book leads to its starter puzzle, not to a review of it', () => {
+  const fresh = structuredClone(project);
+  fresh.source!.word_search!.puzzles[0]!.title = 'Starter puzzle: replace before publishing';
+  render(<Overview project={fresh} />);
+  expect(screen.getByRole('heading', { name: 'Write your first puzzle.' })).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Replace the starter puzzle' })).toHaveAttribute(
+    'href',
+    '/books/garden-demo/edit',
+  );
+  expect(screen.queryByText('Generate & review puzzles')).not.toBeInTheDocument();
+});
+
 test('project navigation reuses one generation and preserves stable deep links', async () => {
   const fetcher = mockApi();
   const user = userEvent.setup();
@@ -57,6 +70,11 @@ test('project navigation reuses one generation and preserves stable deep links',
   expect(location.pathname).toBe('/books/garden-demo/puzzles/flowers');
   await user.click(screen.getByRole('link', { name: 'Quality' }));
   expect(await screen.findByRole('heading', { name: 'A considered review' })).toBeInTheDocument();
+  // These checks come before a build; the finished pages have a report of their own.
+  expect(screen.getByRole('link', { name: 'quality report' })).toHaveAttribute(
+    'href',
+    '/books/garden-demo/print',
+  );
   expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/generation'))).toHaveLength(1);
   expect(screen.getByRole('link', { name: 'Quality' })).toHaveAttribute('aria-current', 'page');
 });
@@ -129,6 +147,12 @@ test('generation failure displays errors without a fake grid or quality pass', (
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Show solution' })).not.toBeInTheDocument();
   expect(screen.getByText(/Grid quality checks are unavailable/)).toBeInTheDocument();
+  // What to do about it, and where.
+  expect(screen.getByText(/larger grid, more directions or fewer words/i)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Open the puzzle' })).toHaveAttribute(
+    'href',
+    `/books/${project.key}/edit?puzzle=${result.id}`,
+  );
 });
 
 test('empty project library is useful', async () => {

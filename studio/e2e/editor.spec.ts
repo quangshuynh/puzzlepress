@@ -37,7 +37,7 @@ test('real draft edit, validation, deterministic preview, quality, save, reload 
   const previewResponse = page.waitForResponse((r) => r.url().endsWith('/draft/preview'));
   await page.getByRole('button', { name: 'Preview draft' }).click();
   const first = await (await previewResponse).json();
-  await expect(page.getByRole('table')).toBeVisible();
+  await expect(page.getByRole('table', { name: /rows and \d+ columns/ })).toBeVisible();
   const secondResponse = page.waitForResponse((r) => r.url().endsWith('/draft/preview'));
   await page.getByRole('button', { name: 'Preview draft' }).click();
   expect(await (await secondResponse).json()).toEqual(first);
@@ -131,7 +131,7 @@ test('editor is keyboard operable and responsive at all requested widths', async
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Puzzle title', { exact: true })).toHaveValue('The Herb Garden');
   await page.getByRole('button', { name: 'Preview draft' }).click();
-  await expect(page.getByRole('table')).toBeVisible();
+  await expect(page.getByRole('table', { name: /rows and \d+ columns/ })).toBeVisible();
   for (const width of [1440, 1024, 768, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(

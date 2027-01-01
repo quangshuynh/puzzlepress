@@ -3,10 +3,11 @@ import userEvent from '@testing-library/user-event';
 import { test, expect, vi } from 'vitest';
 import { App } from './App';
 import { measureText, pageLabel, spreadOf } from './Print';
-import type { InteriorStatus, PreflightReport } from './types';
+import type { InteriorStatus, PreflightReport, PreviewPage } from './types';
 import composed from './fixtures/composition-project.json';
 import current from './fixtures/interior.json';
 import missing from './fixtures/interior-missing.json';
+import choices from './fixtures/print-choices.json';
 import stale from './fixtures/interior-stale.json';
 
 type Status = object;
@@ -284,10 +285,53 @@ test('pure helpers: spreads, labels and measures', () => {
   expect(spreadOf(3, 11)).toEqual([2, 3]);
   expect(spreadOf(10, 10)).toEqual([10, null]);
   expect(pageLabel(undefined, 4)).toBe('Page 4 · Verso (left)');
+  const page = {
+    number: 5,
+    kind: 'contents',
+    side: 'recto',
+    folio: null,
+  } as unknown as PreviewPage;
+  expect(pageLabel(page, 5)).toBe('Page 5 · Recto (right) · Contents page');
+  expect(pageLabel({ ...page, kind: 'puzzle_words' }, 5)).toMatch(/Word list$/);
   expect(measureText({ actual: 0.3, required: 0.375, unit: 'in', comparison: 'at_least' })).toBe(
     'Measured 0.3 in · required at least 0.375 in',
   );
   expect(measureText({ actual: 11, required: null, unit: 'pages', comparison: null })).toBe(
     'Measured 11 pages',
   );
+});
+
+const novel = { width: 432, height: 648 };
+const profiles = choices.filter((p) => !p.bleed);
+
+test('a build asks for page size and paper, and says what each changes', async () => {
+  const calls = setup({ ...missing, profiles, profile: 'paperback-8.5x11' });
+  const user = userEvent.setup();
+  const size = await screen.findByRole('combobox', { name: 'Page size' });
+  expect(size).toHaveDisplayValue('8.5 × 11 in');
+  expect(within(size).getAllByRole('option')).toHaveLength(16);
+  expect(screen.getByRole('radio', { name: 'White' })).toBeChecked();
+  expect(size).toHaveAccessibleDescription(/lays every page out again.*spine width.*Settings/);
+  await user.selectOptions(size, '6 × 9 in');
+  await user.click(screen.getByRole('radio', { name: 'Cream' }));
+  await user.click(screen.getByRole('button', { name: 'Build interior' }));
+  await waitFor(() => expect(calls.some((c) => c.url.endsWith('/interior/build'))).toBe(true));
+  const build = calls.find((c) => c.url.endsWith('/interior/build'))!;
+  expect(build.body).toMatchObject({ profile: 'paperback-6x9-cream' });
+});
+
+test('the page size and paper a book chose in Settings are shown in full', async () => {
+  setup({ ...missing, profiles, authored_profile: 'paperback-6x9-cream' });
+  expect(await screen.findByText('6 × 9 in, cream paper')).toBeVisible();
+  expect(screen.queryByRole('combobox', { name: 'Page size' })).toBeNull();
+});
+
+test('page thumbnails have the shape of the built page', async () => {
+  const small = structuredClone(current) as unknown as InteriorStatus;
+  for (const page of small.preview!.geometry!) page.trim = { x: 0, y: 0, ...novel };
+  setup(small);
+  await screen.findByLabelText('Preflight status');
+  const thumb = document.querySelector('.print-thumbs img')!;
+  const size = [thumb.getAttribute('width'), thumb.getAttribute('height')].map(Number);
+  expect(size[0] / size[1]).toBeCloseTo(6 / 9, 2);
 });

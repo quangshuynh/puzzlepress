@@ -9,9 +9,20 @@ import empty from './fixtures/planning-empty.json';
 import ready from './fixtures/planning-ready.json';
 import approved from './fixtures/planning-approved.json';
 import draftStale from './fixtures/planning-draft-stale.json';
+import choices from './fixtures/print-choices.json';
 
 // Fixtures are real responses of the Python planning API on disposable copies of
-// books/automotive (the demo plan, a synthetic ready plan, its approval).
+// books/automotive (the demo plan, a synthetic ready plan, its approval). Their page
+// sizes and papers are left out there and come from the one list Python keeps current.
+const print_profiles = choices.filter((p) => !p.bleed);
+const response = (status: object) =>
+  new Response(
+    JSON.stringify(
+      'options' in status
+        ? { ...status, options: { ...(status.options as object), print_profiles } }
+        : status,
+    ),
+  );
 
 type Call = { url: string; method: string; body: Record<string, unknown> };
 
@@ -38,13 +49,13 @@ function setup({
     if (path.endsWith('/draft/planning')) return draft();
     if (path.endsWith('/planning/save')) {
       current = { ...(ready as object), source: body.source };
-      return new Response(JSON.stringify(current));
+      return response(current);
     }
     if (path.endsWith('/planning/approval')) {
       current = approved;
-      return new Response(JSON.stringify(current));
+      return response(current);
     }
-    if (path.endsWith('/planning')) return new Response(JSON.stringify(current));
+    if (path.endsWith('/planning')) return response(current);
     return new Response(JSON.stringify(project));
   });
   history.replaceState(null, '', `/books/automotive/planning${hash}`);
@@ -124,6 +135,20 @@ test('starting a plan decides nothing and creates it only on save', async () => 
   const save = calls.find((c) => c.url.endsWith('/planning/save'));
   expect(save?.body.revision).toBeNull();
   expect(save?.body.source).toEqual(starter);
+});
+
+test('page size and paper are chosen together and stay undecided until both are', async () => {
+  const user = userEvent.setup();
+  const calls = setup();
+  const size = await screen.findByRole('combobox', { name: 'Page size' });
+  expect(size).toHaveDisplayValue('Not chosen yet');
+  await user.selectOptions(size, '7 × 10 in');
+  expect(screen.getByText('Choose the paper to use this size.')).toBeVisible();
+  await user.click(screen.getByRole('radio', { name: 'Cream' }));
+  await user.click(screen.getByRole('button', { name: 'Save plan' }));
+  const save = calls.find((c) => c.url.endsWith('/planning/save'));
+  const source = save?.body.source as typeof ready.source;
+  expect(source.structure.print_profile).toBe('paperback-7x10-cream');
 });
 
 test('edits are sent exactly as typed and checked by Python', async () => {

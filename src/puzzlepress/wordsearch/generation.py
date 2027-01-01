@@ -4,6 +4,8 @@ from collections.abc import Sequence
 from random import Random
 
 from ..errors import ValidationIssue
+from .budget import Budget, BudgetSpent
+from .generation_two import place_and_fill
 from .models import (
     ALPHABET,
     Coordinate,
@@ -12,11 +14,18 @@ from .models import (
     Grid,
     Placement,
     Solution,
+    Target,
     TargetEntry,
     WordSearch,
     WordSearchError,
 )
-from .validation import normalize_config, normalize_seed, normalize_targets, validate_fit
+from .validation import (
+    normalize_config,
+    normalize_seed,
+    normalize_targets,
+    validate_fit,
+    validate_separate,
+)
 
 
 def _can_place(cells: list[list[str]], placement: Placement) -> bool:
@@ -49,47 +58,59 @@ def generate_word_search(
     config = normalize_config(config)
     seed = normalize_seed(seed)
     validate_fit(targets, config)
+    validate_separate(targets, config)
     rng = Random(seed)
-    width, height = config.size.width, config.size.height
-    attempts = 0
+    budget = Budget(config.max_attempts)
+    arrange = place_and_fill if config.version == 2 else _first_fit
     for restart in range(config.max_restarts + 1):
-        cells = [[""] * width for _ in range(height)]
-        order = list(targets)
-        rng.shuffle(order)
-        order.sort(key=lambda target: -len(target.search))
-        placements: dict[str, Placement] = {}
-        for target in order:
-            candidates = list(range(width * height * len(config.directions)))
-            rng.shuffle(candidates)
-            for candidate in candidates:
-                if attempts >= config.max_attempts:
-                    raise _exhausted(attempts, restart)
-                attempts += 1
-                cell, direction_index = divmod(candidate, len(config.directions))
-                y, x = divmod(cell, width)
-                placement = Placement(
-                    target.id, target.search, Coordinate(x, y), config.directions[direction_index]
-                )
-                if _can_place(cells, placement):
-                    for coordinate, letter in zip(
-                        placement.coordinates, target.search, strict=True
-                    ):
-                        cells[coordinate.y][coordinate.x] = letter
-                    placements[target.id] = placement
-                    break
-            else:
-                break
-        else:
-            rows = tuple("".join(letter or rng.choice(ALPHABET) for letter in row) for row in cells)
+        try:
+            arranged = arrange(targets, config, rng, budget)
+        except BudgetSpent:
+            raise _exhausted(budget.spent, restart) from None
+        if arranged is not None:
+            placements, rows = arranged
             return WordSearch(
                 targets,
                 config,
                 seed,
                 Grid(rows),
                 Solution(tuple(placements[target.id] for target in targets)),
-                GenerationStats(attempts, restart),
+                GenerationStats(budget.spent, restart),
+                config.version,
             )
-    raise _exhausted(attempts, config.max_restarts)
+    raise _exhausted(budget.spent, config.max_restarts)
+
+
+def _first_fit(
+    targets: tuple[Target, ...], config: GenerationConfig, rng: Random, budget: Budget
+) -> tuple[dict[str, Placement], tuple[str, ...]] | None:
+    """Generation 1: the first start and direction that fit, then any letter anywhere."""
+    width, height = config.size.width, config.size.height
+    cells = [[""] * width for _ in range(height)]
+    order = list(targets)
+    rng.shuffle(order)
+    order.sort(key=lambda target: -len(target.search))
+    placements: dict[str, Placement] = {}
+    for target in order:
+        candidates = list(range(width * height * len(config.directions)))
+        rng.shuffle(candidates)
+        for candidate in candidates:
+            budget.spend()
+            cell, direction_index = divmod(candidate, len(config.directions))
+            y, x = divmod(cell, width)
+            placement = Placement(
+                target.id, target.search, Coordinate(x, y), config.directions[direction_index]
+            )
+            if _can_place(cells, placement):
+                for coordinate, letter in zip(placement.coordinates, target.search, strict=True):
+                    cells[coordinate.y][coordinate.x] = letter
+                placements[target.id] = placement
+                break
+        else:
+            return None
+    return placements, tuple(
+        "".join(letter or rng.choice(ALPHABET) for letter in row) for row in cells
+    )
 
 
 def _exhausted(attempts: int, restarts: int) -> WordSearchError:
@@ -98,8 +119,9 @@ def _exhausted(attempts: int, restarts: int) -> WordSearchError:
             ValidationIssue(
                 "generation",
                 "search_exhausted",
-                "Could not place every target within the search limits. "
-                "Try a different seed, larger grid, more directions, or higher limits.",
+                "Could not place every target within the search limits. Try a different seed "
+                "(in a book, another variant of the puzzle), fewer or shorter words, a larger "
+                "grid, more directions, a shorter list of words to keep out, or higher limits.",
             ),
         ),
         GenerationStats(attempts, restarts),

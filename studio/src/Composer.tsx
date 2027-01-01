@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { request } from './api';
 import { DraftToolbar, type Draft } from './draft';
-import { Field, FieldErrors, SelectField, matchIssues, move, type Source } from './editor-fields';
+import {
+  Check,
+  Field,
+  FieldErrors,
+  NumberedPages,
+  SelectField,
+  matchIssues,
+  move,
+  type Source,
+} from './editor-fields';
+import { pageName } from './page-names';
 import type { Composition, InteriorStatus, Issue, MatterItem, PlanPage, PlanResult } from './types';
 import { Empty, Issues, Status } from './ui';
 
 // Presentation of authored composition and the Python plan. Page assignment,
 // numbering and verification are never computed here.
-const KIND_NAMES: Record<string, string> = {
-  title_page: 'Title page',
-  copyright_page: 'Copyright page',
-  instructions: 'Instructions',
-  about: 'About page',
-  notes: 'Notes page',
-};
 const SECTION_NAMES: Record<string, string> = {
   front_matter: 'Front matter',
   puzzles: 'Puzzles',
@@ -27,6 +30,7 @@ const STARTS: [string, string][] = [
 
 export function newItem(kind: string): MatterItem {
   if (kind === 'copyright_page') return { kind, text: '' };
+  if (kind === 'contents') return { kind, title: 'Contents' };
   if (kind === 'instructions')
     return {
       kind,
@@ -93,37 +97,6 @@ function Choice({
   );
 }
 
-function Check({
-  label,
-  path,
-  checked,
-  issues,
-  onChange,
-}: {
-  label: string;
-  path: string;
-  checked: boolean;
-  issues: Issue[];
-  onChange: (checked: boolean) => void;
-}) {
-  const matching = matchIssues(issues, path);
-  return (
-    <>
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
-          aria-invalid={matching.length ? true : undefined}
-          aria-describedby={matching.length ? `${path}-issues` : undefined}
-        />
-        {label}
-      </label>
-      <FieldErrors id={path} issues={matching} />
-    </>
-  );
-}
-
 function OutlineSection({
   id,
   title,
@@ -144,6 +117,89 @@ function OutlineSection({
   );
 }
 
+function RunningHeads({
+  value,
+  path,
+  issues,
+  themed,
+  interior,
+  onChange,
+}: {
+  value: Composition['running_heads'];
+  path: string;
+  issues: Issue[];
+  /** Whether puzzle pages print their theme under the title. */
+  themed: boolean;
+  interior: string;
+  onChange: (value: Composition['running_heads']) => void;
+}) {
+  const names: [string, string][] = [
+    ['book_title', 'The book title'],
+    ['section', 'The theme, or the solutions'],
+  ];
+  return (
+    <>
+      <Check
+        label="Print running heads"
+        path={path}
+        checked={value !== undefined}
+        issues={issues}
+        onChange={(on) => onChange(on ? { left: 'book_title', right: 'section' } : undefined)}
+      />
+      {value && (
+        <div className="field-pair">
+          <SelectField
+            label="Left-hand pages name"
+            path={`${path}.left`}
+            value={value.left}
+            options={names}
+            issues={issues}
+            onChange={(left) => onChange({ ...value, left })}
+          />
+          <SelectField
+            label="Right-hand pages name"
+            path={`${path}.right`}
+            value={value.right}
+            options={names}
+            issues={issues}
+            onChange={(right) => onChange({ ...value, right })}
+          />
+        </div>
+      )}
+      {value && themed && Object.values(value).includes('section') && (
+        <p className="small muted">
+          Puzzle pages also print their theme under the title. To print it once, turn that line off
+          under Page layout on the <a href={interior}>Interior</a> page.
+        </p>
+      )}
+    </>
+  );
+}
+
+/** Pages of the author's own text: a section may hold several of them. */
+const AGAIN: Record<string, string> = {
+  instructions: 'Add another page of instructions',
+  about: 'Add another text page',
+};
+
+/** Tells two pages of one kind apart: "Text page 2". */
+function matterName(items: MatterItem[], at: number): string {
+  const { kind } = items[at];
+  const alike = items.filter((item) => item.kind === kind).length > 1;
+  const number = items.slice(0, at + 1).filter((item) => item.kind === kind).length;
+  return alike ? `${pageName(kind)} ${number}` : pageName(kind);
+}
+
+/** The list with a new page where such a page usually stands: the title page first,
+ * a contents page after the title and copyright pages, anything else last. */
+function withPage(items: MatterItem[], page: MatterItem): MatterItem[] {
+  if (page.kind === 'title_page') return [page, ...items];
+  if (page.kind !== 'contents') return [...items, page];
+  const opening = ['title_page', 'copyright_page'];
+  const at = items.reduce((next, item, i) => (opening.includes(item.kind) ? i + 1 : next), 0);
+  return [...items.slice(0, at), page, ...items.slice(at)];
+}
+
 export function MatterList({
   items,
   kinds,
@@ -154,6 +210,7 @@ export function MatterList({
   onBook,
   make = newItem,
   titleNote = 'edit it at the top of Puzzles',
+  parts = 'titled pages, puzzle themes and answers',
   settings,
 }: {
   items: MatterItem[];
@@ -166,10 +223,16 @@ export function MatterList({
   /** A new page of this kind; coloring books start with their own instructions. */
   make?: (kind: string) => MatterItem;
   titleNote?: string;
+  /** What a contents page lists in this type of book. */
+  parts?: string;
   /** Where the book details are edited, when not here (coloring books: Settings). */
   settings?: string;
 }) {
-  const missing = kinds.filter((kind) => !items.some((item) => item.kind === kind));
+  const has = (kind: string) => items.some((item) => item.kind === kind);
+  const offered = kinds.filter((kind) => !has(kind) || kind in AGAIN);
+  // Another page of a kind starts without a heading, so that no two are alike.
+  const add = (kind: string) =>
+    onChange(withPage(items, has(kind) ? { ...make(kind), title: '', text: '' } : make(kind)));
   return (
     <>
       <FieldErrors id={path} issues={issues.filter((i) => i.path === path)} />
@@ -177,7 +240,7 @@ export function MatterList({
       <ol className="matter-list">
         {items.map((item, i) => {
           const at = `${path}.${i}`;
-          const name = KIND_NAMES[item.kind] ?? item.kind;
+          const name = matterName(items, i);
           const update = (patch: Partial<MatterItem>) =>
             onChange(items.map((x, j) => (j === i ? { ...x, ...patch } : x)));
           const book = (key: 'subtitle' | 'author' | 'imprint', label: string) => (
@@ -212,7 +275,10 @@ export function MatterList({
                 <button
                   type="button"
                   aria-label={`Remove ${name}`}
-                  onClick={() => onChange(items.filter((_, j) => j !== i))}
+                  onClick={(event) => {
+                    // The second click of a double click lands on the page that moved up.
+                    if (event.detail < 2) onChange(items.filter((_, j) => j !== i));
+                  }}
                 >
                   Remove
                 </button>
@@ -243,6 +309,11 @@ export function MatterList({
                   {book('imprint', 'Imprint or publisher (optional)')}
                 </>
               )}
+              {item.kind === 'contents' && (
+                <p className="small">
+                  Lists the {parts} that follow it, each with its page number.
+                </p>
+              )}
               {item.title !== undefined && (
                 <Field
                   label={`${name} heading`}
@@ -271,17 +342,11 @@ export function MatterList({
           );
         })}
       </ol>
-      {missing.length > 0 && (
+      {offered.length > 0 && (
         <div className="editor-actions">
-          {missing.map((kind) => (
-            <button
-              type="button"
-              key={kind}
-              onClick={() =>
-                onChange(kind === 'title_page' ? [make(kind), ...items] : [...items, make(kind)])
-              }
-            >
-              Add {KIND_NAMES[kind].toLowerCase()}
+          {offered.map((kind) => (
+            <button type="button" key={kind} onClick={() => add(kind)}>
+              {has(kind) ? AGAIN[kind] : `Add ${pageName(kind).toLowerCase()}`}
             </button>
           ))}
         </div>
@@ -331,7 +396,7 @@ function describe(page: PlanPage, label: (index: number | null) => string): Reac
         </small>
       </>
     );
-  const name = KIND_NAMES[page.kind] ?? page.kind;
+  const name = pageName(page.kind);
   if (page.kind === 'title_page')
     return (
       <>
@@ -347,6 +412,11 @@ function describe(page: PlanPage, label: (index: number | null) => string): Reac
     <>
       <strong>{matter?.title ? `${name}: ${matter.title}` : name}</strong>
       {matter?.text && <small className="plan-excerpt">{matter.text}</small>}
+      {page.contents && (
+        <small>
+          {page.contents.map((part) => `${part.title} (page ${label(part.page)})`).join(', ')}
+        </small>
+      )}
     </>
   );
 }
@@ -621,6 +691,7 @@ export function Composer({ d }: { d: Draft }) {
                   ['solutions', 'Solutions'],
                   ['back', 'Back matter'],
                   ['numbers', 'Page numbers'],
+                  ['heads', 'Running heads'],
                 ].map(([id, name]) => (
                   <a key={id} href={`#${id}-heading`}>
                     {name}
@@ -634,7 +705,7 @@ export function Composer({ d }: { d: Draft }) {
               >
                 <MatterList
                   items={composition.front_matter}
-                  kinds={['title_page', 'copyright_page', 'instructions']}
+                  kinds={['title_page', 'copyright_page', 'contents', 'instructions']}
                   path={`${path}.front_matter`}
                   issues={issues}
                   draft={draft}
@@ -654,7 +725,9 @@ export function Composer({ d }: { d: Draft }) {
                   value={composition.puzzles.start}
                   options={STARTS}
                   issues={issues}
-                  onChange={(start) => set({ ...composition, puzzles: { start } })}
+                  onChange={(start) =>
+                    set({ ...composition, puzzles: { ...composition.puzzles, start } })
+                  }
                 />
                 <ol className="outline-list" aria-label="Puzzle publication order">
                   {ws.puzzles.map((p, i) => (
@@ -784,34 +857,33 @@ export function Composer({ d }: { d: Draft }) {
                     set({ ...composition, page_numbers: { ...composition.page_numbers, scheme } })
                   }
                 />
-                <fieldset className="choice-group">
-                  <legend>Print numbers on</legend>
-                  {(
-                    [
-                      ['show_front_matter', 'Front matter pages'],
-                      ['show_solutions', 'Solution pages'],
-                      ['show_back_matter', 'Back matter pages'],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <Check
-                      key={key}
-                      label={label}
-                      path={`${path}.page_numbers.${key}`}
-                      checked={composition.page_numbers[key]}
-                      issues={issues}
-                      onChange={(value) =>
-                        set({
-                          ...composition,
-                          page_numbers: { ...composition.page_numbers, [key]: value },
-                        })
-                      }
-                    />
-                  ))}
-                  <p className="small muted">
-                    Puzzle pages always print their numbers so solutions can refer to them. Blank
-                    pages never print a number.
-                  </p>
-                </fieldset>
+                <NumberedPages
+                  legend="Print numbers on"
+                  note="Puzzle pages always print their numbers so solutions can refer to them. Blank pages never print a number."
+                  value={composition.page_numbers}
+                  choices={[
+                    ['show_front_matter', 'Front matter pages'],
+                    ['show_solutions', 'Solution pages'],
+                    ['show_back_matter', 'Back matter pages'],
+                  ]}
+                  path={`${path}.page_numbers`}
+                  issues={issues}
+                  onChange={(page_numbers) => set({ ...composition, page_numbers })}
+                />
+              </OutlineSection>
+              <OutlineSection
+                id="heads"
+                title="Running heads"
+                note="A small line at the top of puzzle and solution pages that says where the reader is, in line with the page number. The page that opens the solutions prints its heading instead."
+              >
+                <RunningHeads
+                  value={composition.running_heads}
+                  path={`${path}.running_heads`}
+                  issues={issues}
+                  themed={draft.interior?.puzzle_pages?.theme_label !== false}
+                  interior={`/books/${encodeURIComponent(d.key)}/interior`}
+                  onChange={(running_heads) => set({ ...composition, running_heads })}
+                />
               </OutlineSection>
             </fieldset>
           </form>

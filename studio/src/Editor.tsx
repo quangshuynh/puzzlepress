@@ -1,11 +1,14 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Inspector, Quality } from './Puzzles';
 import type { Definition } from './types';
 import { Empty, Status } from './ui';
 import { ContentEditor } from './ContentEditor';
+import { withPuzzles } from './content-edits';
 import { DraftToolbar, type Draft } from './draft';
 
+import { BookMix, ChangeListed } from './book-mix';
 import { Field, move, type Content } from './editor-fields';
+import { CompareGrids, RedrawControls, useRedraw, WholeBookGrids } from './redraw';
 import {
   REVIEW_LABELS,
   ReviewBadge,
@@ -17,6 +20,7 @@ import {
 import type { ReviewState } from './types';
 
 const STARTER: Content = {
+  generation_version: 2,
   banks: [{ id: 'words', entries: [{ id: 'word-1', display: '' }] }],
   profiles: [
     {
@@ -60,10 +64,12 @@ export function Editor({ d }: { d: Draft }) {
   const reviewStates = new Map(
     (reviews.data?.report.puzzles ?? []).map((review) => [review.puzzle, review]),
   );
+  const openPuzzle = useRef<string>(undefined);
   if (epoch !== d.epoch) {
-    // Saved, reloaded or reverted drafts start again at the first definition.
+    // Saved, reloaded or reverted: stay with the puzzle that was open, if it still exists.
     setEpoch(d.epoch);
-    setSelected(0);
+    const index = draft.word_search?.puzzles.findIndex((p) => p.id === openPuzzle.current) ?? -1;
+    setSelected(Math.max(0, index));
   }
 
   function content(next: Content) {
@@ -71,15 +77,42 @@ export function Editor({ d }: { d: Draft }) {
   }
   function updatePuzzle(patch: Partial<Definition>) {
     if (!draft.word_search) return;
-    content({
-      ...draft.word_search,
-      puzzles: draft.word_search.puzzles.map((p, i) => (i === selected ? { ...p, ...patch } : p)),
-    });
+    change(
+      withPuzzles(
+        draft,
+        draft.word_search.puzzles.map((p, i) => (i === selected ? { ...p, ...patch } : p)),
+      ),
+    );
   }
   const ws = draft.word_search;
   const puzzle = ws?.puzzles[selected];
   const path = `word_search.puzzles.${selected}`;
   const result = preview?.report.puzzles[selected];
+  useEffect(() => {
+    openPuzzle.current = puzzle?.id;
+  });
+  const redraw = useRedraw(d, puzzle);
+  const navigator = useRef<HTMLElement>(null);
+  /** The same puzzles in another order; the open one stays open wherever it goes. */
+  function arrange(puzzles: Definition[]) {
+    if (!ws || !puzzle) return;
+    content({ ...ws, puzzles });
+    setSelected(Math.max(0, puzzles.indexOf(puzzle)));
+  }
+  // Open the puzzle a problem belongs to; a level opens with the first puzzle that uses it.
+  const { shown } = d;
+  const [followed, setFollowed] = useState(shown);
+  if (shown !== followed) {
+    setFollowed(shown);
+    const [, group, index] = shown?.path.split('.') ?? [];
+    const at =
+      group === 'puzzles'
+        ? Number(index)
+        : group === 'profiles'
+          ? (ws?.puzzles.findIndex((p) => p.difficulty === ws.profiles[Number(index)]?.id) ?? -1)
+          : -1;
+    if (ws?.puzzles[at]) setSelected(at);
+  }
   return (
     <div className="editor">
       <DraftToolbar
@@ -93,7 +126,21 @@ export function Editor({ d }: { d: Draft }) {
       <div className={`editor-layout${ws ? ' with-navigator' : ''}`}>
         {ws && (
           <PuzzleNavigator
+            place={navigator}
             puzzles={ws.puzzles}
+            profiles={ws.profiles.map((profile) => profile.id)}
+            onChangeListed={(indexes, patch) => {
+              const changed = new Set(indexes);
+              change(
+                withPuzzles(
+                  draft,
+                  ws.puzzles.map((p, i) => (changed.has(i) ? { ...p, ...patch } : p)),
+                ),
+              );
+              // Stay with the puzzles that were changed instead of an emptied list.
+              if (theme && patch.theme) setTheme(patch.theme);
+              if (level && patch.difficulty) setLevel(patch.difficulty);
+            }}
             selected={selected}
             onSelect={setSelected}
             query={query}
@@ -113,21 +160,24 @@ export function Editor({ d }: { d: Draft }) {
             onAdd={() => {
               let n = 1;
               while (ws.puzzles.some((p) => p.id === `puzzle-${n}`)) n++;
+              // It continues where the author is: the open puzzle's theme, bank and level.
+              const at = puzzle ? selected + 1 : ws.puzzles.length;
               content({
                 ...ws,
                 puzzles: [
-                  ...ws.puzzles,
+                  ...ws.puzzles.slice(0, at),
                   {
                     id: `puzzle-${n}`,
                     title: 'New puzzle',
-                    theme: '',
-                    bank: ws.banks[0]?.id ?? '',
+                    theme: puzzle?.theme ?? '',
+                    bank: puzzle?.bank ?? ws.banks[0]?.id ?? '',
                     target_ids: [],
-                    difficulty: ws.profiles[0]?.id ?? '',
+                    difficulty: puzzle?.difficulty ?? ws.profiles[0]?.id ?? '',
                   },
+                  ...ws.puzzles.slice(at),
                 ],
               });
-              setSelected(ws.puzzles.length);
+              setSelected(at);
               setQuery('');
               setTheme('');
               setLevel('');
@@ -146,6 +196,20 @@ export function Editor({ d }: { d: Draft }) {
                   Edit the title, language and other book details in Settings
                 </a>
               </p>
+              {ws && ws.puzzles.length > 0 && (
+                <BookMix
+                  content={ws}
+                  onArrange={arrange}
+                  onList={(nextTheme, nextLevel) => {
+                    setQuery('');
+                    setReviewFilter('');
+                    setTheme(nextTheme);
+                    setLevel(nextLevel);
+                    // On a small screen the list is above, out of sight.
+                    navigator.current?.scrollIntoView?.({ block: 'nearest' });
+                  }}
+                />
+              )}
             </section>
             {!ws ? (
               <Empty title="No word-search content">
@@ -187,12 +251,25 @@ export function Editor({ d }: { d: Draft }) {
                   projectKey={d.key}
                   review={reviewStates.get(puzzle.id)}
                   data={reviews.data}
+                  error={reviews.error}
+                  onRetry={reviews.reload}
                   onSaved={reviews.setData}
                   unsaved={
                     saved.source !== undefined &&
                     puzzleSignature(draft, puzzle.id) !== puzzleSignature(saved.source, puzzle.id)
                   }
                 />
+                <RedrawControls redraw={redraw} puzzle={puzzle} />
+                {redraw.comparison && (
+                  <CompareGrids
+                    redraw={redraw}
+                    puzzle={puzzle}
+                    onUse={(next) =>
+                      ws &&
+                      content({ ...ws, puzzles: ws.puzzles.map((p) => (p === puzzle ? next : p)) })
+                    }
+                  />
+                )}
                 <Field
                   label="Puzzle title"
                   path={`${path}.title`}
@@ -207,6 +284,7 @@ export function Editor({ d }: { d: Draft }) {
                     value={puzzle.id}
                     issues={issues}
                     onChange={(id) => updatePuzzle({ id })}
+                    hint="The grid is drawn from it: another ID gives another grid."
                   />
                   <Field
                     label="Theme"
@@ -221,6 +299,7 @@ export function Editor({ d }: { d: Draft }) {
                   puzzle={puzzle}
                   selected={selected}
                   issues={issues}
+                  shown={shown?.path}
                   onChange={content}
                   onPuzzle={updatePuzzle}
                 />
@@ -273,20 +352,9 @@ export function Editor({ d }: { d: Draft }) {
             ) : (
               <p>Add a puzzle definition to continue. Python requires at least one.</p>
             )}
-            <details className="editor-settings">
-              <summary>Shared seed</summary>
-              <Field
-                label="Project seed"
-                path="build.seed"
-                value={draft.build.seed}
-                issues={issues}
-                onChange={(seed) => change({ ...draft, build: { seed } })}
-              />
-              <p className="small muted">
-                Shared by every puzzle. Puzzle IDs determine their individual seeds; changing an ID
-                changes its grid.
-              </p>
-            </details>
+            {ws && (
+              <WholeBookGrids d={d} content={ws} reviewed={reviews.data?.report.summary.reviewed} />
+            )}
           </fieldset>
         </form>
         <div className="draft-preview" id="draft-preview" tabIndex={-1} aria-label="Draft preview">
@@ -357,7 +425,10 @@ function flaggedPuzzles(paths: string[], preview: Draft['preview']): Set<number 
 
 // A compact, filterable list: only the selected puzzle's editor is rendered.
 function PuzzleNavigator({
+  place,
   puzzles,
+  profiles,
+  onChangeListed,
   selected,
   onSelect,
   query,
@@ -377,7 +448,10 @@ function PuzzleNavigator({
   reviewFilter: ReviewState | '';
   setReviewFilter: (value: ReviewState | '') => void;
   progress: ReactNode;
+  place: Ref<HTMLElement>;
   puzzles: Definition[];
+  profiles: string[];
+  onChangeListed: (indexes: number[], patch: Partial<Definition>) => void;
   selected: number;
   onSelect: (index: number) => void;
   query: string;
@@ -405,7 +479,7 @@ function PuzzleNavigator({
           puzzle.theme.toLowerCase().includes(needle)),
     );
   return (
-    <section className="puzzle-navigator" aria-labelledby="puzzle-navigator-heading">
+    <section className="puzzle-navigator" ref={place} aria-labelledby="puzzle-navigator-heading">
       <div className="tool-heading">
         <h3 id="puzzle-navigator-heading">
           Puzzles <span className="muted">({puzzles.length})</span>
@@ -461,41 +535,41 @@ function PuzzleNavigator({
             </select>
           </div>
         </div>
-      </div>
-      <div className="field-pair">
-        <div>
-          <label className="sr-only" htmlFor="puzzle-review-filter">
-            Filter by review state
-          </label>
-          <select
-            id="puzzle-review-filter"
-            value={reviewFilter}
-            onChange={(e) => setReviewFilter(e.target.value as ReviewState | '')}
+        <div className="field-pair">
+          <div>
+            <label className="sr-only" htmlFor="puzzle-review-filter">
+              Filter by review state
+            </label>
+            <select
+              id="puzzle-review-filter"
+              value={reviewFilter}
+              onChange={(e) => setReviewFilter(e.target.value as ReviewState | '')}
+            >
+              <option value="">All reviews</option>
+              {(Object.keys(REVIEW_LABELS) as ReviewState[]).map((state) => (
+                <option key={state} value={state}>
+                  {REVIEW_LABELS[state]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            className="small-button"
+            onClick={() => {
+              const order = puzzles.map((p, index) => ({ p, index }));
+              const next =
+                order.find(
+                  ({ p, index }) =>
+                    index > selected && (reviews.get(p.id)?.state ?? 'not_reviewed') !== 'reviewed',
+                ) ??
+                order.find(({ p }) => (reviews.get(p.id)?.state ?? 'not_reviewed') !== 'reviewed');
+              if (next) onSelect(next.index);
+            }}
           >
-            <option value="">All reviews</option>
-            {(Object.keys(REVIEW_LABELS) as ReviewState[]).map((state) => (
-              <option key={state} value={state}>
-                {REVIEW_LABELS[state]}
-              </option>
-            ))}
-          </select>
+            Next unreviewed
+          </button>
         </div>
-        <button
-          type="button"
-          className="small-button"
-          onClick={() => {
-            const order = puzzles.map((p, index) => ({ p, index }));
-            const next =
-              order.find(
-                ({ p, index }) =>
-                  index > selected && (reviews.get(p.id)?.state ?? 'not_reviewed') !== 'reviewed',
-              ) ??
-              order.find(({ p }) => (reviews.get(p.id)?.state ?? 'not_reviewed') !== 'reviewed');
-            if (next) onSelect(next.index);
-          }}
-        >
-          Next unreviewed
-        </button>
       </div>
       {progress}
       <p className="small muted navigator-count" aria-live="polite">
@@ -503,6 +577,17 @@ function PuzzleNavigator({
           ? `All ${puzzles.length} puzzles`
           : `Showing ${shown.length} of ${puzzles.length}`}
       </p>
+      <ChangeListed
+        listed={shown.map(({ puzzle }) => puzzle)}
+        themes={themes}
+        levels={profiles}
+        onChange={(patch) =>
+          onChangeListed(
+            shown.map(({ index }) => index),
+            patch,
+          )
+        }
+      />
       <ol className="definition-list" aria-label="Puzzle definitions">
         {shown.map(({ puzzle, index }) => (
           <li key={index}>

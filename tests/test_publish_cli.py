@@ -128,6 +128,63 @@ def test_package_writes_the_verified_package(capsysbinary, ready, no_network):
     assert code == 0 and b"Nothing has been uploaded or submitted." in text
 
 
+def broken_promise(data):
+    data["composition"]["front_matter"][2]["text"] = "Solutions begin on page 61."
+
+
+def test_package_refuses_a_book_whose_pages_have_an_error(capsysbinary, tmp_path):
+    source, output = publishing_project(tmp_path, edit=broken_promise)
+    assert evaluate_readiness(load_project(source).project, source, output).package_ready
+    argv = ("publish", "package", str(source), "--output", str(output))
+    code, out, err = run(capsysbinary, *argv)
+    assert code == 1 and out == b""
+    text = err.decode()
+    assert "No package was written: The page check found 1 error in the printed pages." in text
+    assert "“Solutions begin on page 61”, but the answers begin on page" in text
+    assert "puzzlepress book quality" in text
+    assert not (output / "publishing").exists()
+    code, out, _ = run(capsysbinary, *argv, "--json")
+    failure = json.loads(out)
+    assert code == 1 and failure["code"] == "page_errors"
+    assert failure["pages"][0].startswith("“Solutions begin on page 61”")
+
+
+def test_inspect_does_not_call_ready_what_package_refuses(capsysbinary, tmp_path):
+    source, output = publishing_project(tmp_path, edit=broken_promise)
+    argv = ("publish", "inspect", str(source), "--output", str(output))
+    code, out, err = run(capsysbinary, *argv)
+    assert code == 1 and b"Package: NOT READY" in out
+    assert "The page check found 1 error in the printed pages." in out.decode()
+    assert "“Solutions begin on page 61”" in err.decode()
+    code, out, err = run(capsysbinary, *argv, "--json")
+    assert code == 1 and json.loads(out) and b"page check found 1 error" in err
+
+
+def test_inspect_names_the_size_of_this_book(capsysbinary, tmp_path):
+    source, output = publishing_project(tmp_path, cover=False, profile="paperback-7x10")
+    _, out, _ = run(capsysbinary, "publish", "inspect", str(source), "--output", str(output))
+    assert b"white paper, 7 x 10 in, no interior bleed" in out
+
+
+def test_an_archive_in_use_is_told_apart_from_no_package(capsysbinary, ready, monkeypatch):
+    from puzzlepress.publishing import package
+
+    source, output = ready
+    move = package.replace_when_free
+
+    def busy(old, new):
+        if new.name == "publishing.zip":
+            raise PermissionError(13, "in use")
+        move(old, new)
+
+    monkeypatch.setattr(package, "replace_when_free", busy)
+    argv = ("publish", "package", str(source), "--output", str(output), "--zip")
+    code, _, err = run(capsysbinary, *argv)
+    assert code == 1 and b"No package was written" not in err
+    assert b"The package folder is new, but publishing.zip could not be replaced" in err
+    assert (output / "publishing" / "package.json").is_file()
+
+
 def test_usage_errors_exit_2(capsysbinary):
     with pytest.raises(SystemExit) as caught:
         main(["publish"])

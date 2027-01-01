@@ -2,8 +2,17 @@ import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { ApiError, request } from './api';
 import { MatterList } from './Composer';
 import { DraftToolbar, type Draft } from './draft';
-import { Field, FieldErrors, SelectField, matchIssues, type Source } from './editor-fields';
+import {
+  Field,
+  FieldErrors,
+  NumberedPages,
+  SelectField,
+  matchIssues,
+  type PageNumbers,
+  type Source,
+} from './editor-fields';
 import { useHistory, useUndoShortcuts } from './history';
+import { pageName } from './page-names';
 import type {
   BleedCrop,
   ColoringPlanPage,
@@ -29,12 +38,7 @@ type ColoringComposition = {
   front_matter: MatterItem[];
   artwork: { start: string };
   back_matter: MatterItem[];
-  page_numbers: {
-    scheme: string;
-    show_front_matter: boolean;
-    show_artwork: boolean;
-    show_back_matter: boolean;
-  };
+  page_numbers: PageNumbers & { show_artwork: boolean };
 };
 
 const CENTRED: Placement = { scale: 1, x: 0, y: 0 };
@@ -44,18 +48,12 @@ const BLANK_REASONS: Record<string, string> = {
   artwork_recto_start: 'Added so this coloring page stays on a right-hand page',
   divider_recto_start: 'Added so the divider starts on a right-hand page',
 };
-const MATTER_NAMES: Record<string, string> = {
-  title_page: 'Title page',
-  copyright_page: 'Copyright page',
-  instructions: 'Instructions',
-  about: 'About page',
-  notes: 'Notes page',
-};
 
 function coloringMatter(kind: string): MatterItem {
   if (kind === 'copyright_page') return { kind, text: '' };
   if (kind === 'instructions')
     return { kind, title: 'How to Use This Book', text: 'Color each drawing however you like.' };
+  if (kind === 'contents') return { kind, title: 'Contents' };
   if (kind === 'about') return { kind, title: 'About', text: '' };
   if (kind === 'notes') return { kind, title: 'Notes' };
   return { kind };
@@ -80,7 +78,7 @@ function describe(page: ColoringPlanPage): string {
     return `Coloring page: ${page.artwork?.title || page.artwork?.id || 'drawing'}`;
   if (page.kind === 'divider') return `Section divider: ${page.divider?.title ?? ''}`;
   if (page.kind === 'blank') return 'Blank page (added automatically)';
-  return MATTER_NAMES[page.kind] ?? page.kind;
+  return pageName(page.kind);
 }
 
 /** A placement equal to the centred default is written as no placement at all; fill
@@ -527,7 +525,8 @@ export function ColoringPages({ d }: { d: Draft }) {
             </p>
             <MatterList
               items={composition.front_matter}
-              kinds={['title_page', 'copyright_page', 'instructions']}
+              kinds={['title_page', 'copyright_page', 'contents', 'instructions']}
+              parts="section dividers and titled pages"
               path="composition.front_matter"
               issues={issues}
               draft={source}
@@ -604,31 +603,19 @@ export function ColoringPages({ d }: { d: Draft }) {
                 })
               }
             />
-            <fieldset className="choice-group">
-              <legend>Print page numbers on</legend>
-              {(
-                [
-                  ['show_front_matter', 'Front matter pages'],
-                  ['show_artwork', 'Coloring pages'],
-                  ['show_back_matter', 'Back matter pages'],
-                ] as const
-              ).map(([key, label]) => (
-                <label key={key}>
-                  <input
-                    type="checkbox"
-                    checked={composition.page_numbers[key]}
-                    onChange={(e) =>
-                      setComposition({
-                        ...composition,
-                        page_numbers: { ...composition.page_numbers, [key]: e.target.checked },
-                      })
-                    }
-                  />
-                  <span>{label}</span>
-                </label>
-              ))}
-              <small className="muted">Blank and divider pages never print a number.</small>
-            </fieldset>
+            <NumberedPages
+              legend="Print page numbers on"
+              note="Blank and divider pages never print a number."
+              value={composition.page_numbers}
+              choices={[
+                ['show_front_matter', 'Front matter pages'],
+                ['show_artwork', 'Coloring pages'],
+                ['show_back_matter', 'Back matter pages'],
+              ]}
+              path="composition.page_numbers"
+              issues={issues}
+              onChange={(page_numbers) => setComposition({ ...composition, page_numbers })}
+            />
           </section>
         </div>
 
@@ -1221,7 +1208,7 @@ function PageCard({
         )}
         {page.matter && page.kind !== 'blank' && (
           <text x={media.width / 2} y={media.height / 3} textAnchor="middle" className="label">
-            {MATTER_NAMES[page.kind] ?? page.kind}
+            {pageName(page.kind)}
           </text>
         )}
       </svg>

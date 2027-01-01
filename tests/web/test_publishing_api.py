@@ -248,6 +248,24 @@ def test_export_failure_returns_findings_and_writes_nothing(studio):
     assert not (output / "publishing").exists()
 
 
+def test_an_export_is_refused_while_a_printed_page_has_an_error(studio):
+    client, _, output = studio
+    project = detail(client)["source"]
+    project["composition"]["front_matter"][2]["text"] = "Solutions begin on page 61."
+    with_section(project)
+    save(client, project)
+    build_all(client)
+    verdicts = status(client)["readiness"]["verdicts"]
+    assert verdicts["package"] == "not_ready"  # What the build's own page check found.
+    assert verdicts["interior"]["kdp"] == "ready"
+    refused = export(client).json()["export"]
+    assert refused["success"] is False and refused["code"] == "page_errors"
+    assert refused["message"] == "The page check found 1 error in the printed pages."
+    (problem,) = refused["problems"]
+    assert problem.startswith("“Solutions begin on page 61”, but the answers begin on page")
+    assert not (output / "publishing").exists()
+
+
 def test_cover_paper_change_is_reported_specifically(studio):
     client, _, _ = studio
     build_all(client)

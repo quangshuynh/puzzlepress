@@ -70,6 +70,7 @@ cover:
 | `type.style` | `editorial` (Newsreader serif), `bold` (uppercase Vera Sans Bold), `minimal` (Vera Sans) |
 | `type.position` | `top`, `middle` or `bottom` title block (author at the foot, or above for `bottom`) |
 | `type.align` / `tone` | `center` or `left`; `light` or `dark` text |
+| `type.scale` | Optional, 0.5 to 3: multiplies the preset's front and back type sizes, down to 9 pt at the smallest. The spine fits its type to its own width. |
 | `legibility` | `shade` pulls photo pixels behind text toward black (light text) or white (dark text) with a soft ramp, baked into the image; `panel` draws an opaque band of the fill color; `none` |
 
 Cover text comes from the book: the front uses `book.title`, `subtitle` and
@@ -277,7 +278,7 @@ the PDF itself. Authors never type a page count or spine width.
 
 **Paper** is a property of the print profile, never inferred:
 `paperback-8.5x11` v2 states white paper and `paperback-8.5x11-cream` v1 cream
-(`book build --profile`, or the Paper choice in Studio's Print tab). The page
+(`print.profile`, `book build --profile`, or the paper choice in Studio). The page
 layout is identical; the interior identity differs. Groundwood is not offered
 because KDP publishes no spine multiplier for it; color interiors are not supported.
 
@@ -493,7 +494,7 @@ text and text boxes ([cover templates and rich text](cover-templates-rich-text.m
 
 ## Limitations
 
-One trim (8.5 x 11 in), black-ink white or cream paper, two layouts or three
+Black-ink white or cream paper, two layouts or three
 regions with up to 24 elements (no grouping, two-stop gradients, rotation for
 rectangles and ellipses only), three type presets plus per-layer overrides, Latin-1 text with the bundled faces, RGB output
 without color management, no CMYK, no barcode or ISBN, no hardcover, ebook or
@@ -503,9 +504,8 @@ glyph advances); spine text keeps its preset face. Offsets are relative to the
 layout's own position, so changing the preset or text length moves the starting
 point. Unused photos and fonts are removed only through the asset library's
 trash, never automatically. Rich text has no kerning, hyphenation or justified
-alignment; bold or italic needs a bundled or imported face that has it. Templates
-are authored for 8.5 x 11 in and scaled; project templates that use imported
-fonts work only in projects holding the same font files. Spine text needs 80+ pages
+alignment; bold or italic needs a bundled or imported face that has it. Project
+templates that use imported fonts work only in projects holding the same font files. Spine text needs 80+ pages
 and a spine wide enough for 7 pt type.
 The cover demo's photograph is a synthetic stand-in. KDP metadata and the publishing package are described in
 [publishing](publishing.md).

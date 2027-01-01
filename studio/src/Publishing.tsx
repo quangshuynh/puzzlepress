@@ -1,6 +1,6 @@
 import { ProductionOverview } from './production';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { PublishingChecklist } from './publishing-checklist';
+import { FindingLink, PublishingChecklist, findingPlace } from './publishing-checklist';
 import { ApiError, request } from './api';
 import { DraftToolbar, type Draft } from './draft';
 import { FieldErrors, type Source } from './editor-fields';
@@ -94,26 +94,6 @@ const SEVERITY = {
   warning: ['review', 'Review'],
   info: ['neutral', 'Note'],
 } as const;
-const AREAS: Record<PublishingFinding['area'], string> = {
-  publishing: 'Publishing',
-  edit: 'Puzzles',
-  book: 'Book',
-  print: 'Print',
-  cover: 'Cover',
-};
-
-// Book details (title, subtitle, author, imprint, language) are edited in Settings for
-// every book. Coloring books compose in Pages; there is no Puzzles or Book page for them.
-// Python's report keeps its own area names; only the link target is chosen here.
-function areaRoute(f: Pick<PublishingFinding, 'area' | 'field'>, coloring: boolean): string {
-  if (f.field?.startsWith('book.')) return 'settings';
-  return coloring && (f.area === 'edit' || f.area === 'book') ? 'pages' : f.area;
-}
-function areaLabel(f: Pick<PublishingFinding, 'area' | 'field'>, coloring: boolean): string {
-  if (f.field?.startsWith('book.')) return 'Settings';
-  return coloring && (f.area === 'edit' || f.area === 'book') ? 'Pages' : AREAS[f.area];
-}
-
 // A whole number, null when empty, or the text itself so Python reports it.
 function whole(value: string): number | null {
   if (value.trim() === '') return null;
@@ -996,7 +976,7 @@ function FindingGroups({
                 <li key={i}>
                   <div className="finding-head">
                     <Status tone={SEVERITY[severity][0]}>{SEVERITY[severity][1]}</Status>
-                    <span className="finding-scope">{areaLabel(f, coloring)}</span>
+                    <span className="finding-scope">{findingPlace(f, coloring).label}</span>
                   </div>
                   <p>{f.message}</p>
                   {f.action && <p className="small">{f.action}</p>}
@@ -1004,9 +984,7 @@ function FindingGroups({
                     {f.area === 'publishing' && f.field ? (
                       <a href={`#${f.field}`}>Go to field</a>
                     ) : (
-                      <a href={`${base}/${areaRoute(f, coloring)}`}>
-                        Open {areaLabel(f, coloring)}
-                      </a>
+                      <FindingLink finding={f} base={base} coloring={coloring} />
                     )}{' '}
                     · <code>{f.code}</code>
                     {f.related && (
@@ -1040,6 +1018,8 @@ function Summary({ status, d }: { status: PublishingStatus; d: Draft }) {
   const print = r.print;
   const book = d.saved.source!.book;
   const cover = print?.cover;
+  const [trimWidth, trimHeight] = print?.trim_in ?? [8.5, 11];
+  const page = { aspectRatio: `${trimWidth} / ${trimHeight}` };
   const preview = status.cover_preview;
   const tone = (ok: boolean) => (ok ? 'pass' : 'fail');
   return (
@@ -1049,19 +1029,19 @@ function Summary({ status, d }: { status: PublishingStatus; d: Draft }) {
       </h3>
       <div className="publishing-front">
         {preview && cover ? (
-          <div className="front-window" style={{ aspectRatio: `${8.5} / ${11}` }}>
+          <div className="front-window" style={page}>
             <img
               src={`/api/projects/${encodeURIComponent(d.key)}/cover/preview?size=preview&pdf=${preview.pdf_sha256}`}
               alt={`Front cover of ${book.title}, from the built cover.pdf`}
               style={{
-                width: `${(cover.width_in / 8.5) * 100}%`,
-                left: `${(-(cover.bleed_in + 8.5 + cover.spine_width_in) / 8.5) * 100}%`,
-                top: `${(-cover.bleed_in / 11) * 100}%`,
+                width: `${(cover.width_in / trimWidth) * 100}%`,
+                left: `${(-(cover.bleed_in + trimWidth + cover.spine_width_in) / trimWidth) * 100}%`,
+                top: `${(-cover.bleed_in / trimHeight) * 100}%`,
               }}
             />
           </div>
         ) : (
-          <div className="front-window empty">
+          <div className="front-window empty" style={page}>
             <p className="small muted">No current cover.pdf to show.</p>
           </div>
         )}
@@ -1186,7 +1166,7 @@ function Readiness({
       </ul>
       <p className="publishing-statement">{r.statement}</p>
       <h4 className="checklist-heading">Checklist</h4>
-      <PublishingChecklist status={status} projectKey={d.key} />
+      <PublishingChecklist status={status} projectKey={d.key} coloring={!!d.draft.coloring} />
       <section className="publishing-export" aria-labelledby="pub-export">
         <h3 id="pub-export">Export</h3>
         <p className="small">
@@ -1219,6 +1199,20 @@ function Readiness({
           <div role="alert" className="notice error">
             <h4>No package was written</h4>
             <p>{status.export.message}</p>
+            {status.export.problems && (
+              <>
+                <ul>
+                  {status.export.problems.map((problem) => (
+                    <li key={problem}>{problem}</li>
+                  ))}
+                </ul>
+                <p>
+                  <a href={`/books/${encodeURIComponent(status.key)}/print`}>
+                    See the pages in Print proof
+                  </a>
+                </p>
+              </>
+            )}
           </div>
         )}
         {done && (

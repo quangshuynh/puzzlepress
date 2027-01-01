@@ -28,7 +28,7 @@ from puzzlepress.planning.model import direction_name
 from puzzlepress.planning.store import LoadedPlan
 from puzzlepress.wordsearch import Direction
 
-from .service import StudioError, StudioService
+from .service import StudioError, StudioService, print_choice
 
 ERRORS = {
     "source_changed": 409,
@@ -42,7 +42,7 @@ ERRORS = {
 # Choices Python supports today, for Studio's selects (never a second rule set).
 OPTIONS = {
     "print_profiles": [
-        {"id": spec.profile_id, "description": spec.description}
+        print_choice(spec)
         for spec in sorted(PROFILES.values(), key=lambda s: s.profile_id)
         if not spec.bleed
     ],

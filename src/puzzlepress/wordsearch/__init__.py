@@ -4,6 +4,7 @@ from .generation import generate_word_search
 from .models import (
     ALPHABET,
     GENERATION_VERSION,
+    GENERATION_VERSIONS,
     Coordinate,
     Direction,
     GenerationConfig,
@@ -24,6 +25,7 @@ from .verification import verify_word_search
 __all__ = [
     "ALPHABET",
     "GENERATION_VERSION",
+    "GENERATION_VERSIONS",
     "Coordinate",
     "Direction",
     "GenerationConfig",

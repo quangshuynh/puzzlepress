@@ -149,6 +149,13 @@ test('starting a job shows Python steps and counted progress, then the verified 
   ).toEqual(['interior', 'interior preflight', 'release verify', 'release swap']);
 }, 15000); // Three one-second polls, plus a busy machine's margin.
 
+test('the page opens at its top: only a job that ends takes the focus', async () => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json(done));
+  render(<Produce project={project} dirty={false} />);
+  await screen.findByText('Every file verified');
+  expect(document.activeElement).toBe(document.body);
+});
+
 test('no number is shown for a step Python did not count', async () => {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
     json(running({ progress: { stage: 'interior', done: null, total: null } })),
@@ -288,3 +295,33 @@ test('polling never offers files; a changed production.json triggers verificatio
   expect(screen.queryByRole('link', { name: /Download/ })).toBeNull();
   expect(urls.filter((u) => u.endsWith('/produce/job')).length).toBeGreaterThan(0);
 }, 15000);
+
+test('an out-of-date release names the parts of the book that changed', async () => {
+  const release: ProduceStatus['release'] = {
+    ...verified!,
+    stale: true,
+    changed: ['book', 'cover', 'publishing'],
+  };
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) =>
+    answer(String(url), { ...done, release }),
+  );
+  render(<Produce project={project} dirty={false} />);
+  expect(
+    await screen.findByText(
+      'Out of date: the content or print settings, the cover and the publishing details ' +
+        'changed since this run',
+    ),
+  ).toBeVisible();
+});
+
+test.each([
+  ['word_search', /an answer key check, a quality report, the cover if there is one/, false],
+  ['coloring', /the upload package when nothing blocks/, true],
+])('what a run of a %s book writes is what the page promises', async (kind, text, uploads) => {
+  vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => answer(String(url), base));
+  const book = { ...project, engine: { kind, label: kind } } as Project;
+  render(<Produce project={book} dirty={false} />);
+  const intro = (await screen.findByText(/One verified run of/)).closest('p')!;
+  expect(intro).toHaveTextContent(text);
+  expect(/upload package/.test(intro.textContent!)).toBe(uploads);
+});

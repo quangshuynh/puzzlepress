@@ -18,7 +18,8 @@ function setup({
   status = blocked as object,
   source = project as object,
   draft = draftCheck as object,
-}: { status?: object; source?: object; draft?: object } = {}) {
+  result = exported as object,
+}: { status?: object; source?: object; draft?: object; result?: object } = {}) {
   let saved = structuredClone(source) as typeof project;
   const calls: Call[] = [];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
@@ -26,7 +27,7 @@ function setup({
     const body = options?.body ? JSON.parse(String(options.body)) : {};
     calls.push({ url: path, body });
     if (path.endsWith('/draft/publishing')) return new Response(JSON.stringify(draft));
-    if (path.endsWith('/publishing/export')) return new Response(JSON.stringify(exported));
+    if (path.endsWith('/publishing/export')) return new Response(JSON.stringify(result));
     if (path.endsWith('/publishing')) return new Response(JSON.stringify(status));
     if (path.endsWith('/draft/save')) {
       saved = { ...saved, source: body.source as typeof saved.source, revision: 'sha256-new' };
@@ -252,6 +253,21 @@ test('exports the saved revision and summarizes the files without claiming submi
   expect(checklist.textContent).toContain('Nothing on this list has been done in KDP');
 });
 
+test('an export refused for its printed pages names each error and leads to them', async () => {
+  const problem = '“Solutions begin on page 61”, but the answers begin on page 27.';
+  const message = 'The page check found 1 error in the printed pages.';
+  const refused = { success: false, code: 'page_errors', message, problems: [problem] };
+  setup({ status: ready, result: { ...ready, export: refused } });
+  await screen.findByText('Package ready for manual KDP submission.');
+  await userEvent.click(within(readiness()).getByRole('button', { name: 'Export package' }));
+  const notice = await screen.findByRole('alert');
+  expect(notice).toHaveTextContent(message);
+  expect(within(notice).getByRole('listitem')).toHaveTextContent(problem);
+  expect(
+    within(notice).getByRole('link', { name: 'See the pages in Print proof' }),
+  ).toHaveAttribute('href', '/books/publishing-demo/print');
+});
+
 test('stale cover states say why and link to Cover', async () => {
   const status = structuredClone(ready) as unknown as PublishingStatus;
   status.readiness.verdicts.cover = { state: 'stale', structural: 'invalid', kdp: 'ready' };
@@ -283,4 +299,52 @@ test('a book without publishing metadata starts explicitly', async () => {
   await userEvent.setup().click(start);
   expect(screen.getByLabelText(/Description \(0 of 4,000 characters\)/)).toBeVisible();
   expect(within(workspace()).getByText('Unsaved changes')).toBeVisible();
+});
+
+test('the front cover keeps the shape of the book', async () => {
+  const status = structuredClone(blocked);
+  Object.assign(status.readiness.print, {
+    trim_in: [6, 9],
+    cover: { width_in: 12.33, height_in: 9.25, spine_width_in: 0.08, bleed_in: 0.125 },
+  });
+  setup({ status });
+  const cover = await screen.findByRole('img', { name: /Front cover of/ });
+  expect(cover.parentElement).toHaveStyle({ aspectRatio: '6 / 9' });
+  expect(parseFloat(cover.style.width)).toBeCloseTo((12.33 / 6) * 100, 3);
+  expect(parseFloat(cover.style.left)).toBeCloseTo((-(0.125 + 6 + 0.08) / 6) * 100, 3);
+  expect(parseFloat(cover.style.top)).toBeCloseTo((-0.125 / 9) * 100, 3);
+});
+
+test('the place for a cover keeps the shape of the book too', async () => {
+  const status = structuredClone(blocked) as unknown as PublishingStatus;
+  Object.assign(status.readiness.print!, { trim_in: [6, 9], cover: null });
+  status.cover_preview = null;
+  setup({ status });
+  const note = await screen.findByText('No current cover.pdf to show.');
+  expect(note.parentElement).toHaveStyle({ aspectRatio: '6 / 9' });
+});
+
+test('a finding about the book details leads to Settings, where they are edited', async () => {
+  const status = structuredClone(blocked) as unknown as PublishingStatus;
+  status.readiness.findings.push({
+    ...structuredClone(status.readiness.findings[0]),
+    area: 'book',
+    field: 'book.author',
+    code: 'author_present',
+    message: 'The book has no author.',
+  });
+  setup({ status });
+  const panel = await screen.findByRole('complementary', { name: 'Readiness' });
+  // Shown in the checklist and in the list by severity.
+  const shown = await within(panel).findAllByText('The book has no author.');
+  expect(shown).toHaveLength(2);
+  for (const message of shown)
+    expect(
+      within(message.closest('li')!).getByRole('link', { name: 'Open Settings' }),
+    ).toHaveAttribute('href', '/books/publishing-demo/settings');
+  const links = within(panel).getAllByRole('link', { name: 'Open Settings' });
+  expect(links.map((a) => a.getAttribute('href'))).toEqual(
+    links.map(() => '/books/publishing-demo/settings'),
+  );
+  expect(within(panel).queryByRole('link', { name: 'Open Book' })).toBeNull();
 });

@@ -138,9 +138,10 @@ def test_invalid_content_fails_before_any_generation_at_scale() -> None:
     data = book(80)
     data["word_search"]["puzzles"][79]["id"] = data["word_search"]["puzzles"][0]["id"]
     data["word_search"]["puzzles"][40]["target_ids"] = ["missing"]
+    assert {"duplicate_id", "reference"} == set(codes(data))
     data["word_search"]["banks"][0]["entries"].append({"id": "bad", "display": "O-RING"})
     data["word_search"]["profiles"][0]["width"] = 51
-    assert {"duplicate_id", "reference", "characters", "range"} <= codes(data)
+    assert {"duplicate_id", "characters", "range"} <= set(codes(data))
 
 
 def test_memory_stays_bounded_for_100_puzzles() -> None:

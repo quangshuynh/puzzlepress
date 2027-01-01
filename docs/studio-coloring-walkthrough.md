@@ -10,7 +10,7 @@ need to open it. PuzzlePress never contacts or submits anything to Amazon.
 Choose **New book**. Pick **Coloring Book** (word search is the other type; maze,
 crossword, sudoku and the rest are listed as not available yet). Enter the title,
 and if you like a subtitle, your author or pen name, a subject and a collection.
-Choose the paper now (white or cream; the trim is 8.5 x 11 in) or decide later, and
+Choose the page size and paper now or decide later, and
 a starting point: **Simple** (a title page) or **Title, instructions and notes**.
 **Create book** makes the project folder and opens its Artwork page. If the folder
 name is taken, Studio says so beside the field and keeps what you typed.
@@ -24,10 +24,11 @@ publishing checks yet, and lists the steps below.
 
 **Settings** holds what the book is: title, subtitle, author, imprint, language and
 a description for yourself; the subject and collection you file it under; and the
-paper. KDP's own description, keywords and declarations are in Publishing. Saving a
-new paper makes a built interior and cover out of date, so they are rebuilt with it.
+page size, paper and margins. KDP's own description, keywords and declarations are in
+Publishing. Saving a different size, paper or margin makes a built interior and cover
+out of date, so they are rebuilt with it.
 
-![Settings: project details, catalog and paper](images/authoring/settings-1440.png)
+![Settings: project details, catalog, page size, paper and margins](images/authoring/settings-1440.png)
 
 ## 3. Artwork
 

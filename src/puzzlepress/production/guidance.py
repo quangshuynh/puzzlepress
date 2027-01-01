@@ -30,7 +30,9 @@ from ..planning import evaluate_plan, read_planning
 from ..preflight.model import Outcome
 from ..proofing import ProofKind, current_artifacts, evaluate_proofs, read_proofs
 from ..publishing import PublishingReadinessReport, evaluate_readiness
+from ..qa.report import headline
 from .artifacts import Assessment, assess
+from .quality import saved_quality
 
 
 @dataclass(frozen=True)
@@ -191,6 +193,12 @@ def _review(report: ReviewReport) -> Item:
         f"{s['reviewed']} of {s['total']} reviewed, {s['needs_changes']} need changes, "
         f"{s['not_reviewed']} not reviewed, {s['stale']} stale."
     )
+    if len(report.orphaned) == 1:
+        detail += " 1 review is kept for a puzzle that is no longer in the book."
+    elif report.orphaned:
+        detail += (
+            f" {len(report.orphaned)} reviews are kept for puzzles that are no longer in the book."
+        )
     status = "completed" if done else "blocking" if gate else "awaiting_review"
     return Item(
         "human_review",
@@ -266,6 +274,74 @@ def _preflight_item(
     )
 
 
+def _pages_item(project: Project, readiness: PublishingReadinessReport, directory: Path) -> Item:
+    interior = readiness.interior_bytes()
+    state, report = saved_quality(project, interior[0] if interior else None, directory)
+    if interior is None:
+        status, detail = "blocking", "No interior to check yet."
+    elif report is None or state == "missing":
+        status, detail = "needs_attention", "This interior has not been checked yet."
+    elif state == "stale":
+        status, detail = "needs_attention", "The saved report describes an earlier file."
+    else:
+        errors, warnings = int(report["errors"]), int(report["warnings"])
+        status = "blocking" if errors else "needs_attention" if warnings else "completed"
+        detail = headline(errors, warnings)
+    return Item(
+        "page_quality",
+        "Printed pages",
+        status,
+        "internal",
+        status == "blocking",
+        "Every finished page, read and rendered by a second PDF reader and held against the "
+        "book's source.",
+        "Preflight measures the file; this looks at what a reader will see. An export checks "
+        "the pages again and stops at an error.",
+        {
+            "completed": None,
+            "blocking": "Build the interior in Print."
+            if interior is None
+            else "Open Print and correct each error.",
+        }.get(status, "Open Print to read the report or check the pages again."),
+        "print",
+        detail,
+    )
+
+
+def _photo_item(project: Project, readiness: PublishingReadinessReport) -> Item:
+    """Resolution as the cover preflight measured it; an unbuilt cover measures nothing."""
+    results = readiness.cover.results if readiness.cover is not None else ()
+    outcome = next(
+        (r.outcome for r in results if r.rule.code == "kdp_cover_image_resolution"),
+        Outcome.NOT_EVALUATED,
+    )
+    status, action = "blocking", None
+    if project.cover is None:
+        status, detail = "not_applicable", "The book has no cover yet."
+    elif not project.cover.images() or outcome is Outcome.NOT_APPLICABLE:
+        status, detail = "not_applicable", "The cover prints no photograph."
+    elif outcome is Outcome.PASSED:
+        status, detail = "completed", "Every photograph reaches 300 DPI."
+    elif outcome is Outcome.NOT_EVALUATED:
+        detail = "Not measured yet: the cover is not built."
+        action = "Build the cover in Cover."
+    else:
+        detail = "A photograph is below 300 DPI."
+        action = "Use a larger photograph or zoom out in Cover."
+    return Item(
+        "photo_quality",
+        "Photo print quality",
+        status,
+        "kdp_modeled",
+        status == "blocking",
+        "Every cover photograph prints at 300 DPI or more after cropping.",
+        "Low-resolution photographs print soft or pixelated.",
+        action,
+        "cover",
+        detail,
+    )
+
+
 def overview(project: Project, source: Path, directory: Path) -> dict[str, object]:
     """The consolidated publishing overview. Reads only; writes nothing."""
     readiness = evaluate_readiness(project, source, directory)
@@ -314,6 +390,7 @@ def overview(project: Project, source: Path, directory: Path) -> dict[str, objec
             _messages(readiness, "interior_warnings"),
             assessment.state("interior").state == "stale",
         ),
+        _pages_item(project, readiness, directory),
     ]
     cover_state = assessment.state("cover").state
     items.append(
@@ -338,42 +415,7 @@ def overview(project: Project, source: Path, directory: Path) -> dict[str, objec
             cover_state == "stale",
         )
     )
-    resolution = None
-    if readiness.cover is not None:
-        resolution = next(
-            (
-                r.outcome
-                for r in readiness.cover.results
-                if r.rule.code == "kdp_cover_image_resolution"
-            ),
-            None,
-        )
-    photo_status = (
-        "not_applicable"
-        if resolution is None
-        else {
-            Outcome.PASSED: "completed",
-            Outcome.NOT_APPLICABLE: "not_applicable",
-        }.get(resolution, "blocking")
-    )
-    items.append(
-        Item(
-            "photo_quality",
-            "Photo print quality",
-            photo_status,
-            "kdp_modeled",
-            photo_status == "blocking",
-            "Every cover photograph prints at 300 DPI or more after cropping.",
-            "Low-resolution photographs print soft or pixelated.",
-            None if photo_status != "blocking" else "Use a larger photograph or zoom out in Cover.",
-            "cover",
-            {
-                "completed": "Every photograph reaches 300 DPI.",
-                "not_applicable": "No photograph to measure (or no built cover).",
-                "blocking": "A photograph is below 300 DPI.",
-            }[photo_status],
-        )
-    )
+    items.append(_photo_item(project, readiness))
     metadata = str(verdicts.get("metadata"))
     items.append(
         Item(
@@ -427,10 +469,16 @@ def overview(project: Project, source: Path, directory: Path) -> dict[str, objec
             "Your confirmations that you hold the rights and that metadata and disclosure are "
             "accurate, bound to the content you reviewed.",
             "These are your attestations to KDP; PuzzlePress cannot make them.",
-            None if rights_status == "completed" else "Review and confirm in Publishing.",
+            None
+            if rights_status == "completed"
+            else "Review and confirm in Publishing."
+            if confirmations
+            else "Enter the publishing details in Publishing first.",
             "publishing",
             f"{sum(c.get('state') == 'confirmed' for c in confirmations)} of {len(confirmations)} "
-            "confirmed" + (f", {len(stale)} stale" if stale else "") + ".",
+            "confirmed" + (f", {len(stale)} stale" if stale else "") + "."
+            if confirmations
+            else "Nothing to confirm yet: the publishing details are not entered.",
         )
     )
     isbn = _decided(readiness, "isbn_decided")

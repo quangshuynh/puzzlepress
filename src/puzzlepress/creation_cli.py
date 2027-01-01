@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 
 from .creation import TEMPLATES, NewProject, create_project
-from .print_config import PROFILE_IDS
+from .print_cli import PROFILE_HELP
 
 
 def add_new_action(actions: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
@@ -19,7 +19,7 @@ def add_new_action(actions: "argparse._SubParsersAction[argparse.ArgumentParser]
     new.add_argument("--author", help="Author or pen name")
     new.add_argument("--subject")
     new.add_argument("--collection")
-    new.add_argument("--profile", choices=PROFILE_IDS, help="Print profile (trim and paper)")
+    new.add_argument("--profile", help=PROFILE_HELP)
     new.add_argument("--template", choices=sorted({t.id for t in TEMPLATES}))
 
 

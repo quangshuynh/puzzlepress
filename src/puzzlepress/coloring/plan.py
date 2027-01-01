@@ -43,8 +43,10 @@ from ..publication import (
     PublicationPlan,
     Section,
     plan_statistics,
+    unnumbered_kinds,
+    with_contents,
 )
-from ..publication_verification import PlanVerification
+from ..publication_verification import PlanVerification, check_contents
 from .content import ColoringContent
 
 _ORDER = (Section.FRONT_MATTER, Section.ARTWORK, Section.BACK_MATTER)
@@ -176,6 +178,7 @@ def plan_coloring(project: Project, content: ColoringContent) -> PublicationPlan
         Section.ARTWORK: bool(numbers.show_artwork),
         Section.BACK_MATTER: numbers.show_back_matter,
     }
+    unnumbered = unnumbered_kinds(numbers)
     pages: list[PlanPage] = []
     for index, slot in enumerate(slots, start=1):
         in_front = slot.section is Section.FRONT_MATTER
@@ -187,7 +190,7 @@ def plan_coloring(project: Project, content: ColoringContent) -> PublicationPlan
                 number=PageNumber(
                     index - front_count if roman_front and not in_front else index,
                     NumberStyle.ROMAN if roman_front and in_front else NumberStyle.ARABIC,
-                    slot.kind not in (PageKind.BLANK, PageKind.DIVIDER) and shown[slot.section],
+                    slot.kind not in unnumbered and shown[slot.section],
                 ),
                 matter=slot.matter,
                 blank_reason=slot.blank_reason,
@@ -196,7 +199,7 @@ def plan_coloring(project: Project, content: ColoringContent) -> PublicationPlan
                 artwork=slot.artwork,
             )
         )
-    frozen = tuple(pages)
+    frozen = with_contents(tuple(pages))
     return PublicationPlan(
         identity,
         project.book.id,
@@ -250,6 +253,8 @@ def verify_coloring_plan(
             fail(path, "content", "Coloring plans reference no puzzles or solutions.")
         _check_page(page, path, fail, reverse, pages)
     _check_sequence(plan, project, content, fail)
+    sections = [entry.divider.title for entry in book.pages if entry.divider is not None]
+    check_contents(pages, composition, sections, fail)
     _check_numbers(plan, composition, fail)
     return PlanVerification(tuple(issues))
 
@@ -260,6 +265,8 @@ def _check_page(
     recto = page.index % 2 == 1
     following = pages[page.index] if page.index < len(pages) else None
     previous = pages[page.index - 2] if page.index > 1 else None
+    if page.running_head is not None:
+        fail(f"{path}.running_head", "running_head", "Coloring books have no running heads.")
     if page.kind is PageKind.BLANK:
         if page.matter or page.divider or page.artwork:
             fail(path, "blank_content", "Blank pages carry no content.")
@@ -370,6 +377,8 @@ def _check_numbers(plan: PublicationPlan, composition: Composition, fail: _Fail)
         displayed = page.kind not in (PageKind.BLANK, PageKind.DIVIDER) and shown.get(
             page.section, False
         )
+        if page.kind in (PageKind.TITLE_PAGE, PageKind.COPYRIGHT_PAGE):
+            displayed = displayed and numbers.show_title_pages
         if (page.number.value, page.number.style, page.number.displayed) != (
             value,
             style,

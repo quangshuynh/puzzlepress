@@ -31,12 +31,13 @@ run `npm run dev` in `studio/` alongside the Python server; Vite proxies API cal
 
 A compact app bar (logo, **Books**, **New book**) sits above every page. **New
 book** (`/create`) creates a word-search or coloring project in the library (see
-[the walkthrough](studio-coloring-walkthrough.md)). A project's sections
+[the walkthrough](studio-coloring-walkthrough.md)) and opens what it is made of: Puzzles,
+where the starter puzzle waits to be replaced, or Artwork. A project's sections
 are grouped in workflow order; every earlier URL is unchanged:
 
 | Group | Section | Route |
 | --- | --- | --- |
-|  | Overview (also the book title) | `/books/{key}` |
+|  | Overview | `/books/{key}` |
 | Create | Settings | `/books/{key}/settings` |
 | Create | Plan | `/books/{key}/planning` |
 | Create | Puzzles (the authoring editor, formerly Edit) | `/books/{key}/edit` |
@@ -46,6 +47,7 @@ are grouped in workflow order; every earlier URL is unchanged:
 | Review | Print proof | `/books/{key}/print` |
 | Review | Solutions (saved puzzles, grids and solutions) | `/books/{key}/puzzles`, `/books/{key}/puzzles/{id}` |
 | Review | Quality | `/books/{key}/quality` |
+| Review | Audit | `/books/{key}/audit` |
 | Publish | Publishing | `/books/{key}/publishing` |
 | Publish | Produce | `/books/{key}/produce` |
 
@@ -57,17 +59,24 @@ settings directly, and a clean draft reloads the saved source when you return to
 it (see [coloring-publishing.md](coloring-publishing.md)).
 
 **Settings** separates what the book is (project details), how it is filed
-(catalog: subject, collection) and how it prints (trim, paper), and links to content
+(catalog: subject, collection) and how it prints (page size, paper, margins), and links to content
 (Pages or Puzzles, Book) and KDP metadata (Publishing) rather than repeating them. A
 book's title, subtitle, author, imprint and language are edited only there, for
 both engines (Interval 7): Puzzles shows them with a link, the Book composer's title
 page shows what it prints, and Publishing links book-detail findings there. Coloring
-books may also choose a full-bleed profile ("full bleed" in the label; Interval 9); a
+books may also turn on **Full bleed** (Interval 9); a
 filled page is then designed in Pages ("Fill the bleed area": bleed, trim, safe area,
 gutter and the cropped part outlined from Python's geometry, with Python's crop
-measure). Walkthrough: [full-bleed-walkthrough.md](full-bleed-walkthrough.md). Trim and
-paper are one choice of print profile (see
-[print profiles](print-interior.md#print-profiles-interval-7)).
+measure). Walkthrough: [full-bleed-walkthrough.md](full-bleed-walkthrough.md).
+
+Page size and paper are asked for with the same controls in **Settings**, **New book**,
+**Print proof** and **Plan**: a list of KDP's [page sizes](print-interior.md#page-sizes)
+(KDP's word is trim size), then white or cream paper. Nothing is chosen until both are;
+Studio never picks the paper. Below them stand the size in centimetres and KDP's page
+limits for that size and paper. Settings also sets the
+[page margins](print-interior.md#margins): an empty side keeps the size's own, shown in
+the empty field, and an outline of two facing pages shows the inside margin at the
+binding and the room left for content. All of these facts come from Python.
 
 **Produce** runs `book produce` for the saved source into
 `<output.directory>-release` as a job in its own worker process
@@ -82,7 +91,8 @@ read back against its SHA-256 and size; a damaged release is reported and its fi
 are not offered. Recovery notes (a reclaimed lock, a removed staging folder, a
 restored release), every file, `production.json` and the upload package ZIP are
 listed as before, plus recent jobs. A release is marked out of date when the saved
-book's build identity differs from the one it recorded. Job records outlive Studio:
+book changed since, and the page names what did: the content or print settings, the
+interior design, the cover or the publishing details. Job records outlive Studio:
 after a reload or restart the page shows the job as it is (still running, finished,
 or interrupted). One job per book at a time; the production lock refuses any other
 writer, the command line included.
@@ -100,55 +110,79 @@ is no autosave. Conflicts and failures keep the draft (see below).
 
 1. Open a valid project and choose **Puzzles**. The initial draft is a copy of the
    normalized persisted source. Overview, Solutions and Quality show saved source;
-   Puzzles retains its draft when you visit those sections. **Book title** is
-   the first field: the canonical `book.title` that prints on the title page and
-   cover and goes to KDP. Changing it stales the interior, cover, the metadata
-   and ISBN confirmations and any exported package until they are rebuilt,
-   reconfirmed and exported again. **Language** beside it edits `book.language`,
-   a tag such as `en` or `en-US`. Python checks the tag, reporting problems
-   beside the field, and Publishing reports whether KDP lists the language for
-   paperbacks; changing it stales the metadata confirmation. The shared project
-   seed is under **Shared seed** at the end of the form.
-2. Find a puzzle in the navigator: search titles, IDs and themes, filter by theme
-   or difficulty, or step with **Previous** and **Next**. Only the selected
-   puzzle's fields are rendered, so a 60- or 100-puzzle book stays fast. Puzzles
-   with validation issues or preview findings carry a marker, and the selected
-   puzzle's findings from the last preview appear above its fields.
-   Edit a puzzle title, ID or theme. Select its bank and difficulty profile. Add
-   or remove target references and reorder them with the Up/Down controls.
-3. In **Word banks**, choose any existing bank and edit entry IDs/display text,
-   add entries or deliberately remove them. Bank changes affect all referencing
-   puzzles. Renaming/removing entry IDs does not silently repair references;
-   validation identifies references that need attention.
-4. Add, remove or reorder puzzle definitions (**Move up**, **Move down** and
-   **Remove puzzle** act on the selected puzzle). New IDs are the first unused
-   `puzzle-N`; entries use `word-N`. No randomness or clock data is introduced.
-   The project seed is shared. Changing a puzzle ID changes its derived seed;
-   reordering puzzles preserves their individual seeds and grids.
-5. Expand **Profile settings** to edit the selected shared profile's dimensions,
-   directions and work limits. Names are authored settings, not calibrated scores.
+   Puzzles retains its draft when you visit those sections. The title, language and
+   other book details are in **Settings**: changing the title makes the interior,
+   the cover, the metadata and ISBN confirmations and any exported package out of
+   date until they are rebuilt, confirmed and exported again.
+2. Find a puzzle in the navigator: search titles, IDs and themes, filter by theme,
+   difficulty or review state, or step with **Previous** and **Next**. Only the
+   selected puzzle's fields are rendered, so a 60- or 100-puzzle book stays fast.
+   Puzzles with validation issues or preview findings carry a marker, and the
+   selected puzzle's findings from the last preview appear above its fields. Edit a
+   puzzle's title, ID or theme, and select its bank and difficulty profile. Saving
+   keeps the puzzle you had open. **Change the N listed** gives every puzzle the
+   filters leave a new theme, a new level or both.
+
+   **Themes and levels** counts the puzzles of each theme at each level; a number
+   lists the puzzles it counts. Themes move up and down as a whole. Where a theme's
+   puzzles stand apart, or its levels are out of order, one button puts them
+   together or in order. Reordering changes page numbers, never a grid.
+3. **Choose words from** lists the puzzle's bank with a tick for each word it hides
+   and the other puzzles that use it; **Add N unused words** fills the puzzle to the
+   usual count of its level with words no puzzle has yet. After a change of bank the
+   selection stays, and one button removes the words the new bank lacks.
+
+   **Word banks** shows the bank the open puzzle uses; another bank can be picked
+   there. **Add several words** takes a pasted list, one word per line, makes an ID
+   for each and names the words the bank already has. **New bank** adds one, a new
+   **Bank name** takes its puzzles along, and a bank no puzzle uses can be removed.
+   Edit entry IDs and display text, add entries or deliberately remove them. Bank
+   changes affect every puzzle that uses the bank. Renaming or removing entry IDs
+   does not silently repair references; validation names the ones to fix.
+4. **Try another grid** draws the open puzzle again with the same words. The grid in
+   the book and the new one appear side by side, each verified by Python and with
+   its own findings and the number of words per direction; **Show words** marks the
+   words in both. **Use this grid** puts the new grid's variant number in the draft
+   (no other puzzle changes), **Try another** draws the next one and **Keep the
+   current grid** changes nothing.
+5. Add, remove or reorder puzzle definitions (**Move up**, **Move down** and
+   **Remove puzzle** act on the selected puzzle). **Add puzzle** puts one after the
+   open puzzle, with the same theme, bank and level. New IDs are the first unused
+   `puzzle-N`; single entries use `word-N`. No randomness or clock data is introduced.
+   Changing a puzzle ID changes its derived seed; reordering puzzles preserves
+   their individual seeds and grids.
+6. Expand **Profile settings** to edit the selected shared profile's name,
+   dimensions, directions and work limits, or to start a new profile as a copy of it.
+   Names are authored settings, not calibrated scores.
    Quality policy exposes maximum reuse and the prohibited-word list. Similarity
    thresholds and other unexposed schema values are retained in the draft.
-6. **Validate draft** explicitly asks Python to validate the entire project.
-   Issues retain original paths/codes; safely mapped input errors also appear
-   beside their fields. Editing clears outdated issues and preview results.
-7. **Preview draft** validates and generates the whole unsaved batch. Inspect the
+7. **Grids for the whole book**, at the end of the form, holds what every grid
+   depends on: the [generation version](word-search.md#generation-2) and the project
+   seed. Changing either draws every grid anew, and the form says how many reviewed
+   puzzles would need another review. **Redraw puzzles not yet reviewed** gives each
+   puzzle that is not marked reviewed its next variant and keeps the others.
+8. **Validate draft** explicitly asks Python to validate the entire project. Each
+   problem is listed by where it is ("Puzzle 12, “The Herb Garden”: title") with a
+   link that opens that page, puzzle and field; the message also appears beside the
+   field. Editing clears outdated issues and preview results.
+9. **Preview draft** validates and generates the whole unsaved batch. Inspect the
    selected grid, targets, decimal-string seed, profile, independent verification,
    authoritative solutions and whole-book quality. Findings never rewrite content.
    Generation failures, review findings, disabled screening and incomplete scans
    remain distinct. Neither validation nor preview writes any source or output.
-8. **Save changes** validates again, checks the revision, persists and reloads.
-   The editor adopts the server's reloaded state, including normalization. Saving
-   requires schema/filesystem validity, not a clean quality report or successful
-   generation. Publishers may save valid content that still needs review.
+10. **Save changes** validates again, checks the revision, persists and reloads.
+    The editor adopts the server's reloaded state, including normalization. Saving
+    requires schema/filesystem validity, not a clean quality report or successful
+    generation. Publishers may save valid content that still needs review.
 
 **Editorial review.** Above the selected puzzle's fields, **Mark reviewed**,
 **Needs changes** and **Reset** record your judgment of its saved content in
 `reviews.yaml` (never `book.yaml`); notes, reviewer and date sit behind a
 disclosure and are only what you type. A puzzle with unsaved edits cannot be
 marked reviewed. The navigator shows each puzzle's review state, filters by it
-and offers **Next unreviewed**; editing reviewed content shows the review as
-stale. Identities and states: [production design](production-design-polish.md#editorial-review).
+and offers **Next unreviewed**. A judgment covers the puzzle's words, title, theme and
+level and the grid that was judged: a change to either shows it as stale and says which
+changed. Identities and states: [production design](production-design-polish.md#editorial-review).
 
 **Revert draft** returns to the snapshot originally opened or last saved, after
 confirmation. It does not fetch external edits. Leaving the project with edits
@@ -160,8 +194,7 @@ responses from abandoned components are ignored.
 A legacy project can explicitly add initial word-search content, with visible
 10×10/right/down custom settings. The first word and theme need author input.
 Invalid saved YAML remains visible as an invalid project; repair it on disk before
-opening the visual editor. The editor does not create project folders, rename
-banks/profiles or add additional banks/profiles to existing content.
+opening the visual editor. A new book starts with **New book** in the app bar.
 
 ## Book composer
 
@@ -174,14 +207,18 @@ made in either tab are visible in the other. Composition rules are in
    action: a title page, editable instructions and solutions at the end. Nothing is
    saved until **Save changes**. No copyright text is supplied.
 2. **Front matter** and **Back matter** list one logical page per item. Add, remove
-   and reorder items with buttons. The title page edits the book's subtitle, author
-   and imprint; the book title is at the top of Puzzles.
+   and reorder items with buttons. **Add contents page** puts one after the title
+   and copyright pages; Python fills in the parts and their page numbers. The title
+   page prints the book details, which are edited in Settings.
 3. **Puzzles** sets whether the section starts on a recto page and reorders the
    project's single puzzle order with Up/Down. Focus follows the moved puzzle.
    Reordering also reorders Edit and reports, never a grid.
 4. **Solutions** chooses end or omit, the section heading, solutions per logical
    page and the section start. **Page numbers** chooses the scheme and which
-   sections print numbers.
+   sections print numbers; front matter can print them with the title and
+   copyright pages left bare. **Running heads** prints the book title or the current
+   theme at the top of puzzle and solution pages, chosen for each side; it says so
+   when puzzle pages also print their theme under the title.
 5. On opening, the saved plan is requested once. After edits, **Preview plan**
    validates, generates and plans the unsaved draft. The plan lists every logical
    page grouped by section, with side, number (parenthesized when counted but not
@@ -217,17 +254,38 @@ whole design to defaults** removes the section from the draft.
 
 ## Print proof
 
-Choose **Print** to build the saved source's interior, run preflight and proof the
+Choose **Print proof** to build the saved source's interior, run preflight and proof the
 real PDF page by page: thumbnails, single pages, facing spreads, zoom, geometry
 overlays and findings linked to their pages (on a full-bleed interior the page images
-are the whole bleed page, with **Trim line** and **Bleed** overlays). Builds use the
+are the whole bleed page, with **Trim line** and **Bleed** overlays). A book that has not
+chosen its page size and paper in Settings chooses them here for each build. Builds use the
 saved revision only;
 unsaved drafts disable **Build interior**. Stale and mismatched interiors are
-labeled. A stale interior shows Python's reasons and the **Rebuild outdated
+labeled. A stale interior shows what changed since it was built and the **Rebuild outdated
 artifacts** panel: each artifact's state, the planned steps (conditional ones say
 "only if needed"), and **Rebuild N steps** for the saved revision; results appear
 only as the server reports them. Details, caching and endpoints:
 [preflight](preflight.md#studio-print-proof).
+
+Every build also shows its [quality report](quality-report.md) beside the pages: what a
+second program found when it read the finished PDF, blocking problems first, each kind
+with one instruction. **Show page** turns the preview to the page and **Edit puzzle** opens
+that puzzle (`/books/{key}/edit?puzzle=ID`). An interior built without a report offers
+**Check every page**; the report of an earlier build is marked.
+
+### Build history
+
+Print proof ends with every build Studio made of the book, newest first, and what changed in
+each: "Puzzle 2 has another grid.", "Puzzles 4 to 6 are new.", "The interior design changed."
+**Since this build** compares an older one with the saved book, such as the one a printed
+proof was made from. Produce shows the same for its releases. When nothing changed, the row
+says whether the file is the same again; another file from the same source and the same
+programs is called out, because a build must repeat exactly.
+
+Python writes one small record per build into `.<output folder>.builds/` beside the output
+folder and keeps the last 50. A record holds digests, never the book's text. No build,
+check or identity reads it: deleting the folder only empties the list. Builds from the
+command line are not recorded; Studio says when such a file is the one in use.
 
 ## Cover Studio
 
@@ -257,7 +315,8 @@ fits the screen width above that panel.
    specimen drawn by the cover renderer, its embedding permission and any
    characters this cover uses that it lacks. **Add to cover** makes it selectable
    and asks for its license and source (unknown values warn).
-5. **Design** tab: layout (full wrap or front photo), type preset, title position,
+5. **Design** tab: layout (full wrap or front photo), type preset, type size (a
+   percentage of the preset for the book's text on front and back), title position,
    default alignment, tone, legibility treatment, fill color and spine text.
 6. **Canvas**: the PDFium raster of the draft's real cover PDF, rendered by Python
    after each change (debounced). Views: full wrap, front, spine, back; zoom fit to
@@ -359,8 +418,7 @@ same draft as Edit, Book and Cover.
    character count), keywords, category preferences, the explicit-content and
    reading-age answers, low-content classification, the ISBN option, AI content
    per kind and your confirmations. Title, subtitle, author, imprint and language
-   are shown read-only, linking to Puzzles (title and language) and Book
-   (subtitle, author, imprint).
+   are shown read-only, with a link to Settings, where they are edited.
 4. As you type, Python checks the draft (`POST /draft/publishing`); blocking and
    review findings appear beside their fields as text.
 5. Confirmations come from that check. Each shows **Confirmed**, **Review
@@ -384,13 +442,20 @@ same draft as Edit, Book and Cover.
    anything is outdated, and every check with its kind (PuzzlePress rule, modeled
    KDP requirement, your judgment, outside PuzzlePress), status and whether it
    blocks export; each item opens to what it checks, why, what to do and a link.
+   **Printed pages** says what the last [page check](quality-report.md) found, and
+   whether it belongs to the current file. Under the content review, a checkbox lists
+   the book as blocked until every puzzle is reviewed; it is your own rule and never
+   stops an export.
    Then the ten human-proofing steps and **Proof records**: record a Print
    Previewer or physical proof you reviewed, with your dates, observed issues and
    decision (undecided by default). A record names the interior and cover now in
-   the build directory and goes stale when either changes. Nothing is approved for
-   you.
+   the build directory and goes stale when either changes. A record can be removed
+   after a confirmation; a new one never takes the number of another. Nothing is
+   approved for you.
 8. **Save changes**, then **Export package** (saved revision only; disabled while
-   the draft is dirty or anything blocks). Optionally write `publishing.zip`. The
+   the draft is dirty or anything blocks). The pages about to be packed are checked
+   first; an error on one refuses the export and is listed there. Optionally write
+   `publishing.zip`. The
    summary lists the files, digests, location relative to the project and the
    package identity, and the checklist is shown in full. Nothing is uploaded.
 
@@ -486,6 +551,8 @@ produce identical YAML bytes. No YAML dependency or schema change was added.
 - `studio/assets.py`: the asset library, trash, restore and purge under the save lock.
 - `studio/reviewing.py`: editorial reviews and proof records (revision-checked sidecars).
 - `studio/production.py`: production overview (cached by the bytes it reads) and rebuilds.
+- `studio/history.py`: the build history: records what Studio built and compares it.
+- `studio/redrawing.py`: another grid for one puzzle, or for those not marked reviewed.
 - `studio/server.py`: thin HTTP handlers, expected errors, static assets and launcher.
 - `studio/src/draft.tsx`: shared draft lifecycle and toolbar; `Editor.tsx`,
   `ContentEditor.tsx`, `Composer.tsx`, `editor-fields.tsx`: visual inputs and
@@ -500,7 +567,7 @@ produce identical YAML bytes. No YAML dependency or schema change was added.
 | `POST /api/projects/{key}/produce/cancel` | `{}`; any engine; stops at the next checkpoint (409 `no_active_run`, `not_cancellable` while the release is swapped in) |
 | `GET /api/projects/{key}/produce/file?name=` | One file the verified release lists, as an attachment (404 otherwise) |
 | `GET /api/projects/{key}/produce/package.zip` | The verified `publishing/` package as a stored ZIP |
-| `GET /api/project-types` | Creatable book types with their starter templates, and the print profiles (paper, trim) |
+| `GET /api/project-types` | Creatable book types with their starter templates, and the print profiles (trim, paper, bleed, their own margins, KDP's smallest margins and page limits) |
 | `POST /api/projects` | `{kind, key, title, language, subtitle?, author?, subject?, collection?, profile?, template?}`; 201 with the new project's detail and `recovered`; 422 `project_exists`, `invalid_key`, `reserved`, `unsupported_type`, `unknown_template` or a schema issue, writing nothing |
 | `GET /api/projects/{key}` | Normalized source, validation, identity, engine version, derived `engine` {kind, label}, byte revision |
 | `GET /api/projects/{key}/coloring` | Coloring books: saved revision and artwork library report (see [coloring books](coloring.md), which also lists the artwork import, removal, thumbnail and line-art preparation endpoints, and the coloring Print proof) |
@@ -508,9 +575,14 @@ produce identical YAML bytes. No YAML dependency or schema change was added.
 | `POST /api/projects/{key}/draft/validate` | `{source}`; normalized valid project and semantic identity |
 | `POST /api/projects/{key}/draft/preview` | `{source}`; core batch, verification and authoritative solution cells |
 | `POST /api/projects/{key}/draft/plan` | `{source}`; verified publication plan, verification and generation summary |
+| `POST /api/projects/{key}/draft/redraw` | `{source, puzzle, variant}`; that puzzle as the draft draws it and as the variant would, each with verification, solution cells and findings; writes nothing |
+| `POST /api/projects/{key}/draft/redraw-others` | `{source}`; the draft with the next variant for every puzzle not marked reviewed, and which were redrawn or kept; writes nothing |
 | `POST /api/projects/{key}/draft/save` | `{source, revision}`; reloaded authoritative state and new revision |
-| `GET /api/projects/{key}/interior` | Saved interior state (`missing`, `current`, `stale`, `invalid`), preflight report, preview pages and overlay geometry |
+| `GET /api/projects/{key}/interior` | Saved interior state (`missing`, `current`, `stale`, `invalid`), preflight report, quality report with its own state, preview pages and overlay geometry |
 | `POST /api/projects/{key}/interior/build` | `{revision}`; builds saved source, writes interior and `preflight.json`, returns state or `{build: {success: false, stage, diagnostics}}` |
+| `POST /api/projects/{key}/interior/quality` | `{pdf}`; reads that built `interior.pdf` again, saves its quality report and returns the interior's status (409 `preview_stale` for another file) |
+| `GET /api/projects/{key}/interior/quality/page` | `quality-report.md` as an attachment (404 `report_missing`) |
+| `GET /api/projects/{key}/builds` | The recorded builds, newest first: time, kind, outcome, pages, quality counts, `changes` since the build before, `since` (up to the saved book), whether its file is the one in use; files on disk without a record (`unrecorded`) |
 | `GET /api/projects/{key}/interior/pages/{n}` | `?size=thumb\|page\|detail&pdf=<sha256>`; PNG raster of page `n` of that exact PDF |
 | `GET /api/projects/{key}/interior/pdf` | `?pdf=<sha256>`; the built `interior.pdf` as an attachment while it is that exact file (409 `preview_stale`); Studio links it for coloring books |
 | `GET /api/projects/{key}/cover` | Saved cover state (`no_config`, `missing`, `current`, `stale`, `invalid`), cover preflight report, layout geometry |
@@ -595,8 +667,11 @@ px) are in [images/authoring](images/authoring/) from `e2e/authoring.spec.ts`.
 
 Actual captures from disposable projects:
 [editor](images/studio/editor.png), [word editing](images/studio/word-editing.png),
+[choosing words](images/studio/word-picker.png),
+[themes and levels](images/studio/themes-and-levels.png), [another grid](images/studio/redraw.png),
 [draft solution](images/studio/draft-preview.png), [quality](images/studio/editor-quality.png),
 [validation](images/studio/editor-validation.png), [conflict](images/studio/editor-conflict.png),
+[build history](images/studio/build-history.png),
 and [1440](images/studio/editor-1440.png), [1024](images/studio/editor-1024.png),
 [768](images/studio/editor-768.png), [390](images/studio/editor-390.png) widths.
 Composer: [overview](images/studio/composer.png), [front matter](images/studio/composer-front-matter.png),

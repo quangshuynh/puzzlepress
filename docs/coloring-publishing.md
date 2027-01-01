@@ -14,8 +14,8 @@ Reference: [coloring.md](coloring.md) (artwork, preparation, interior, preflight
 
 In Studio, **New book** (Library or the top bar) asks for the type, then the title,
 optional subtitle, author or pen name, language, folder name (empty: named after
-the title), subject, collection, paper (white, cream, or decide later; trim is
-8.5 x 11 in) and a starting point (Simple, or with instructions and a Notes page).
+the title), subject, collection, [page size](print-interior.md#page-sizes) and paper
+(or decide later) and a starting point (Simple, or with instructions and a Notes page).
 Python creates the folder; a name that exists, contains path characters or is
 reserved is refused beside its field with your answers kept. From the CLI:
 
@@ -47,9 +47,9 @@ write inside it.
 
 **Settings** holds the book details (title, subtitle, author, imprint, language,
 your own description), the catalog (subject, collection; Library only, not a KDP
-series) and the paper. The paper is part of the build identity: changing it makes
-the interior and cover out of date, and builds then use it (a different `--profile`
-is refused as `profile_conflict`).
+series) and the page size, paper and margins. These are part of the build identity:
+changing them makes the interior and cover out of date, and builds then use them (a
+different `--profile` is refused as `profile_conflict`).
 
 ## 2. Artwork import
 
@@ -91,7 +91,8 @@ resampled), duplicate it or insert a divider after it. Drag a row or use **Up** 
 **Down**; **Add drawing at the end**, **Repeat** (use a drawing
 again on purpose, flagged), **Remove** (the file stays in the library), **Add
 section divider** (title and optional description). The front matter (title page,
-copyright notice you write yourself, instructions), back matter, blank backs,
+copyright notice you write yourself, a contents page that lists the sections,
+instructions), back matter, blank backs,
 border, recto start and page numbering are on the same page. **Undo** and **Redo** (Ctrl+Z, Ctrl+Shift+Z) step
 through your unsaved edits; **Save changes** writes `book.yaml` atomically and refuses if the
 saved file changed meanwhile.
@@ -345,14 +346,14 @@ interior preflight (up to about 3 minutes at 300 drawings).
 
 **Unsupported sizes.** More than 300 drawings or 300 page entries is refused by the
 schema (unchanged; not raised without measuring). With blank backs and two front-matter pages, more than 274
-drawings exceeds KDP's page maximum on 8.5 x 11 (and 8.5 x 8.5); 6 x 9 and 8 x 10
-allow up to 776 pages, but the 300 cap applies.
+drawings exceeds KDP's page maximum on 8.5 x 11 (and 8.5 x 8.5); the other
+[page sizes](print-interior.md#page-sizes) allow more, but the 300 cap applies.
 
 ## Known limitations
 
-- One trim (8.5 x 11 in, white or cream paper), no bleed: art prints inside the
-  margins. No auto-crop or captions; placement only shrinks and moves a drawing
-  inside its art box.
+- Art prints inside the margins unless the book uses a full-bleed profile. No
+  auto-crop or captions; placement only shrinks and moves a drawing inside its art
+  box.
 - The production lock relies on the operating system's file lock; on a network
   share that does not pass locks between computers, two computers could still
   write one output. A lock written by another computer is therefore never reclaimed

@@ -37,7 +37,9 @@ every previous puzzle and new puzzles pairwise.
 The report (`duplicate-report.json`/`.md` with `--output`) lists puzzles examined,
 exact and near duplicates, unverified puzzles and recommended replacements (how
 many shared words to swap, with unused words from the same bank). It is `clean`
-only when nothing matched and every source's coverage is complete. Exit 0 only
+only when nothing matched and every source's coverage is complete. It also names, book by
+book, the words an earlier book already asked for. A series may use a word again, so this
+never changes the verdict; `book produce` puts the count under manual review. Exit 0 only
 when clean. These measures flag candidates for review; they are not an
 originality guarantee.
 
@@ -55,8 +57,8 @@ photos:
 ```
 
 Each file is read, never modified: present, JPEG/PNG within the import limits,
-upright pixels, aspect ratio, and the DPI it delivers at cover-fit on the 8.5 x
-11 in front panel with bleed (cover) or the interior live area. Below 300 DPI
+upright pixels, aspect ratio, and the DPI it delivers when it fills the book's own
+front panel with bleed (cover) or its page inside the margins (interior). Below 300 DPI
 warns; below 150 is an error. `--import` copies usable files into `cover-assets/`
 (content-addressed, never overwriting). Crop with the cover `crop` or photo
 elements, and add a [watermark](cover.md#watermark). Nothing is uploaded.
@@ -70,9 +72,13 @@ puzzlepress book produce PROJECT --output DIR [--previous SOURCE ...]
 
 Writes to DIR: `interior.pdf` (puzzles and solutions), `interior.json`,
 `preflight.json`, `cover.pdf`/`cover.json`/`cover-preflight.json` (when a cover is
-configured), `duplicate-report.json`/`.md`, `photo-check.json` (with `--photos`),
-`publishing-validation.json`/`.md` and `production.json` (inputs, toolchain and
-every file's SHA-256). DIR must not overlap the project, any `--previous` source or
+configured), `quality-report.json`/`.md` ([what a second PDF reader found](quality-report.md)),
+`answer-key.md` (row, column and direction of every word, puzzle by puzzle, also for a book
+that prints no solutions), `duplicate-report.json`/`.md`, `photo-check.json` (with `--photos`),
+`publishing-validation.json`/`.md` and `production.json` (inputs, toolchain, what the
+release was made from and every file's SHA-256). `source` holds a digest of the interior
+design, the cover and the publishing details, which the build identity leaves out, so a
+later edit to any of them can be named. DIR must not overlap the project, any `--previous` source or
 the photo archive (the manifest's `base_directory`, else the manifest's folder), and is reused only for the same book.
 
 `publishing-validation` separates blocking failures (failed or unevaluated error
@@ -81,13 +87,17 @@ answer-key mismatch), warnings, and manual review (content, Print Previewer,
 proof, cover appearance, rights and metadata). It names under `verified` only
 what passed. The answer key is read back from the built PDF: every puzzle needs
 one solution grid with the same letters whose marked letters spell every listed
-word and nothing else. Exit 0 only with no blocking failure. Nothing contacts
+word and nothing else. The words come from the source, so they may be printed in any
+capitals. A book with `solutions.placement: omit` has no such check, and manual review says
+that its readers need the answers another way. Exit 0 only with no blocking failure. Nothing contacts
 Amazon.
 
 Determinism: no times are recorded and PDFs are rendered in ReportLab invariant
 mode, so the same source, seed and toolchain (engine, ReportLab, Pillow, fonts)
 give byte-identical files. A different toolchain version can change PDF bytes;
-`production.json` records it.
+`production.json` records it. Word-search pages are also compressed, so another zlib
+library can write the same pages as different bytes: Python 3.14 on Windows uses zlib-ng,
+Python 3.13 the classic zlib. Compare digests between machines with the same Python version.
 
 ### Coloring books
 
@@ -107,16 +117,19 @@ and are refused for coloring books (`not_applicable_for_engine`).
 | `publishing-validation.json`/`.md` | Blocking, warnings, manual review, verified |
 | `production.json` | Version 2: `engine`, `environment` (Python, Pillow, zlib), status (`ready_for_manual_kdp_submission` or `blocked`), package path, the guarantee statement and every file's SHA-256, including `publishing/` |
 
-The run is all-or-nothing. Everything is written to a staging directory beside
-DIR, every file is read back against the manifest, and only then is the staged
-directory swapped into place; the previous output stays until then. A failed or
+The run is all-or-nothing. Everything is written to a staging directory (beside DIR for a
+coloring book, inside it for a word search), every file is read back against the manifest,
+and only then is the new release moved into place; the previous output stays until then. A
+word-search run replaces the files it makes, removes those an earlier release listed and
+this one does not make, and leaves every other file in DIR alone. If a file is open in
+another program nothing is replaced, and the message names it. A failed or
 interrupted run removes its staging directory and leaves DIR as it was. A lock
 file `.<DIR name>.produce.lock` beside DIR refuses a second run for the same output
 (`production_in_progress`); the OS releases it when a run dies, and an abandoned
 record from this host is reclaimed. Studio runs the same production as a job in a
 worker process ([production jobs](production-jobs.md)). A completed run with
-blocking findings is written in full but reported as `blocked`, and no package is
-written. Manual review always lists the artwork, Print Previewer, printed-proof,
+blocking findings, an error in the page check among them, is written in full but reported
+as `blocked`, and no package is written. Manual review always lists the artwork, Print Previewer, printed-proof,
 cover and rights items: automated checks cannot guarantee KDP acceptance or judge
 a drawing. When the previous run recorded another Python, Pillow or zlib, a warning
 says the files differ for that reason (coloring PDF bytes depend on deflate).

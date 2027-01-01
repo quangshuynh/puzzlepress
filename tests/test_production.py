@@ -1,20 +1,31 @@
 """Artifact assessment, dependency-aware rebuilds and the publishing overview."""
 
+import json
 import shutil
 
 import pytest
 
 from puzzlepress import load_project
 from puzzlepress.cover.build import build_cover, write_cover
+from puzzlepress.cover_template import apply_template
+from puzzlepress.cover_template_store import find_template
+from puzzlepress.editorial import (
+    ReviewDocument,
+    ReviewStatus,
+    evaluate_reviews,
+    record_review,
+    review_identity,
+)
 from puzzlepress.interior.spec import PAPERBACK_LETTER
 from puzzlepress.production.artifacts import assess
-from puzzlepress.production.guidance import overview
+from puzzlepress.production.guidance import _review, overview
 from puzzlepress.production.rebuild import SourceChanged, rebuild
 from puzzlepress.publishing import evaluate_readiness
 from puzzlepress.validation import validate_project
 from puzzlepress.yaml_io import dump_project
 from tests.cover_helpers import cover_project
 from tests.helpers import ROOT
+from tests.qa_helpers import changed, small_book
 
 
 def _save(source, data):
@@ -199,6 +210,38 @@ def _publishing_demo(tmp_path):
     return source, output
 
 
+def _unbuilt(tmp_path, data):
+    """The overview's items for a book whose files were never built."""
+    source = tmp_path / "book"
+    source.mkdir()
+    project = _save(source, data)
+    return {i["code"]: i for i in overview(project, source, tmp_path / "out")["items"]}
+
+
+def test_a_photograph_nobody_measured_is_not_called_too_small(tmp_path):
+    source, output = cover_project(tmp_path, build_interior=False)
+    items = overview(load_project(source).project, source, output)["items"]
+    item = next(i for i in items if i["code"] == "photo_quality")
+    assert item["status"] == "blocking" and item["blocks_export"]
+    assert item["detail"] == "Not measured yet: the cover is not built."
+    assert item["action"] == "Build the cover in Cover."
+
+
+def test_a_cover_without_photographs_has_no_photo_quality_to_judge(tmp_path):
+    book = small_book()
+    cover = apply_template(find_template(None, "classic-puzzle-collection"), book, 6.0).cover
+    item = _unbuilt(tmp_path, {**book.to_dict(), "cover": cover.to_dict()})["photo_quality"]
+    assert item["status"] == "not_applicable" and not item["blocks_export"]
+    assert item["detail"] == "The cover prints no photograph."
+
+
+def test_confirmations_wait_for_the_publishing_details(tmp_path):
+    # "0 of 0 confirmed" told an author who had entered nothing that nothing was left.
+    item = _unbuilt(tmp_path, small_book().to_dict())["rights"]
+    assert item["detail"] == "Nothing to confirm yet: the publishing details are not entered."
+    assert item["action"] == "Enter the publishing details in Publishing first."
+
+
 def test_overview_keeps_engine_checks_human_decisions_and_external_steps_apart(tmp_path):
     source, output = _publishing_demo(tmp_path)
     data = overview(load_project(source).project, source, output)
@@ -223,6 +266,30 @@ def test_overview_keeps_engine_checks_human_decisions_and_external_steps_apart(t
     assert len(data["proofing"]) == 10
 
 
+def test_overview_shows_what_the_page_check_found(tmp_path):
+    source, output = _publishing_demo(tmp_path)
+
+    def pages():
+        data = overview(load_project(source).project, source, output)
+        return next(i for i in data["items"] if i["code"] == "page_quality")
+
+    found = pages()
+    assert found["status"] == "needs_attention"  # Among them the demo's placeholder notice.
+    assert found["detail"] == "No errors; 4 warnings to look at."
+    report = output / "quality-report.json"
+    saved = json.loads(report.read_bytes())
+    report.write_text(json.dumps(saved | {"errors": 1, "verdict": "failed"}), encoding="utf-8")
+    assert (pages()["status"], pages()["blocks_export"]) == ("blocking", True)
+    report.write_text(json.dumps(saved | {"warnings": 0, "verdict": "passed"}), encoding="utf-8")
+    assert (pages()["status"], pages()["detail"]) == ("completed", "No problems found.")
+    saved["pdf"]["sha256"] = "0" * 64
+    report.write_text(json.dumps(saved), encoding="utf-8")
+    assert pages()["detail"] == "The saved report describes an earlier file."
+    report.unlink()
+    assert pages()["status"] == "needs_attention"
+    assert pages()["detail"] == "This interior has not been checked yet."
+
+
 def test_overview_never_selects_answers(tmp_path):
     source, output = _publishing_demo(tmp_path)
     before = (source / "book.yaml").read_bytes()
@@ -241,6 +308,18 @@ def test_review_policy_is_an_internal_gate(tmp_path):
     assert items["human_review"]["blocks_export"] is False
     assert "not a KDP requirement" not in items["human_review"]["why"]
     assert "KDP does not require them" in items["human_review"]["why"]
+
+
+def test_a_review_of_a_removed_puzzle_is_mentioned():
+    project = small_book()
+    first = project.word_search.puzzles[0].id
+    document = record_review(
+        project, ReviewDocument(), first, ReviewStatus.REVIEWED, review_identity(project, first)
+    )
+    assert "no longer" not in _review(evaluate_reviews(project, document)).detail
+    shorter = changed(project, lambda d: d["word_search"]["puzzles"].pop(0))
+    detail = _review(evaluate_reviews(shorter, document)).detail
+    assert detail.endswith("1 review is kept for a puzzle that is no longer in the book.")
 
 
 def test_stale_preflight_says_out_of_date_not_broken(tmp_path):

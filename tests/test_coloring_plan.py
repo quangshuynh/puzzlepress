@@ -123,6 +123,13 @@ def test_invalid_coloring_compositions_are_reported(tmp_path, change, expected):
     assert expected in codes(data)
 
 
+def test_front_pages_with_a_mistake_are_not_called_missing_as_well(tmp_path):
+    data = coloring_data(tmp_path)
+    data["composition"]["page_numbers"] = {"scheme": "roman_front_matter"}
+    data["composition"]["front_matter"] = [{"kind": "bogus"}]
+    assert codes(data) == [("composition.front_matter.0.kind", "kind")]
+
+
 def test_word_search_composition_rejects_coloring_settings():
     composed = load_project(Path("books/composition-demo")).project
     data = composed.to_dict()
@@ -297,6 +304,22 @@ def test_consecutive_dividers_each_start_recto(tmp_path):
     plan, content = plan_of(directory)
     assert [p.index for p in plan.pages if p.kind is PageKind.DIVIDER] == [1, 3]
     assert verified(plan, directory, content) == []
+
+
+def test_title_and_copyright_pages_can_count_without_printing_a_number(tmp_path):
+    directory = composed_coloring_book(
+        tmp_path / "book",
+        1,
+        front=3,
+        numbers={"show_front_matter": True, "show_title_pages": False},
+    )
+    plan, content = plan_of(directory)
+    assert verified(plan, directory, content) == []
+    assert [(p.kind.value, p.number.label, p.number.displayed) for p in plan.pages[:3]] == [
+        ("title_page", "1", False),
+        ("copyright_page", "2", False),
+        ("instructions", "3", True),
+    ]
 
 
 def test_page_numbers_follow_policy_and_count_every_page(tmp_path):
