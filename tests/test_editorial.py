@@ -135,6 +135,13 @@ def test_reviews_recorded_before_grids_were_covered_keep_their_meaning():
     assert state(seeded(99), document) == ("reviewed", ())
     assert state(edited(title="New title"), document) == ("stale", ("content",))
 
+    # What was judged then was drawn by the only rules and the only variant there were.
+    def newer_rules(data):
+        data["word_search"]["generation_version"] = 2
+
+    for other in (edited(variant=1), demo_variant(newer_rules)):
+        assert state(other, document) == ("stale", ("grid",))
+
 
 def test_a_new_screened_word_only_outdates_grids_that_change():
     def screened(*words):
@@ -151,15 +158,21 @@ def test_a_new_screened_word_only_outdates_grids_that_change():
     assert state(screened("cat", missing * 3), document) == ("reviewed", ())
 
 
-def test_a_puzzle_without_a_grid_can_still_be_judged_by_its_words():
+def test_a_puzzle_without_a_grid_can_be_sent_back_but_not_approved():
     def impossible(data):
         data["word_search"]["profiles"][0]["max_attempts"] = 1
         data["word_search"]["profiles"][1]["max_attempts"] = 1
 
     broken = demo_variant(impossible)
-    document = approved(broken)
+    with pytest.raises(ReviewError) as caught:
+        approved(broken)
+    assert caught.value.code == "no_grid"
+    puzzle = broken.word_search.puzzles[0].id
+    identity = review_identity(broken, puzzle)
+    document = record_review(
+        broken, ReviewDocument(), puzzle, ReviewStatus.NEEDS_CHANGES, identity=identity
+    )
     assert document.puzzles[0].grid is None
-    assert state(broken, document) == ("reviewed", ())
     assert state(broken, approved(demo_variant())) == ("stale", ("grid",))
 
 

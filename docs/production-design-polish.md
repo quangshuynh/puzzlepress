@@ -311,7 +311,9 @@ puzzles:
   directions), and the ordered words (ID and display text). It excludes seeds,
   publication order and other puzzles.
 - **Grid.** `grid` is the SHA-256 of the letters that were judged, one row per
-  line. Records without it, from before it was stored, cover the content only.
+  line. Records without it, from before it was stored, cover
+  the first variant drawn by generation 1, the only grid there was then. A puzzle that has
+  no grid can be sent back, not approved.
 - **States.** A puzzle is `not_reviewed`, `reviewed`, `needs_changes` or
   `stale`. A review goes stale when the content changes, or when a new seed,
   variant or generation version draws another grid; `changed` says which.

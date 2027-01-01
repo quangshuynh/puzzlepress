@@ -34,12 +34,19 @@ from pathlib import Path
 import yaml
 
 from .batch import derive_puzzle_seed
+from .content import PuzzleDefinition
 from .content_validation import _Reader
 from .errors import ProjectError, ValidationIssue
 from .identity import IDENTITY_VERSION
 from .models import Project
 from .sidecar import LoadedSidecar, read_sidecar, write_sidecar
-from .wordsearch import GenerationConfig, TargetEntry, WordSearchError, generate_word_search
+from .wordsearch import (
+    GENERATION_VERSION,
+    GenerationConfig,
+    TargetEntry,
+    WordSearchError,
+    generate_word_search,
+)
 
 REVIEW_FILE = "reviews.yaml"
 REVIEW_VERSION = 1
@@ -332,6 +339,13 @@ def record_review(
             "content_changed",
             "This puzzle changed since you opened it. Reload and review the saved content.",
         )
+    grid = None if status is ReviewStatus.NOT_REVIEWED else puzzle_grid(project, puzzle_id)
+    if status is ReviewStatus.REVIEWED and grid is None:
+        raise ReviewError(
+            "no_grid",
+            "This puzzle has no grid yet, so there is nothing to approve. Redraw it, or change "
+            "its words or level.",
+        )
     review = PuzzleReview(
         puzzle_id,
         status,
@@ -339,7 +353,7 @@ def record_review(
         note,
         reviewer,
         reviewed_on,
-        None if status is ReviewStatus.NOT_REVIEWED else puzzle_grid(project, puzzle_id),
+        grid,
     )
     _require(ReviewDocument(document.version, document.policy, (review,)).to_dict())
     order = [p.id for p in project.word_search.puzzles] if project.word_search else []
@@ -410,6 +424,18 @@ class ReviewReport:
         }
 
 
+def _redrawn(project: Project, definition: PuzzleDefinition, recorded: PuzzleReview) -> bool:
+    """Whether the puzzle has another grid than the one that was judged."""
+    if recorded.grid is not None:
+        return recorded.grid != puzzle_grid(project, definition.id)
+    # Recorded before grids were covered, or without one. There was only the first variant
+    # of the first generation then, so anything else is another grid.
+    content = project.word_search
+    return definition.variant != 0 or (
+        content is not None and content.generation_version != GENERATION_VERSION
+    )
+
+
 def evaluate_reviews(project: Project, document: ReviewDocument) -> ReviewReport:
     """Each puzzle's review state against its content and grid as they are now."""
     states: list[PuzzleReviewState] = []
@@ -425,7 +451,7 @@ def evaluate_reviews(project: Project, document: ReviewDocument) -> ReviewReport
         else:
             if recorded.content != identity:
                 changed.append("content")
-            if recorded.grid is not None and recorded.grid != puzzle_grid(project, definition.id):
+            if _redrawn(project, definition, recorded):
                 changed.append("grid")
             state = "stale" if changed else recorded.status.value
         states.append(
