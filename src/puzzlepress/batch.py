@@ -23,6 +23,7 @@ from .quality import (
 from .validation import validate_project
 from .wordsearch import (
     GenerationStats,
+    Target,
     WordSearch,
     WordSearchError,
     generate_word_search,
@@ -273,13 +274,13 @@ def generate_puzzle(
         ("accidental_target", quality.accidental_targets, FOUND_TWICE),
         ("prohibited_word", quality.prohibited, KEPT_OUT),
     ):
-        if scan.occurrences:
+        if words := tuple(sorted({o.word for o in scan.occurrences})):
             findings.append(
                 QualityFinding(
                     code,
-                    message,
+                    _inside(code, words, puzzle.targets) or message,
                     (definition.id,),
-                    tuple(sorted({o.word for o in scan.occurrences})),
+                    words,
                 )
             )
         if scan.truncated:
@@ -292,6 +293,38 @@ def generate_puzzle(
                 )
             )
     return result(puzzle, quality), tuple(findings)
+
+
+def _inside(code: str, words: tuple[str, ...], targets: tuple[Target, ...]) -> str | None:
+    """What to do when the word list itself is the cause: another grid would not help."""
+    said: list[str] = []
+    for word in words:
+        itself = next((t.display for t in targets if t.search == word), None)
+        holders = [
+            (t.display, "" if word in t.search else " read backwards")
+            for t in targets
+            if t.search != word and (word in t.search or word[::-1] in t.search)
+        ]
+        if code == "prohibited_word" and itself is not None:
+            said.append(
+                f"{itself} is a word this book keeps out, and it is in this puzzle's word list. "
+                f"Replace {itself}; another grid would spell it too."
+            )
+        elif not holders:
+            return None
+        elif code == "prohibited_word":
+            holder, how = holders[0]
+            said.append(
+                f"{word} is a word this book keeps out, and it is part of {holder}{how}. Replace "
+                f"{holder}; another grid would spell it too."
+            )
+        else:
+            holder, how = holders[0]
+            said.append(
+                f"{itself or word} is part of {holder}{how}, so every grid of this puzzle holds "
+                "it twice. Replace one of them."
+            )
+    return " ".join(said)
 
 
 def generate_batch(project: Project) -> BatchReport:

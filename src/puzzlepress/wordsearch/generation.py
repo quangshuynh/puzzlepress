@@ -120,8 +120,8 @@ def _exhausted(attempts: int, restarts: int) -> WordSearchError:
                 "generation",
                 "search_exhausted",
                 "Could not place every target within the search limits. Try a different seed "
-                "(in a book, another variant of the puzzle), a larger grid, more directions, or "
-                "higher limits.",
+                "(in a book, another variant of the puzzle), fewer or shorter words, a larger "
+                "grid, more directions, a shorter list of words to keep out, or higher limits.",
             ),
         ),
         GenerationStats(attempts, restarts),

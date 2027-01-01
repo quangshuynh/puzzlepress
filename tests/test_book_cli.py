@@ -229,7 +229,7 @@ def test_build_with_failed_generation_reports_incomplete_plan(tmp_path):
     assert result.returncode == 1
     payload = json.loads(result.stdout)
     assert payload["stage"] == "integrity"
-    assert {d["code"] for d in payload["diagnostics"]} == {"incomplete_plan", "missing_puzzle"}
+    assert [d["code"] for d in payload["diagnostics"]] == ["incomplete_plan"]
     assert not (tmp_path / "build").exists()
 
 

@@ -242,3 +242,24 @@ def test_two_entries_that_spell_the_same_word_are_named(garden):
     )
     assert (path, code) == ("word_search.banks.0.entries.1.display", "duplicate_search")
     assert message == f"{first.display.upper()} is already in this list."
+
+
+def test_problems_name_the_word_and_what_to_do(garden):
+    data = garden.to_dict()
+    content = data["word_search"]
+    profile, puzzle = content["profiles"][0], content["puzzles"][0]
+    bank = next(b for b in content["banks"] if b["id"] == puzzle["bank"])
+    bank["entries"] = [{"id": "long", "display": "Chrysanthemum"}]
+    puzzle.update(target_ids=["long"], difficulty=profile["id"])
+    profile.update(width=10, height=10)
+    (issue,) = (i for i in validate_project(data).issues if i.code == "cannot_fit")
+    assert issue.message == (
+        "Chrysanthemum has 13 letters, too long for a 10 x 10 grid in the directions this level "
+        "allows. Use a larger grid or a shorter word."
+    )
+    puzzle["target_ids"] = ["long", "long"]
+    repeated = [i for i in validate_project(data).issues if ".target_ids" in i.path]
+    assert [i.code for i in repeated].count("duplicate_id") == 1
+    profile["directions"] = ["sideways"]
+    (issue,) = (i for i in validate_project(data).issues if i.code == "direction")
+    assert "up-right" in issue.message and "left" in issue.message

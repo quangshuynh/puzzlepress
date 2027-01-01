@@ -152,7 +152,11 @@ def normalize_seed(seed: int | str) -> int:
 def validate_fit(targets: tuple[Target, ...], config: GenerationConfig) -> None:
     issues = tuple(
         ValidationIssue(
-            f"targets.{i}", "cannot_fit", f"{target.id}: target cannot fit any enabled direction."
+            f"targets.{i}",
+            "cannot_fit",
+            f"{target.display} has {len(target.search)} letters, too long for a "
+            f"{config.size.width} x {config.size.height} grid in the directions this level "
+            "allows. Use a larger grid or a shorter word.",
         )
         for i, target in enumerate(targets)
         if not any(

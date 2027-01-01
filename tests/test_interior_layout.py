@@ -335,7 +335,8 @@ def test_incomplete_plan_and_foreign_report_are_rejected(demo):
 
     report, failed = built(demo_variant(tiny))
     error = failure(failed, report)
-    assert {i.code for i in error.issues} == {"incomplete_plan", "missing_puzzle"}
+    assert [i.code for i in error.issues] == ["incomplete_plan"]
+    assert "a larger grid" in error.issues[0].message  # Why it failed, and what to do.
     other_report, _ = built(demo_variant(puzzles=4))
     assert "identity_mismatch" in [i.code for i in failure(plan, other_report).issues]
 

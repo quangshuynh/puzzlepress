@@ -184,7 +184,8 @@ def validate_word_search_content(
                 if target_id and target_id not in entries:
                     message = f"The word bank {bank.id} has no word with the ID {target_id}."
                     reader.issue(f"{path}.target_ids.{j}", "reference", message)
-            if profile is not None and target_ids and all(t in entries for t in target_ids):
+            known = bool(target_ids) and all(t in entries for t in target_ids)
+            if profile is not None and known and len(set(target_ids)) == len(target_ids):
                 try:
                     targets = normalize_targets(tuple(entries[t] for t in target_ids))
                     validate_fit(targets, profile.config)
@@ -259,7 +260,8 @@ def _profiles(
             reader.sequence(data.get("directions"), f"{path}.directions", 8, noun="directions")
         ):
             if not isinstance(name, str) or name not in names:
-                reader.issue(f"{path}.directions.{j}", "direction", "Unknown direction name.")
+                message = f"Use one of: {', '.join(names)}."
+                reader.issue(f"{path}.directions.{j}", "direction", message)
             else:
                 directions.append(names[name])
         config = GenerationConfig(

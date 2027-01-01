@@ -161,6 +161,7 @@ def verify_puzzle_bindings(
     Puzzle IDs alone are never trusted. Nothing is regenerated.
     """
     issues: list[LayoutIssue] = []
+    explained = {d.path for d in plan.diagnostics}  # Said once, not for every page it is on.
     if not plan.complete:
         issues.extend(
             LayoutIssue("incomplete_plan", d.message, region=d.path) for d in plan.diagnostics
@@ -202,7 +203,8 @@ def verify_puzzle_bindings(
 
             result = results.get(ref.id)
             if result is None or result.puzzle is None or result.errors:
-                fail("missing_puzzle", "No generated puzzle for entry.")
+                if f"word_search.puzzles.{ref.ordinal - 1}" not in explained:
+                    fail("missing_puzzle", f"Puzzle {ref.id} was not generated for this page.")
                 continue
             actual = puzzle_digest(result.puzzle)
             if ref.digest != actual:

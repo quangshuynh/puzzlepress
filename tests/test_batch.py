@@ -358,7 +358,11 @@ def test_each_finding_says_what_to_do_about_it(garden):
         "This word is in 2 puzzles; the book allows 1. Replace it in some of them, or raise "
         "max_word_reuse."
     )
-    assert found["prohibited_word"].startswith("The grid spells a word this book keeps out.")
+    listed = content["banks"][0]["entries"][0]["display"]
+    assert found["prohibited_word"] == (
+        f"{listed} is a word this book keeps out, and it is in this puzzle's word list. Replace "
+        f"{listed}; another grid would spell it too."
+    )
     assert "Draw another grid for one of them" in found["similar_grids"]
 
 
@@ -373,3 +377,23 @@ def test_puzzles_that_share_most_words_say_how_many(garden):
         f.code: f.message for f in generate_batch(validate_project(data).require_project()).findings
     }
     assert found["similar_targets"].startswith(f"These puzzles share {shared} of their ")
+
+
+def test_advice_for_a_word_inside_a_listed_word_is_to_replace_that_word(garden):
+    data = garden.to_dict()
+    content = data["word_search"]
+    puzzle = content["puzzles"][0]
+    bank = next(b for b in content["banks"] if b["id"] == puzzle["bank"])
+    bank["entries"] = [{"id": f"w{i}", "display": w} for i, w in enumerate(("Sunset", "Sun"))]
+    puzzle["target_ids"] = ["w0", "w1"]
+    content["puzzles"] = [puzzle]
+    content["quality"]["prohibited_words"] = ["set", "tes"]
+    found = {f.code: f.message for f in generate_batch(normalized(data)).findings}
+    assert found["accidental_target"] == (
+        "Sun is part of Sunset, so every grid of this puzzle holds it twice. Replace one of them."
+    )
+    assert found["prohibited_word"] == (
+        "SET is a word this book keeps out, and it is part of Sunset. Replace Sunset; another "
+        "grid would spell it too. TES is a word this book keeps out, and it is part of Sunset "
+        "read backwards. Replace Sunset; another grid would spell it too."
+    )

@@ -111,7 +111,9 @@ the puzzle inputs. Batch order remains meaningful to reports and project identit
 Generation is sequential and bounded by 100 definitions and a batch work budget:
 the sum of every puzzle's profile `max_attempts` may not exceed 20,000,000
 candidate checks (`content.MAX_BATCH_ATTEMPTS`, the worst case before the cap rose
-from 20; about two minutes at the slowest measured rate). Over-budget projects fail
+from 20; about two minutes at the slowest rate measured for generation 1. Generation 2 also
+keeps listed and screened words out of the filler, so a book contrived to fail every
+restart can take far longer; it still ends at the same limit). Over-budget projects fail
 validation with `work_budget` before anything runs. Every generated puzzle
 is independently verified. Expected placement exhaustion produces a per-puzzle
 error with attempt/restart counts, while later definitions continue. Invalid

@@ -539,7 +539,12 @@ def plan_publication(project: Project, report: BatchReport) -> PublicationPlan:
                 ValidationIssue(
                     f"word_search.puzzles.{ordinal - 1}",
                     "generation_failed",
-                    f"Puzzle {definition.id} did not generate; its pages have no content.",
+                    " ".join(
+                        (
+                            f"Puzzle {definition.id} did not generate; its pages have no content.",
+                            *(error.message for error in result.errors),
+                        )
+                    ),
                 )
             )
         ref = PuzzleRef(
