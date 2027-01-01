@@ -20,7 +20,7 @@ import hashlib
 import json
 import shutil
 import tempfile
-from collections.abc import Collection, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -72,6 +72,18 @@ def listing(directory: Path) -> list[str]:
 
 STAGING = ".producing-"  # Folders inside an output that a run is still filling.
 REPLACED = ".replaced"  # Inside it: the earlier release's files while they are exchanged.
+# Every file a word-search run can write directly in its output. A manifest may name others:
+# earlier versions listed whatever they found there, so a name alone proves nothing.
+MADE = frozenset(
+    {MANIFEST_NAME, "photo-check.json"}
+    | {f"{stem}.{kind}" for stem in ("interior", "cover") for kind in ("pdf", "json")}
+    | {"preflight.json", "cover-preflight.json"}
+    | {
+        f"{stem}.{kind}"
+        for stem in ("answer-key", "duplicate-report", "publishing-validation", "quality-report")
+        for kind in ("json", "md")
+    }
+)
 
 
 @contextmanager
@@ -79,6 +91,7 @@ def staging(output: Path, book_id: str) -> Iterator[Path]:
     """An empty folder inside `output` for a run to fill, removed when the run ends.
 
     Inside it, the files only have to be renamed to reach their place."""
+    fresh = not output.exists()
     output.mkdir(exist_ok=True)
     check_owned(output, book_id)
     _check_files(output, book_id)
@@ -86,7 +99,11 @@ def staging(output: Path, book_id: str) -> Iterator[Path]:
     try:
         yield folder
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        # What an exchange could not put back is the only copy of it there is.
+        if not any((folder / REPLACED).glob("*")):
+            shutil.rmtree(folder, ignore_errors=True)
+        if fresh and not any(output.iterdir()):
+            output.rmdir()
 
 
 def _check_files(output: Path, book_id: str) -> None:
@@ -110,22 +127,12 @@ def _check_files(output: Path, book_id: str) -> None:
 
 
 def _listed_names(output: Path) -> set[str]:
-    """The files directly in `output` that its manifest says an earlier run wrote."""
+    """The files directly in `output` that an earlier run wrote, by its manifest."""
     try:
         _, files = manifest_files(output)
     except ProjectError:
         return set()
-    return {name for name, _, _ in files if name == Path(name).name}
-
-
-def kept_beside(output: Path, made: Collection[str]) -> dict[str, Path]:
-    """Files already in `output` that stay there: no run listed them and none is replaced."""
-    gone = {*_listed_names(output), *made, MANIFEST_NAME}
-    return {
-        path.name: path
-        for path in output.iterdir()
-        if path.is_file() and not path.name.startswith(".") and path.name not in gone
-    }
+    return {name for name, _, _ in files} & MADE
 
 
 def move_in(staged: Path, output: Path) -> None:
@@ -146,13 +153,29 @@ def move_in(staged: Path, output: Path) -> None:
             replace_when_free(source, target)
             moved.append((source, target))
     except OSError as error:
-        for before, after in reversed(moved):
-            replace_when_free(after, before)
+        stuck = [before for before, after in reversed(moved) if not _put_back(after, before)]
+        if stuck:
+            names = ", ".join(path.name for path in stuck)
+            raise _fail(
+                "write_failed",
+                f"{source.name} could not be replaced, and then {names} could not be put back, "
+                f"because another program has a file open. Your earlier files are in {aside}: "
+                "close the program, move them back, then delete that folder and produce again.",
+            ) from error
         raise _fail(
             "write_failed",
             f"{source.name} could not be replaced, so nothing was replaced. Close it if it is open "
             f"in another program, then produce again. ({error.strerror or error})",
         ) from error
+    shutil.rmtree(aside, ignore_errors=True)
+
+
+def _put_back(moved: Path, place: Path) -> bool:
+    try:
+        replace_when_free(moved, place)
+    except OSError:
+        return False
+    return True
 
 
 def _present(path: Path) -> bool:

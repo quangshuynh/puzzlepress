@@ -12,8 +12,15 @@ from puzzlepress.cli import main
 from puzzlepress.cover_template import apply_template
 from puzzlepress.cover_template_store import find_template
 from puzzlepress.duplicates import compare_inventories
+from puzzlepress.errors import ProjectError
 from puzzlepress.inventory import Coverage, Inventory, InventoryPuzzle
-from puzzlepress.production.produce import ProductionError, classify, produce
+from puzzlepress.production import release as release_folder
+from puzzlepress.production.produce import (
+    ProductionError,
+    check_disjoint,
+    classify,
+    produce,
+)
 from puzzlepress.yaml_io import dump_project
 from tests.cover_helpers import cover_project
 from tests.helpers import demo_variant
@@ -268,11 +275,18 @@ def test_a_new_run_removes_what_only_the_earlier_release_held(books) -> None:
     output = root / "run retired"
     produce(source, output, [release], expected_puzzles=count)
     (output / "notes.txt").write_text("mine", encoding="utf-8")
-    result = produce(source, output)
+    # A manifest of an earlier version listed every file it found in the folder.
+    manifest = json.loads((output / "production.json").read_bytes())
+    manifest["files"].append({"name": "notes.txt", "sha256": "0" * 64, "bytes": 4})
+    (output / "production.json").write_text(json.dumps(manifest), encoding="utf-8")
+    for _ in range(2):
+        result = produce(source, output)
     left = set(_files(output))
     assert not {"duplicate-report.json", "duplicate-report.md"} & left
     assert "notes.txt" in left  # Not written by a run, so not removed by one.
-    assert {name for name, _, _ in result.files} == left - {"production.json"}
+    made = {name for name, _, _ in result.files}
+    assert made == left - {"production.json", "notes.txt"}
+    assert made < release_folder.MADE
 
 
 @pytest.mark.parametrize("name", ["interior", "cover"])
@@ -305,3 +319,50 @@ def test_a_failed_run_changes_nothing(books, monkeypatch) -> None:
         produce(_edited(source, root), output)
     assert _files(output) == before
     assert sorted(p.name for p in output.iterdir()) == sorted(before)
+
+
+def test_an_earlier_release_that_cannot_be_put_back_is_kept(tmp_path, monkeypatch) -> None:
+    """A second refusal, while the first is being undone, may not cost the author a file."""
+    output = tmp_path / "out"
+    output.mkdir()
+    for name in ("a.txt", "b.txt", "c.txt"):
+        (output / name).write_text(f"old {name}")
+    real, refused = release_folder.replace_when_free, []
+
+    def busy(source, target):
+        undoing = bool(refused)
+        if source.name == ("b.txt" if undoing else "c.txt"):
+            refused.append(source)
+            raise PermissionError(13, "in use")
+        real(source, target)
+
+    monkeypatch.setattr(release_folder, "replace_when_free", busy)
+    with (
+        pytest.raises(ProductionError, match=r"b\.txt could not be put back"),
+        release_folder.staging(output, "book") as staged,
+    ):
+        for name in ("a.txt", "b.txt", "c.txt"):
+            (staged / name).write_text(f"new {name}")
+        release_folder.move_in(staged, output)
+    assert (output / "a.txt").read_text() == "old a.txt"
+    assert (output / "c.txt").read_text() == "old c.txt"
+    (kept,) = output.glob(f"{release_folder.STAGING}*/{release_folder.REPLACED}/b.txt")
+    assert kept.read_text() == "old b.txt"
+
+
+def test_an_inventory_beside_the_book_does_not_forbid_every_output(tmp_path) -> None:
+    (tmp_path / "inventory.json").write_text("{}")
+    output = tmp_path / "build"
+    assert check_disjoint(output, [tmp_path / "inventory.json"]) == output.resolve()
+    with pytest.raises(ProductionError):
+        check_disjoint(tmp_path, [tmp_path / "inventory.json"])
+    (tmp_path / "interior.pdf").write_bytes(b"")
+    with pytest.raises(ProductionError):
+        check_disjoint(output, [tmp_path / "interior.pdf"])
+
+
+def test_a_refused_run_leaves_no_folder(books) -> None:
+    root, _, _, source, _ = books
+    with pytest.raises(ProjectError):
+        produce(source, root / "never", [root / "not-there.json"])
+    assert not (root / "never").exists()

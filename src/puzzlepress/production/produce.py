@@ -144,7 +144,10 @@ def check_disjoint(output: Path, protected: Sequence[Path]) -> Path:
     resolved = output.expanduser().resolve()
     for path in protected:
         guard = path.expanduser().resolve()
-        guard = guard if guard.is_dir() or not guard.exists() else guard.parent
+        # A saved inventory or manifest may lie anywhere, beside the book as well; of a
+        # book, a PDF or a photograph, the whole folder is kept out of reach.
+        if guard.is_file() and guard.suffix != ".json":
+            guard = guard.parent
         if resolved.is_relative_to(guard) or guard.is_relative_to(resolved):
             raise _fail(
                 "protected_overlap",
@@ -444,7 +447,7 @@ def produce(
     target = check_disjoint(Path(output), protected)
     target.parent.mkdir(parents=True, exist_ok=True)
     from .lock import production_lock
-    from .release import kept_beside, made_from, move_in, staging
+    from .release import made_from, move_in, staging
 
     # One writer per output: a second run is refused while this one is active.
     with (
@@ -537,7 +540,7 @@ def produce(
         made = {p.name: p for p in directory.iterdir() if p.is_file()}
         files = tuple(
             (name, hashlib.sha256(data).hexdigest(), len(data))
-            for name, path in sorted({**kept_beside(target, made), **made}.items())
+            for name, path in sorted(made.items())
             for data in (path.read_bytes(),)
         )
         from ..interior.build import toolchain
