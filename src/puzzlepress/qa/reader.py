@@ -18,11 +18,12 @@ from PIL import Image
 from .. import pdfium
 
 POINTS_PER_INCH = 72
+LARGEST = 14_400.0  # Points: 200 inches, the largest page a PDF may have by its standard.
 Point = tuple[float, float]
 
 
 class UnreadablePdf(Exception):
-    """The bytes are not a PDF that a second reader can open."""
+    """A second reader cannot open the file, or not one of its pages."""
 
 
 class Rect(NamedTuple):
@@ -145,27 +146,45 @@ class BookReader:
 
     def page(self, number: int) -> Page:
         self._require(number)
-        with pdfium.LOCK:
+        with pdfium.LOCK, self._loading(number):
             page = self._document[number - 1]
-            text = page.get_textpage()
             try:
-                return self._read(page, text, number)
+                self._check_size(page, number)
+                text = page.get_textpage()
+                try:
+                    return self._read(page, text, number)
+                finally:
+                    text.close()
             finally:
-                text.close()
                 page.close()
 
     def render(self, number: int, dpi: float) -> Image.Image:
         """The page as printed in gray, one pixel per 1/dpi inch."""
         self._require(number)
-        with pdfium.LOCK:
+        with pdfium.LOCK, self._loading(number):
             page = self._document[number - 1]
             try:
+                self._check_size(page, number)
                 bitmap = page.render(scale=dpi / POINTS_PER_INCH, grayscale=True)
                 image: Image.Image = bitmap.to_pil().copy()
                 bitmap.close()
             finally:
                 page.close()
         return image
+
+    @contextmanager
+    def _loading(self, number: int) -> Iterator[None]:
+        try:
+            yield
+        except self._library.PdfiumError as error:
+            raise UnreadablePdf(f"page {number}: {error}") from error
+
+    @staticmethod
+    def _check_size(page: Any, number: int) -> None:
+        width, height = page.get_size()
+        if not (0 < width <= LARGEST and 0 < height <= LARGEST):
+            inches = f"{width / POINTS_PER_INCH:g} x {height / POINTS_PER_INCH:g} in"
+            raise UnreadablePdf(f"page {number} is {inches}, which is no page size.")
 
     def _require(self, number: int) -> None:
         if not 1 <= number <= self.page_count:

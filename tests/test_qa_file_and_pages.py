@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from pypdf import PdfReader, PdfWriter
 from pypdf.annotations import Link
+from pypdf.generic import RectangleObject
 from qa_helpers import (
     PAGES,
     changed,
@@ -312,3 +313,13 @@ def test_text_missing_from_a_page_and_text_nobody_wrote_are_named():
         (3, "“Find every hidden word.” is not printed here."),
         (3, "“Find every word.” is printed here, but the book's source does not contain it."),
     ]
+
+
+def test_a_page_of_impossible_size_fails_the_file_instead_of_the_program():
+    writer = PdfWriter(clone_from=io.BytesIO(small_interior()))
+    writer.pages[2].mediabox = RectangleObject((0, 0, 1_000_000, 792))
+    buffer = io.BytesIO()
+    writer.write(buffer)
+    report = quality(buffer.getvalue())
+    assert report.errors == 1
+    assert "page 3 is 13888.9 x 11 in" in problems(report, "print_file")[0][1]

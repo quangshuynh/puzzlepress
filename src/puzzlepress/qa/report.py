@@ -176,9 +176,10 @@ def saved_report(data: bytes) -> dict[str, Any] | None:
         report = json.loads(data)
         known = report["kind"] == KIND and report["version"] == VERSION
         named = report["pdf"]["sha256"] and report["source"]["build_identity"]
-    except (ValueError, KeyError, TypeError):
+        tallied = all(type(report[key]) is int for key in ("errors", "warnings"))
+    except (ValueError, KeyError, TypeError, RecursionError):
         return None
-    return report if known and named else None
+    return report if known and named and tallied else None
 
 
 # ---------------------------------------------------------------- the page for people
