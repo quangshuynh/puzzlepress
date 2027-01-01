@@ -916,6 +916,29 @@ small external-editor race remains. Drafts memory-only; no autosave/undo/merge.
 
 ## Actual local verification
 
+Publishing quality, automated validation and book production (Interval 12), 2027-01-01
+(Windows, Python 3.13.15, Node 24.18.0):
+
+- Baseline on the earlier main: 2391 passed, 10 skipped. Branch after the last source
+  change: **3374 passed, 17 skipped** (3391 collected, run in parts). Golden baseline:
+  one migration for the new report files and wording; every PDF, identity, plan and batch
+  value is unchanged. Ruff lint and format, strict mypy (208 files), pip check,
+  `git diff --check`. An earlier commit of the branch also passed on Python 3.11.18.
+- Studio: tsc, eslint, Prettier (`--end-of-line auto`), 287 Vitest tests, build,
+  47 Playwright specs (one waited exactly as long as the step it cancels; that step is now
+  shorter).
+- Five separate reviews: PDF checks, generation, Studio, layout and cover, and a newcomer
+  following the guides from a clean clone. What they found and was fixed includes a
+  release run that removed an author's file on its third pass, a rollback that could strand
+  earlier files, a seed rounded in the browser, and pages that the quality report could not
+  see (white ink, slanted outlines, missing photographs).
+- False alarms: 68 sound books and 90 seeds gave no error. Engines broken on purpose (white
+  letters, invisible text, a stray outline, a missing photograph) were all stopped.
+- Left as it is: a theme that starts with several names is not followed when it is renamed
+  in parts; a shape on the whole cover wrap scales with the page width; removing a proof
+  record that does not exist is not reported; `/edit?puzzle=ID` says nothing for an ID the
+  book does not have.
+
 Published-book audit (Interval 11), 2026-11-11 (Windows, Python 3.13):
 
 - Baseline on main 17ed02e: 2360 passed, 10 skipped. Branch, full suite: **2391
@@ -1356,7 +1379,42 @@ Production design and publishing polish (Windows, Python 3.13.15, Node 24.18.0):
   rights, ISBN, classification, content review, plan approval). The repository's
   status and 15 recorded file digests were identical before and after.
 
+## Recommended next interval
+
+Interval 13: measured difficulty, and releases that can be checked on their own. Both are
+gaps the audit of the finished books found. A new engine is better after the first; Sudoku
+fits best (docs/multi-engine-plan.md, section 6), because an independent solver can prove
+one solution. Done means:
+
+1. Each word search has a score worked out from its printed page alone: grid size, words
+   and their length, directions, backward and diagonal words, crossings, false starts. The
+   same page gives the same score, and no identity or PDF byte depends on it.
+2. The quality report names every puzzle that scores harder than the middle of the next
+   level, and Studio shows the scores beside the levels.
+3. Three people time twelve puzzles of the demonstration book. The guide states how well
+   score and time agree; without timings a score is an order, never minutes.
+4. `book verify RELEASE` checks a release folder without its source: every digest, and that
+   interior, cover and reports belong together. A changed byte, another release's cover and
+   a missing file each fail by name. `--source` says what changed since.
+5. `production.json` records whether `book.yaml` was committed and in which commit; an
+   uncommitted one is listed for the author, never hidden.
+6. Photographs on the cover that `--photos` does not list are named.
+
 ## Limits and decisions for review
+
+Interval 12: the quality report finds what is wrong on a page, not what is dull. There
+is no difficulty score, and nobody but the author can say whether a word list is good.
+The engine ships no list of words to keep out; the report says when a book has none. A
+book that names no `generation_version` keeps version 1, where a listed word can also be
+found a second time and all words may run one way; choosing version 2 draws every grid
+anew and ends its approvals. Text is checked only where a plain statement can be held
+against the book, in English. A plan's page estimate leaves theme dividers out. A release
+records what it was made from, but nothing requires that source to be committed.
+`--photos` does not compare the listed photographs with the ones the cover uses. Not
+offered: groundwood paper (KDP publishes no spine value), color interiors, hardcovers,
+custom trims, bleed on word-search pages. Word-search PDF bytes repeat only with the same
+zlib (docs/production-run.md). KDP's Print Previewer and a printed proof were not used.
+The demonstration book's words and texts still need a person's review.
 
 Interval 11: the audit reads only the source and built files; it cannot see what
 is live on Amazon, so a book uploaded with files or metadata not recorded in its

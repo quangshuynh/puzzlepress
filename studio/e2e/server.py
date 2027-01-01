@@ -207,7 +207,7 @@ with tempfile.TemporaryDirectory(prefix="puzzlepress-browser-") as directory:
     def worker_command(job: Path) -> list[str]:
         if jobs.read_spec(job).key == "coloring-produce-slow":
             harness = ROOT / "tests" / "worker_harness.py"
-            return [sys.executable, str(harness), "--slow", "duplicates", "60", str(job)]
+            return [sys.executable, str(harness), "--slow", "duplicates", "30", str(job)]
         return [sys.executable, "-m", "puzzlepress.production.worker", str(job)]
 
     producing.worker_command = worker_command
