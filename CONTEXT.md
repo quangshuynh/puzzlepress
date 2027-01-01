@@ -934,6 +934,9 @@ Publishing quality, automated validation and book production (Interval 12), 2027
   see (white ink, slanted outlines, missing photographs).
 - False alarms: 68 sound books and 90 seeds gave no error. Engines broken on purpose (white
   letters, invisible text, a stray outline, a missing photograph) were all stopped.
+- Clean checkout: both repositories cloned from GitHub at 2c3c381, a new environment, one
+  `book produce`. The demonstration book's 14 files are byte-identical with its filed
+  release, and both checkouts stay clean. That release names 2c3c381, so keep the commit.
 - Left as it is: a theme that starts with several names is not followed when it is renamed
   in parts; a shape on the whole cover wrap scales with the page width; removing a proof
   record that does not exist is not reported; `/edit?puzzle=ID` says nothing for an ID the
