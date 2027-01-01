@@ -204,6 +204,32 @@ def test_only_the_newest_records_stay(tmp_path, facts, monkeypatch):
     assert not list(folder.glob("*.tmp"))
 
 
+def test_a_record_survives_a_clock_set_back_and_a_reader_of_old_ones(tmp_path, facts, monkeypatch):
+    monkeypatch.setattr(history, "KEPT", 2)
+    folder = history.folder(tmp_path / "seaside")
+    for number in range(2):
+        history.keep(folder, "interior", f"sha256-{number}", facts)
+    monkeypatch.setattr(history, "new_job_id", lambda: "20000101T000000000000Z-0123456789")
+    history.keep(folder, "interior", "sha256-late", facts)
+    assert "sha256-late" in [build.revision for build in history.read(folder)]
+
+    def busy(self, missing_ok=False):
+        raise PermissionError(13, "in use")
+
+    monkeypatch.undo()
+    monkeypatch.setattr(history, "KEPT", 2)
+    unlink = type(folder).unlink
+    monkeypatch.setattr(
+        type(folder),
+        "unlink",
+        lambda self, missing_ok=False: (busy if self.suffix == ".json" else unlink)(
+            self, missing_ok
+        ),
+    )
+    history.keep(folder, "interior", "sha256-new", facts)  # Cleaning up can wait.
+    assert history.read(folder)[-1].revision == "sha256-new"
+
+
 @pytest.mark.parametrize(
     "damage",
     [
@@ -212,6 +238,9 @@ def test_only_the_newest_records_stay(tmp_path, facts, monkeypatch):
         lambda data: json.dumps({**data, "version": 2}).encode(),
         lambda data: json.dumps({**data, "pages": None}).encode(),
         lambda data: json.dumps({**data, "source": {**data["source"], "pieces": [1]}}).encode(),
+        lambda data: json.dumps({**data, "source": {**data["source"], "parts": []}}).encode(),
+        lambda data: json.dumps({**data, "pages": float("inf")}).encode(),
+        lambda data: b"[" * 100_000,
     ],
 )
 def test_a_record_that_cannot_be_read_is_passed_over(tmp_path, facts, damage):

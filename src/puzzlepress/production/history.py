@@ -16,6 +16,7 @@ import hashlib
 import json
 import os
 from collections.abc import Mapping, Sequence
+from contextlib import suppress
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -319,8 +320,10 @@ def keep(
         os.replace(staged, directory / f"{id_}.json")
     finally:
         staged.unlink(missing_ok=True)
-    for path in _records(directory)[:-KEPT]:
-        path.unlink(missing_ok=True)
+    earlier = [path for path in _records(directory) if path.stem != id_]
+    for path in earlier[: len(earlier) + 1 - KEPT]:  # Never the one just written.
+        with suppress(OSError):  # Someone is reading it; a later build removes it.
+            path.unlink(missing_ok=True)
 
 
 def _records(directory: Path) -> list[Path]:
@@ -330,13 +333,25 @@ def _records(directory: Path) -> list[Path]:
     return sorted(p for p in directory.glob("2*Z-*.json") if p.is_file() and not p.is_symlink())
 
 
+# What json and the fields of a damaged record can raise, however it was damaged.
+UNREADABLE = (
+    OSError,
+    ValueError,
+    KeyError,
+    TypeError,
+    AttributeError,
+    ArithmeticError,
+    RecursionError,
+)
+
+
 def read(directory: Path) -> tuple[Build, ...]:
     """Every record that can be read, oldest first."""
     found = []
     for path in _records(directory):
         try:
             found.append(_build(path.stem, json.loads(path.read_bytes())))
-        except (OSError, ValueError, KeyError, TypeError):
+        except UNREADABLE:
             continue  # Left for a person to look at.
     return tuple(found)
 
